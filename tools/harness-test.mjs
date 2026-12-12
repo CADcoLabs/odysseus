@@ -444,11 +444,56 @@ refuse('missing film to review is refused in plain words', /not found|no file|ca
     fs.writeFileSync(path.join(root, 'talk wf.json'), JSON.stringify({ 10: { class_type: 'LoadImage', inputs: { image: 'a.png' } }, 11: { class_type: 'LoadAudio', inputs: { audio: 'a.wav' } }, 12: { class_type: 'SaveVideo', inputs: { filename_prefix: 'talk' } }, 20: { class_type: 'Length', inputs: { seconds: 5 } } }));
     run('talk: the maker adds a talking-head template', /added template talk/, S('local.mjs'), 'templates', 'add', 'talk', 'talk wf.json', '--slots', 'image=10.image,audio=11.audio,seconds=20.seconds');
     const sy = path.join(root, 'sync stub.mjs'); fs.writeFileSync(sy, "(await import('node:fs')).default.writeFileSync('sync.txt', process.argv.slice(2).join(' '))"); process.env.ODYSSEUS_SYNC_SCRIPT = sy;
-    run('talk: a 20 s voice is cut at its two pauses into three pieces', /3 pieces[\s\S]*6\.0[\s\S]*13\.0/, S('local.mjs'), 'talk', '--still', 'start.png', '--voice', 'long voice.wav', '--max', '10', '--mouth', '0.4,0.3,0.2,0.1', '--out', 'talk.mp4', '--url', url, '--poll', '50');
+    fs.mkdirSync(path.join(root, 'talk project'), { recursive: true }); fs.writeFileSync(path.join(root, 'talk project', 'rights.md'), '## People and voices\n\n| Who | Shot | Consent |\n|---|---|---|\n| Ava | all | invented |\n');
+    run('talk: a 20 s voice is cut at its two pauses into three pieces', /3 pieces[\s\S]*6\.0[\s\S]*13\.0/, S('local.mjs'), 'talk', '--project', 'talk project', '--who', 'Ava', '--still', 'start.png', '--voice', 'long voice.wav', '--max', '10', '--mouth', '0.4,0.3,0.2,0.1', '--out', 'talk.mp4', '--url', url, '--poll', '50');
     const pr = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'csv=p=0', path.join(root, 'talk.mp4')], { encoding: 'utf8' }).stdout;
     const dur = Number((pr.match(/^[\d.]+$/m) || [0])[0]), synced = fs.existsSync(path.join(root, 'sync.txt')) && /--mouth 0\.4,0\.3,0\.2,0\.1/.test(fs.readFileSync(path.join(root, 'sync.txt'), 'utf8'));
     const ok = Math.abs(dur - 20) <= 0.05 && /audio/.test(pr) && synced; if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ` talk: the joined clip lasts 20 s (${dur}), carries the voice and went through the lip-sync check`);
     fs.rmSync(path.join(mockFiles, 'clip.mp4')); delete process.env.ODYSSEUS_SYNC_SCRIPT; delete process.env.ODYSSEUS_HOME;
+  }
+  { // relip: new words on the mouth of an existing clip, the rest of the picture kept, behind the same consent gate as talk
+    process.env.ODYSSEUS_HOME = path.join(root, 'ody home');
+    const R2 = path.join(root, 'relip project'), rf = path.join(R2, 'rights.md'), ff3 = (...x) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...x]); fs.mkdirSync(R2, { recursive: true });
+    const sheet = row => fs.writeFileSync(rf, '## People and voices\n\n| Who | Shot | Consent |\n|---|---|---|\n' + row + '\n');
+    // a sitter with a still face, and a voice in bursts with two pauses
+    ff3('-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25:d=9', '-vf', 'drawbox=x=100:y=40:w=120:h=180:color=0xc09070:t=fill', '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', path.join(R2, 'the clip.mp4'));
+    ff3('-f', 'lavfi', '-i', "aevalsrc='if(between(t\\,2.8\\,3.2)+between(t\\,5.8\\,6.2)\\,0\\,0.6*sin(2*PI*220*t)*gt(sin(2*PI*(1.7*t+0.3*sin(t)))\\,0))':d=8:s=16000", path.join(R2, 'new voice.wav'));
+    // a stand-in lip model: opens a dark mouth with the loudness of its sound, and spoils the whole picture (so "only the mouth is kept" is really tested)
+    const fake = path.join(root, 'fake lips.mjs');
+    fs.writeFileSync(fake, `import { spawnSync } from 'node:child_process'; import fs from 'node:fs';
+const [v, a, out, mode] = process.argv.slice(2), W = 320, H = 240, N = W * H * 3; if (mode === 'die') { console.error('CUDA out of memory'); process.exit(3) }
+if (mode === 'same') { fs.copyFileSync(v, out); process.exit(0) }
+const b = spawnSync('ffmpeg', ['-v', 'error', '-i', v, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { maxBuffer: 1 << 30 }).stdout, s = spawnSync('ffmpeg', ['-v', 'error', '-i', a, '-ac', '1', '-ar', '8000', '-f', 'f32le', '-'], { maxBuffer: 1 << 30 }).stdout, S = new Float32Array(s.buffer, s.byteOffset, s.length >> 2);
+for (let f = 0; f * N < b.length; f++) { let e = 0; for (let k = 0; k < 320; k++) e += (S[f * 320 + k] || 0) ** 2; const open = Math.round(Math.sqrt(e / 320) * (f % 2 ? 60 : 15));
+  for (let y = 0; y < 60; y++) for (let x = 0; x < W * 3; x++) b[f * N + y * W * 3 + x] = 255 - b[f * N + y * W * 3 + x];
+  for (let y = 150 - open; y <= 150 + open; y++) for (let x = 140; x < 180; x++) { const i = f * N + (y * W + x) * 3; b[i] = 40; b[i + 1] = 10; b[i + 2] = 10 } }
+spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', W + 'x' + H, '-r', '25', '-i', '-', '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', out], { input: b });`);
+    const base = ['relip', '--video', path.join(R2, 'the clip.mp4'), '--voice', path.join(R2, 'new voice.wav'), '--mouth', '0.38,0.48,0.24,0.3'], cmd = m => ['--command', `node "${fake}" {video} {audio} {out} ${m}`], me = ['--project', R2, '--who', 'Dee Mara'], out = path.join(R2, 'new words.mp4');
+    refuse('relip: a clip with nobody named is refused', /rights sheet/, S('local.mjs'), ...base, ...cmd(''), '--out', out);
+    refuse('relip: a person with no row is refused', /No consent for Dee Mara/, S('local.mjs'), ...base, ...me, ...cmd(''), '--out', out);
+    sheet('| Dee Mara | all | yes, then withdrawn 2026-12-01 |');
+    refuse('relip: a withdrawn yes is refused', /says no/, S('local.mjs'), ...base, ...me, ...cmd(''), '--out', out);
+    sheet('| Dee Mara | all | not asked yet |\n| Dee Mara | all | invented |');
+    refuse('relip: calling a real person invented does not get round their no', /says no/, S('local.mjs'), ...base, ...me, ...cmd(''), '--out', out);
+    refuse('talk: a face with no row is refused', /No consent for Nobody/, S('local.mjs'), 'talk', '--still', 'start.png', '--voice', path.join(R2, 'new voice.wav'), '--project', R2, '--who', 'Nobody', '--out', 't.mp4');
+    sheet('| Dee Mara | all | signed release 2026-12-10 |\n| Ava | host | invented, not a real person |');
+    run('relip: with consent, the voice in pieces, the picture outside the mouth kept and the lips measured', /3 pieces[\s\S]*outside the mouth box: [3-9]\d\.\d dB[\s\S]*In sync/, S('local.mjs'), ...base, ...me, ...cmd(''), '--max', '4', '--out', out);
+    { const j = JSON.parse(fs.readFileSync(out + '.pieces/relip.json', 'utf8')), p = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type', '-of', 'csv=p=0', out], { encoding: 'utf8' }).stdout, d = Number((p.match(/^[\d.]+$/m) || [0])[0]), ok = Math.abs(d - 8) < 0.06 && /audio/.test(p) && j.person.startsWith('real') && j.outside_psnr_db > 34; if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ` relip: 8 s long (${d}), with the new voice, the person recorded`); }
+    run('relip: --redo makes one piece again and keeps the others', /piece 2 made again[\s\S]*In sync/, S('local.mjs'), ...base, ...me, ...cmd(''), '--max', '4', '--redo', '2', '--out', out);
+    run('relip: --pilot makes only the first piece', /pilot: only the first piece/, S('local.mjs'), ...base, '--project', R2, '--who', 'Ava', ...cmd(''), '--max', '4', '--pilot', 'yes', '--out', path.join(R2, 'pilot.mp4'));
+    refuse('relip: a model that changes nothing is caught', /gave back the same mouth/, S('local.mjs'), ...base, ...me, ...cmd('same'), '--out', path.join(R2, 'same.mp4'));
+    refuse('relip: a command that stops says why', /code 3: CUDA out of memory/, S('local.mjs'), ...base, ...me, ...cmd('die'), '--out', path.join(R2, 'die.mp4'));
+    refuse('relip: a voice longer than the clip is refused with the two ways to fill it', /pingpong[\s\S]*hold/, S('local.mjs'), ...base, ...me, ...cmd(''), '--from', '5', '--out', path.join(R2, 'short.mp4'));
+    run('relip: --fill pingpong plays the clip forward and back', /In sync/, S('local.mjs'), ...base, ...me, ...cmd(''), '--from', '5', '--fill', 'pingpong', '--out', path.join(R2, 'pp.mp4'));
+    refuse('relip: a misspelt flag is refused', /Unknown option --mouht/, S('local.mjs'), ...base, ...me, ...cmd(''), '--mouht', '1', '--out', out);
+    // through a ComfyUI template, and the gate on the plain run road to the same model
+    fs.writeFileSync(path.join(root, 'relip wf.json'), JSON.stringify({ 10: { class_type: 'VHS_LoadVideo', inputs: { video: 'a.mp4' } }, 11: { class_type: 'LoadAudio', inputs: { audio: 'a.wav' } }, 13: { class_type: 'LatentSyncNode', inputs: { seed: 1 } }, 12: { class_type: 'SaveVideo', inputs: { filename_prefix: 'relip' } } }));
+    run('relip: the maker adds a LatentSync template', /added template relip/, S('local.mjs'), 'templates', 'add', 'relip', 'relip wf.json', '--slots', 'video=10.video,audio=11.audio');
+    refuse('relip: no way round the gate by running the template directly', /rights sheet/, S('local.mjs'), 'run', '--template', 'relip', '--video', path.join(R2, 'the clip.mp4'), '--audio', path.join(R2, 'new voice.wav'), '--out', 'rr', '--url', url, '--poll', '50');
+    { // the stand-in ComfyUI hands back a ready-made answer for the whole clip
+      spawnSync(process.execPath, [fake, path.join(R2, 'the clip.mp4'), path.join(R2, 'new voice.wav'), path.join(mockFiles, 'clip.mp4')]);
+      run('relip: through a ComfyUI template', /relipped clip[\s\S]*In sync/, S('local.mjs'), ...base, ...me, '--out', path.join(R2, 'comfy.mp4'), '--url', url, '--poll', '50'); fs.rmSync(path.join(mockFiles, 'clip.mp4')); }
+    delete process.env.ODYSSEUS_HOME;
   }
   { // consented swap: a person in the maker's own footage recast shot by shot, keeping the motion; refused without consent or rights
     process.env.ODYSSEUS_HOME = path.join(root, 'ody home');
@@ -2390,6 +2435,89 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   refuse('flock: a count that is not a whole number is refused in one line', /^[^\n]*count[^\n]*\n?$/, F, 'make', 'fish', '--out', path.join(fd, 'x'), '--count', '12.5');
   refuse('flock: an unknown flag is refused in one line', /^[^\n]*--speed[^\n]*\n?$/, F, 'make', 'fish', '--out', path.join(fd, 'x'), '--speed', '3');
   run('flock: self-check passes (same seed, seek back, separation floor, order, one group, fish split and rejoin)', /flock self-test: \d+ passed/, F, 'test');
+}
+  { // presenter: one person's clips reused across scripts, the presenter over a background, a signer for the whole film, all behind the rights sheet
+    run('presenter: its own tests', /presenter self-test: ok/, S('presenter.mjs'), 'test');
+    process.env.ODYSSEUS_HOME = path.join(root, 'presenter home');
+    const D = path.join(root, 'presenter project'), P = f => path.join(D, f), pf = (...x) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...x]); fs.mkdirSync(D, { recursive: true });
+    const row = t => fs.writeFileSync(P('rights.md'), '## People and voices\n\n| Who | Shot | Consent |\n|---|---|---|\n' + t + '\n');
+    for (const [n, d, x] of [['one', 4, 200], ['two', 5, 260], ['three', 4, 320], ['four', 6, 230]]) pf('-f', 'lavfi', '-i', `color=c=0x00b040:s=640x360:r=25:d=${d}`, '-f', 'lavfi', '-i', 'color=c=0xd09878:s=120x260:r=25', '-f', 'lavfi', '-i', `sine=frequency=${x}:duration=${d}`, '-filter_complex', '[0][1]overlay=x=260+8*sin(6*t):y=100:shortest=1', '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-c:a', 'aac', P(`take ${n}.mp4`));
+    const who = ['--who', 'Dee Mara', '--project', D], add = (n, ...x) => [S('presenter.mjs'), 'library', 'add', P(`take ${n}.mp4`), ...who, ...x]; row('');
+    refuse('presenter: a clip of someone with no row stays out of the library', /No consent for Dee Mara/, ...add('one')); row('| Dee Mara | all | signed release 2026-12-01 |\n| Ava | host | invented |\n| Sam Lee | signer | yes, 2026-12-02 |\n| Kim Doe | Deaf signer, watched the signing in this film | yes, 2026-12-03 |');
+    run('presenter: a clip goes in with its words, mood and framing', /added c01: Dee Mara \(real person, consent on the sheet\), 4 s, warm, chest up, says/, ...add('one', '--says', 'Hello and welcome.', '--mood', 'warm', '--framing', 'mcu', '--mouth', '0.42,0.4,0.16,0.12'));
+    for (const [n, ...x] of [['two', '--framing', 'ms', '--mood', 'curious'], ['three', '--framing', 'cu'], ['four', '--framing', 'mws', '--mouth', 'hidden']]) spawnSync(process.execPath, add(n, ...x), { cwd: root });
+    refuse('presenter: the same stretch twice is refused', /already in the library/, ...add('one')); run('presenter: the library is listed', /c01[\s\S]*c04/, S('presenter.mjs'), 'library', 'list');
+    fs.writeFileSync(P('words.json'), JSON.stringify({ lines: [['Hello and welcome!', 0, 3], ['Why does it float?', 3.2, 7], ['It is hollow.', 7.2, 10], ['So it stays up.', 10.2, 13], ['Try it at home.', 13.2, 16]].map(([text, start, end]) => ({ text, start, end })) })); pf('-f', 'lavfi', '-i', 'sine=d=16', P('voice.wav'));
+    run('presenter: a clip for every line, with the lines that need new lips', /1 {2}0\.0 s.*c01.*as it is[\s\S]*c02 .*RELIP[\s\S]*5 lines, 4 clips[\s\S]*need new lips/, S('presenter.mjs'), 'library', 'pick', '--script', P('words.json'), ...who, '--voice', P('voice.wav'), '--out', P('plan.json'));
+    { const j = JSON.parse(fs.readFileSync(P('plan.json'), 'utf8')).lines, ok = j.every((l, i) => !j.slice(Math.max(0, i - 2), i).some(k => k.clip === l.clip)) && j.filter(l => l.relip).every(l => /local\.mjs relip/.test(l.command) && l.command.includes('Dee Mara')) && fs.existsSync(P('plan.lines/02.wav')); if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' presenter: no clip returns within two lines, each relip has its command and its piece of voice') }
+    row('| Dee Mara | all | withdrawn 2026-12-09 |\n| Ava | host | invented |\n| Sam Lee | signer | yes, 2026-12-02 |\n| Kim Doe | Deaf signer, watched the signing in this film | yes, 2026-12-03 |');
+    refuse('presenter: a withdrawn yes stops clips already in the library', /says no/, S('presenter.mjs'), 'library', 'pick', '--script', P('words.json'), ...who); refuse('presenter: and the library check says so', /says no/, S('presenter.mjs'), 'check', path.join(root, 'presenter home/presenter-library.json')); refuse('presenter: and over refuses them', /says no/, S('presenter.mjs'), 'over', P('take one.mp4'), '--background', 'navy', ...who, '--out', P('no.mp4'));
+    pf('-f', 'lavfi', '-i', 'color=c=0x405070:s=1280x720:r=25:d=4', '-f', 'lavfi', '-i', 'sine=d=4', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', P('film.mp4')); const ava = ['--who', 'Ava', '--project', D];
+    for (const pl of ['left', 'circle', 'full']) { run(`presenter: over a film, ${pl}`, /words' place .* stays clear/, S('presenter.mjs'), 'over', P('take one.mp4'), '--background', P('film.mp4'), '--place', pl, ...ava, '--out', P(`over ${pl}.mp4`)); run(`presenter: ${pl} passes the check`, /passes/, S('presenter.mjs'), 'check', P(`over ${pl}.mp4`)) }
+    refuse('presenter: one that would cover the words is refused', /does not fit/, S('presenter.mjs'), 'over', P('take one.mp4'), '--background', 'navy', '--size', '0.98', ...ava, '--out', P('big.mp4')); refuse('presenter: a misspelt flag is refused', /Unknown option --plce/, S('presenter.mjs'), 'over', P('take one.mp4'), '--plce', 'left');
+    const sg = ['--signer', P('take one.mp4'), '--crop', '0.2,0,0.6,1', '--project', D], sam = ['--kind', 'person', '--who', 'Sam Lee'];
+    run('presenter: a signer for the whole film, one sixth of the picture', /signer 16\.[78] %/, S('presenter.mjs'), 'sign', P('film.mp4'), ...sg, ...sam, '--out', P('signed.mp4')); run('presenter: the signed film passes', /passes[\s\S]*inside the safe area/, S('presenter.mjs'), 'check', P('signed.mp4'));
+    refuse('presenter: too small a signer is refused', /needs 16\.7 %/, S('presenter.mjs'), 'sign', P('film.mp4'), ...sg, ...sam, '--size', '0.08', '--out', P('small.mp4')); refuse('presenter: a signer over the captions is refused', /covers/, S('presenter.mjs'), 'sign', P('film.mp4'), ...sg, ...sam, '--keep', '0.7,0.5,0.2,0.2', '--out', P('keep.mp4'));
+    refuse('presenter: signing that stops before the film does is refused', /the signing must run the whole film/, S('presenter.mjs'), 'sign', P('over full.mp4'), '--signer', P('take one.mp4'), '--project', D, ...sam, '--offset', '0', '--out', P('x.mp4'), ...(pf('-i', P('film.mp4'), '-vf', 'tpad=stop_duration=3', '-af', 'apad', '-t', '7', P('over full.mp4')), []));
+    refuse('presenter: machine-made signing needs a Deaf signer\'s yes, and is told why', /Deaf signer has watched it[\s\S]*face, the body/, S('presenter.mjs'), 'sign', P('film.mp4'), ...sg, '--kind', 'machine', '--who', 'Ava', '--out', P('m.mp4')); refuse('presenter: an approval no one signed is refused', /has no row/, S('presenter.mjs'), 'sign', P('film.mp4'), ...sg, '--kind', 'machine', '--who', 'Ava', '--approved-by', 'Sam Lee', '--out', P('m.mp4'));
+    run('presenter: with that yes on the sheet it is made', /approved by Kim Doe/, S('presenter.mjs'), 'sign', P('film.mp4'), ...sg, '--kind', 'machine', '--who', 'Ava', '--approved-by', 'Kim Doe', '--out', P('m.mp4')); run('presenter: a draft can be made to show them', /DRAFT/, S('presenter.mjs'), 'sign', P('film.mp4'), ...sg, '--kind', 'machine', '--who', 'Ava', '--draft', 'yes', '--out', P('m.draft.mp4')); refuse('presenter: and never passes as finished', /draft/, S('presenter.mjs'), 'check', P('m.draft.mp4'));
+    delete process.env.ODYSSEUS_HOME;
+  }
+  { // facecap: the maker's own face, recorded, becomes the face part of performance.json
+    run('facecap: its own tests', /facecap self-test: ok/, S('facecap.mjs'), 'test');
+    const D = path.join(root, 'face project'), P = f => path.join(D, f); fs.mkdirSync(D, { recursive: true });
+    // a 6 s take at 60 frames a second whose jaw follows a voice in bursts, and that voice as sound
+    const amp = t => (t < 1 ? 0 : Math.max(0, Math.sin((t - 1) * 8 + 2 * Math.sin(t * 2.3)))), names = ['EyeBlinkLeft', 'EyeBlinkRight', 'JawOpen', 'MouthSmileLeft', 'MouthSmileRight', 'BrowInnerUp', 'MouthFunnel', 'MouthPucker', 'BrowDownLeft', 'BrowDownRight', 'CheekPuff', 'HeadYaw', 'HeadPitch', 'HeadRoll'];
+    const take = late => ['Timecode,BlendShapeCount,' + names.join(','), ...Array.from({ length: 360 }, (_, i) => { const t = i / 60, b = Math.max(0, 1 - Math.abs((t % 3) - 1.5) / 0.1); return [`12:00:${String(i / 60 | 0).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.000`, 61, b, b, 0.04 + 0.7 * amp(t - late), 0.1, 0.1, 0, 0, 0, 0, 0, 0, 0.2 * Math.sin(t), 0.05, 0].join(',') })].join('\n');
+    fs.writeFileSync(P('my take.csv'), take(0)); fs.writeFileSync(P('late take.csv'), take(0.2));
+    { const pcm = Buffer.alloc(16000 * 6 * 2); for (let i = 0; i < 96000; i++) pcm.writeInt16LE(Math.round(12000 * amp(i / 16000) * Math.sin(i * 0.09)), i * 2); spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 's16le', '-ar', '16000', '-ac', '1', '-i', '-', P('voice.wav')], { input: pcm }) }
+    fs.writeFileSync(P('performance.json'), JSON.stringify({ version: 1, fps: 30, cues: [{ t: 1.2, pose: 'point' }] }));
+    refuse('facecap: whose face it is must be said', /Whose face is this/, S('facecap.mjs'), 'read', P('my take.csv'), '--out', P('performance.json')); refuse('facecap: someone else needs a row on the rights sheet', /consent|rights sheet/i, S('facecap.mjs'), 'read', P('my take.csv'), '--out', P('performance.json'), '--who', 'Nobody', '--project', D);
+    run('facecap: a Live Link Face take, the cues already there kept', /Live Link Face CSV: 1(79|80) frames at 30[\s\S]*resting face taken[\s\S]*1 cues already in the file are kept/, S('facecap.mjs'), 'read', P('my take.csv'), '--out', P('performance.json'), '--mine', 'yes');
+    { const j = JSON.parse(fs.readFileSync(P('performance.json'), 'utf8')), ok = j.version === 1 && j.fps === 30 && j.cues.length === 1 && j.face.names.includes('jawOpen') && j.face.names.includes('headYaw') && !j.face.names.includes('mouthSmileLeft') && j.face.frames.every(f => f.length === j.face.names.length); if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' facecap: performance.json in the shared form, the resting smile taken out') }
+    run('facecap: it passes, in step with its voice', /passes: 6\.0 s[\s\S]*with the voice to [01] frames?/, S('facecap.mjs'), 'check', P('performance.json'), '--voice', P('voice.wav'));
+    spawnSync(process.execPath, [S('facecap.mjs'), 'read', P('late take.csv'), '--out', P('late.json'), '--mine', 'yes']); refuse('facecap: a face that runs late is caught', /late by [5-7] frames/, S('facecap.mjs'), 'check', P('late.json'), '--voice', P('voice.wav'));
+    run('facecap: a take cleaned and trimmed', /cleaned: .*\(90 frames\)/, S('facecap.mjs'), 'clean', P('late.json'), '--from', '1', '--to', '4', '--out', P('short.json')); refuse('facecap: a trim that would put the cues out of step is refused', /out of step/, S('facecap.mjs'), 'clean', P('performance.json'), '--from', '1');
+    refuse('facecap: tracking without MediaPipe says how, and the free phone road', /pip install mediapipe[\s\S]*Live Link Face/, S('facecap.mjs'), 'track', P('voice.wav'), '--out', P('t.json'), '--mine', 'yes', '--python', path.join(D, 'no python')); refuse('facecap: live streaming is out, with the free tool named', /open-vt/, S('facecap.mjs'), 'live');
+    fs.writeFileSync(P('not.csv'), 'a,b\n1,2'); refuse('facecap: an unknown file is refused', /not a recording the tool knows/, S('facecap.mjs'), 'read', P('not.csv'), '--out', P('n.json'), '--mine', 'yes'); refuse('facecap: a misspelt flag is refused', /Unknown option --fsp/, S('facecap.mjs'), 'read', P('my take.csv'), '--fsp', '30');
+  }
+{ // mouth: mouth shapes from any voice (built in, or through Rhubarb), the check, Blender shape keys and the sheet
+  const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+  const MO = S('mouth.mjs'), dir = path.join(root, 'mouth shapes'), p = f => path.join(dir, f), J = f => JSON.parse(fs.readFileSync(p(f), 'utf8'));
+  fs.mkdirSync(dir, { recursive: true });
+  run('mouth self-test: sounds to shapes, words onto closures, letters of ten scripts, check, blinks, Blender, sheet', /mouth self-test: ok \(\d+ checks\)/, MO, 'test');
+  // a made voice with no speech tool: hum, AA, hum, AA, a silence, hum, OO (the words "mama" and "moo")
+  fs.writeFileSync(p('voice maker.mjs'), `import fs from 'node:fs'; import { testVoice, wav16 } from ${JSON.stringify('file://' + (process.platform === 'win32' ? '/' : '') + encodeURI(MO.replace(/\\/g, '/')))};
+fs.writeFileSync(process.argv[2], wav16(testVoice([[0.4, '_'], [0.09, 'm'], [0.25, 'v', 750, 1250], [0.09, 'm'], [0.25, 'v', 750, 1250], [0.5, '_'], [0.09, 'm'], [0.3, 'v', 320, 900], [0.4, '_']]))); console.log('voice made')`);
+  run('mouth: a test voice is made in code', /voice made/, p('voice maker.mjs'), p('my voice.wav'));
+  fs.writeFileSync(p('words.json'), JSON.stringify({ transcription: [{ text: ' Mama', offsets: { from: 430, to: 1100 } }, { text: ',', offsets: { from: 1100, to: 1100 } }, { text: ' moo', offsets: { from: 1560, to: 2000 } }] }));
+  fs.writeFileSync(p('script.txt'), 'HEAR: Mama, [pause] moo\nSEE: a cow in a field\n');
+  run('mouth make: from the word times whisper.cpp gives', /^wrote .*mouth\.json \(2\.37 s, \d+ mouth shapes from the word times and the sound\)$/m, MO, 'make', p('my voice.wav'), '--out', p('mouth.json'), '--words', p('words.json'), '--engine', 'sound');
+  T('mouth make: the fixed format, cues from 0 to the end with no gaps', () => { const m = J('mouth.json'); return m.version === 1 && m.source === 'words' && m.loud.fps === 60 && Math.abs(m.loud.values.length - m.seconds * 60) <= 1 && m.words.length === 2 && m.words[0].word === 'Mama,' && m.cues[0].start === 0 && m.cues.at(-1).end === m.seconds && m.cues.every((c, i) => !i || c.start === m.cues[i - 1].end) });
+  T('mouth make: the lips shut on all three Ms, open on AA, pucker on OO, rest in the silence', () => { const m = J('mouth.json'), at = t => m.cues.find(c => t >= c.start && t < c.end).shape; return m.cues.filter(c => c.shape === 'A').length === 3 && at(0.445) === 'A' && at(0.6) === 'D' && at(0.785) === 'A' && at(1.3) === 'X' && at(1.625) === 'A' && at(1.85) === 'F' });
+  run('mouth make: the same voice from its script alone', /from the script and the sound\)/, MO, 'make', p('my voice.wav'), '--out', p('text.json'), '--text', p('script.txt'), '--engine', 'sound');
+  T('mouth make --text: only the HEAR line is spoken, and its words are found in the sound', () => { const w = J('text.json').words; return w.length === 2 && w[1].word === 'moo' && Math.abs(w[1].start - 1.58) < 0.1 });
+  run('mouth make: from the sound alone, and it says what would help', /from the sound alone \(give --words or --text/, MO, 'make', p('my voice.wav'), '--out', p('sound.json'), '--engine', 'sound');
+  run('mouth check: a made file passes against its voice', /mouth\.json passes: \d+ shapes over 2\.37 s/, MO, 'check', p('mouth.json'), '--voice', p('my voice.wav'));
+  { const m = J('mouth.json'); fs.writeFileSync(p('broken.json'), JSON.stringify({ ...m, cues: [{ start: 0, end: 0.02, shape: 'D' }, { start: 0.1, end: m.seconds, shape: 'D' }] })); fs.writeFileSync(p('open.json'), JSON.stringify({ ...m, cues: [{ start: 0, end: m.seconds, shape: 'D' }] })) }
+  refuse('mouth check: a flap and a gap, each in one line', /^flap: the D at 0\.00 s lasts 20 ms, under 1\/24 s\ngap from 0\.02 s to 0\.10 s\n?$/, MO, 'check', p('broken.json'));
+  refuse('mouth check: a mouth open through the silences', /^the mouth is open \(D\) at 0\.\d\d s in a silence from 0\.00 s/, MO, 'check', p('open.json'));
+  { // Rhubarb, stood in for by a script that answers as it does
+    fs.writeFileSync(p('rhubarb.mjs'), `import fs from 'node:fs'; const a = process.argv; if (!fs.existsSync(a.at(-1)) || fs.readFileSync(a[a.indexOf('-d') + 1], 'utf8') !== 'Mama, moo') process.exit(1); fs.writeFileSync(a[a.indexOf('-o') + 1], JSON.stringify({ metadata: { duration: 2.37 }, mouthCues: [{ start: 0, end: 0.4, value: 'X' }, { start: 0.4, end: 0.5, value: 'A' }, { start: 0.5, end: 1.08, value: 'D' }, { start: 1.08, end: 2.3, value: 'X' }] }))`);
+    const q = spawnSync(process.execPath, [MO, 'make', p('my voice.wav'), '--out', p('rhubarb.json'), '--words', p('words.json')], { cwd: root, encoding: 'utf8', timeout: 240000, env: { ...process.env, ODYSSEUS_RHUBARB: p('rhubarb.mjs') } });
+    T('mouth make: auto uses Rhubarb when it is there, and covers the whole voice', () => { const m = J('rhubarb.json'); return q.status === 0 && /mouth shapes by Rhubarb/.test(q.stdout) && m.source === 'rhubarb' && m.cues.length === 4 && m.cues.at(-1).end === m.seconds && m.words.length === 2 });
+  }
+  run('mouth blender: writes the keys script', /^wrote .*my keys\.py \(\d+ shapes, \d+ blinks\): run it in Blender's Text editor/, MO, 'blender', p('mouth.json'), '--object', 'Head', '--out', p('my keys.py'), '--seed', '3');
+  run('mouth blender: your own map, no blinks', /^wrote .*map\.py \(\d+ shapes\): run it/, MO, 'blender', p('mouth.json'), '--object', 'Head', '--out', p('map.py'), '--map', (fs.writeFileSync(p('map.json'), '{"A":"Shut","D":{"Open":1}}'), p('map.json')), '--blinks', 'no');
+  T('mouth blender: the script keys eased curves and knows VRM, MMD and ARKit names', () => { const t = fs.readFileSync(p('my keys.py'), 'utf8'); return /AUTO_CLAMPED/.test(t) && /Fcl_MTH_A/.test(t) && /jawOpen/.test(t) && /\\\\u3042/.test(t) && /channelbag/.test(t) && /\\"map\\":\{\\"A\\":\{\\"Shut\\":1\}/.test(fs.readFileSync(p('map.py'), 'utf8')) });
+  run('mouth sheet: writes the timeline', /^wrote .*sheet\.svg/, MO, 'sheet', p('mouth.json'), '--out', p('sheet.svg'));
+  T('mouth sheet: the words and shapes are on it', () => { const t = fs.readFileSync(p('sheet.svg'), 'utf8'); return /^<svg/.test(t) && />Mama,</.test(t) && />moo</.test(t) && !/NaN/.test(t) });
+  refuse('mouth make: a missing voice is refused in one line', /^mouth: no voice file at [^\n]*\n?$/, MO, 'make', p('nothing.wav'), '--out', p('x.json'));
+  refuse('mouth make: a file with no sound is refused in one line', /^mouth: ffmpeg could not read any sound in script\.txt\n?$/, MO, 'make', p('script.txt'), '--out', p('x.json'));
+  refuse('mouth make: a bad --engine is refused in one line', /^mouth: --engine must be auto, rhubarb or sound, not "magic"\n?$/, MO, 'make', p('my voice.wav'), '--out', p('x.json'), '--engine', 'magic');
+  refuse('mouth make: writing over the voice is refused', /^mouth: --out would write over my voice\.wav[^\n]*\n?$/, MO, 'make', p('my voice.wav'), '--out', p('my voice.wav'), '--engine', 'sound');
+  refuse('mouth: an unknown flag is refused in one line', /^mouth: unknown flag --colour[^\n]*\n?$/, MO, 'make', p('my voice.wav'), '--out', p('x.json'), '--colour', 'red');
+  refuse('mouth: an unknown command is refused in one line', /^mouth: unknown command talk[^\n]*\n?$/, MO, 'talk');
 }
 fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
