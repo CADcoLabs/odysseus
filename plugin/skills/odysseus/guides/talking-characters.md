@@ -30,11 +30,11 @@ Give it words. Measured on two English computer voices and four short texts (202
 
 | Given | Time in a fitting shape | Lips shut on M, B, P |
 |---|---|---|
-| The voice and word times | 85% | 80 of 80 |
+| The voice and word times | 84% | 80 of 80 |
 | The voice and the script | 83% | 76 of 80 |
 | The voice alone | 62% | 60 of 80 |
 
-- The rules were tuned on two of those texts. A new 40-word text with word times got 81%, with every M, B and P shut. A real recording may do worse.
+- The rules were tuned on two of those texts. On new texts with word times it got 78 to 81%, with every M, B and P shut; from the voice alone it fell to 46%. A real recording may do worse.
 - The voice alone almost never finds F and V, and shuts the lips on many T and K sounds.
 - Rhubarb Lip Sync is used when it is installed (`guides/tools/rhubarb.md`).
 - **Every sound with its time:** `node scripts/mouth.mjs sounds mouth.json --out sounds.srt` (or `.json`, `.TextGrid`), named in IPA from the spelling, so close but not exact. It covers English, Spanish, German, Italian, Cyrillic, Greek, Arabic, Hindi and its sister scripts, kana and Hangul.
