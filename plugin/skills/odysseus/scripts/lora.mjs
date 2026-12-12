@@ -39,13 +39,39 @@ export function rightsRows(project) {
   const f = path.join(project, 'rights.md'); if (!fs.existsSync(f)) return [];
   return fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(l => l.trim().startsWith('|') && !/^\|[\s|:-]+\|?$/.test(l.trim())).map(l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
 }
-// any word saying no makes the whole row a no: a gate fails safe
-export const SAYS_NO = /\b(no|not|none|never|un\w+|refused|declined|denied|pending|withdrawn|revoked|expired|without|awaiting|tbc|tbd)\b/i;
-// a real person's yes: a row whose name cell is exactly them, one cell that starts with a yes, and no word saying no
-export function consented(project, name) {
-  const n = String(name || '').trim().toLowerCase(); if (!n) return false;
-  return rightsRows(project).some(c => c.some(x => x.toLowerCase() === n) && c.some(x => /^(yes|signed|written|email|release)\b/i.test(x)) && !c.some(x => SAYS_NO.test(x)));
+// words that say no, or not yet: a gate fails safe. Whole words only, so Una, under and until are none of them
+export const SAYS_NO = /\b(no|not|none|never|nobody|refused?|refuses|declined?|denied|rejected|pending|waiting|awaiting|awaits|withdrawn|withdrew|revoked|cancell?ed|expired|without|maybe|tbc|tbd|todo|unsigned|unclear|unknown|undecided|unconfirmed|unsure|uncertain|unanswered|unresolved|unapproved|unwilling|unable|unlicen[cs]ed|uncleared|unauthori[sz]ed)\b|n['’]t\b|\?/i;
+// the People and voices tables of rights.md, each row as { name, answer }: the name from the Who column (else the first), the answer from the
+// Consent column (else the last). Other tables (assets, labels) and rows inside <!-- --> are not people
+export function peopleRows(project) {
+  const f = path.join(project, 'rights.md'); if (!fs.existsSync(f)) return [];
+  const clean = c => c.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().normalize('NFC'), out = []; let head = null, first = true, section = '', rows = [];
+  const close = () => { const h = head || [], who = h.findIndex(c => /^(who|person|people|name|speaker|signer)\b/i.test(c)), yes = h.findIndex(c => /consent|permission|agreed/i.test(c)), people = h.length ? who >= 0 || yes >= 0 : !section || /people|voices/i.test(section); if (people) for (const c of rows) out.push({ name: c[Math.max(0, who)] || '', answer: (yes >= 0 ? c[yes] : c[(h.length || c.length) - 1]) || '', cells: c }); head = null; first = true; rows = [] };
+  for (const l of fs.readFileSync(f, 'utf8').replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).map(x => x.trim())) {
+    if (!l.startsWith('|')) { if (!first) close(); if (/^#+\s/.test(l)) section = l; continue }
+    if (/^\|[\s|:-]+\|?$/.test(l) && l.includes('-') && !head && rows.length === 1) { head = rows.pop(); continue }
+    rows.push(l.replace(/^\||\|$/g, '').split('|').map(clean)); first = false;
+  }
+  close(); return out;
 }
+// what one Consent cell says: yes (a real person agreed), invented (nobody has this face), no, or none (no answer in it)
+export function readAnswer(cell) {
+  let s = String(cell).toLowerCase().trim(); if (/^(not a|no) real (living )?person\W*$/.test(s)) return 'invented';
+  const made = /^(yes\b[\s,(:-]*)?(an? )?(invented|made[- ]up|fictional)\b/.test(s); if (made) s = s.replace(/\bnot (based on|of) (anyone|anybody|any (real )?person|a real (living )?person)\b|\b(not|no)( an?)? real( living)?( (person|face|model))?\b/g, ' ');
+  if (SAYS_NO.test(s)) return 'no';
+  if (made) return /\b(based on|modell?ed on|inspired by|looks? like|lookalike|from (a |the |my |his |her |their )?(photos?|pictures?|likeness|face))\b/.test(s) ? 'none' : 'invented'; // drawn from a real person is not invented
+  if (/\b(if|once|unless|provided|subject to|depend(s|ing)( on)?|soon)\b/.test(s) || /\bonly\b/.test(s.replace(/\b(face|voice)( and (face|voice))? only\b|\bonly (the |her |his |their |my )?(face|voice)\b/g, ' '))) return 'none'; // a yes with a condition, or to something else only, is not yet a yes to this
+  const end = /\b(?:until|till|expires?|valid to|ends?)\b[^;]*?\b(20\d\d)(?:-(\d\d))?(?:-(\d\d))?/.exec(s); if (end && new Date(Date.UTC(+end[1], end[2] ? +end[2] - (end[3] ? 1 : 0) : 12, end[3] ? +end[3] + 1 : 1)) <= new Date()) return 'no'; // a yes that has run out
+  if (/^(email|written|release)\b/.test(s) && /\b(asked|sent|requested|to sign|to be signed)\b/.test(s) && !/\b(yes|agreed|approved|signed by)\b/.test(s)) return 'none'; // asked is not answered
+  return /^(yes|signed|written|email|release)\b/.test(s) ? 'yes' : 'none';
+}
+// a person's answer over all their rows, the weakest winning: no, then none (an empty or unclear cell), then yes or invented; absent when nobody has that name
+export function answerOf(project, name) {
+  const key = x => String(x || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase(), n = key(name), rows = n ? peopleRows(project).filter(r => key(r.name) === n).map(r => ({ ...r, says: readAnswer(r.answer) })) : [];
+  for (const says of ['no', 'none', 'yes', 'invented']) { const r = rows.find(x => x.says === says); if (r) return { says, row: r.cells, rows } } return { says: 'absent', row: null, rows };
+}
+// a real person's yes, and no row of theirs that says less
+export const consented = (project, name) => answerOf(project, name).says === 'yes';
 
 function dataset(o) {
   const [, project, id] = o._; if (!project || !id) throw Error('node scripts/lora.mjs dataset <project> <cast id> [--trigger word]');

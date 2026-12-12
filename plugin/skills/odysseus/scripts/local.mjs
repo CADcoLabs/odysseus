@@ -7,12 +7,16 @@
 //   node scripts/local.mjs templates [add <name> <exported.json> --slots prompt=6.text,image=10.image]   the built-in and the maker's own
 //   node scripts/local.mjs batch shots.json --template <name> --out shots   every shot not yet approved, each keeping its seed
 //   node scripts/local.mjs sweep --template <name> --prompt "..." --vary 3.steps=4,8,12 --out sweep   one folder per setting, same seed
-//   node scripts/local.mjs talk --still face.png --voice line.wav --project <folder> --who "<name>" [--mouth x,y,w,h] [--max 10] [--pilot yes] [--redo 2] --out talk.mp4
+//   node scripts/local.mjs talk --still face.png --voice line.wav --project <folder> --who "<name>" [--voice-of "<name>"|stock] [--mouth x,y,w,h] [--max 10] [--pilot yes] [--redo 2] --out talk.mp4
 //        one still and a voice to a talking clip of any length, cut at the pauses. --pilot makes only the first piece; --redo N keeps the pieces before N
-//   node scripts/local.mjs relip --video clip.mp4 --voice new.wav --mouth x,y,w,h --project <folder> --who "<name>" --out out.mp4
+//   node scripts/local.mjs talk --still face.png --says "the line" --mouth x,y,w,h --project <folder> --who "<name>" --out talk.mp4
+//        for a model that makes the face and the voice together from text (a template with a text slot, or --command with {text}); cut at sentences, its own sound kept
+//   node scripts/local.mjs relip --video clip.mp4 --voice new.wav --mouth x,y,w,h --project <folder> --who "<name>" [--voice-of "<name>"|stock] --out out.mp4
 //        [--template relip | --command "python infer.py --video {video} --audio {audio} --out {out}"] [--from 3.2] [--fill pingpong|hold] [--max 20] [--pilot yes] [--redo 2]
 //        new words on the mouth of an existing clip: only the mouth box is replaced, the rest of the picture is the original (measured), the lips
-//        are measured with sync.mjs. $ODYSSEUS_RELIP can hold the command. Both need the person's consent row (or "invented") in rights.md, always
+//        are measured with sync.mjs. $ODYSSEUS_RELIP can hold the command
+//   Both need the person's row in rights.md (a yes, or "invented"), and the voice's owner too: --voice-of, the same person unless said; stock = a computer or library voice.
+//   run, batch and sweep ask the same of any lip model and of any workflow that takes a picture or video together with a sound; --no-person yes says nobody is in it
 //   node scripts/local.mjs sd --model <file> --prompt "..." --out still.png [--size 1024x1024] [--steps 20] [--seed 42] [--bin sd-cli.exe]
 // run talks to a ComfyUI that is already open (the app, or main.py); it never installs or downloads anything.
 // The workflow must be the API format: in ComfyUI, Workflow > Export (API). Every run writes local-run.json next to the
@@ -27,7 +31,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { consented, rightsRows, SAYS_NO } from './lora.mjs';
+import { answerOf, consented, rightsRows, SAYS_NO } from './lora.mjs';
 
 const GB = 1024 ** 3, gb = n => (n / GB).toFixed(1) + ' GB';
 const sh = (c, a, t = 15000) => spawnSync(c, a, { encoding: 'utf8', timeout: t });
@@ -204,9 +208,13 @@ export function probeClip(f) {
 // shared by talk, swap and chain: run ffmpeg or stop with its last line; one template run cut to an exact length; parts joined with a sound
 const ffv = (...a) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...a], { encoding: 'utf8' }); if (r.error) throw Error('ffmpeg is needed and was not found'); if (r.status) throw Error('ffmpeg stopped: ' + (r.stderr || '').trim().split('\n').pop()) };
 // a command of the maker's own, with no shell: split first, then the names filled in, so a path with spaces stays one argument
-export const splitCommand = s => (String(s).match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) || []).map(x => x.replace(/["']/g, ''));
+export function splitCommand(s) { // quote marks count only where an argument starts (or after =), and only the pair around it goes: "o'copy.mjs" keeps its apostrophe
+  const out = []; let cur = null, q = null;
+  for (const c of String(s)) { if (q) { if (c === q) q = null; else cur += c } else if ((c === '"' || c === "'") && (cur === null || cur.endsWith('='))) { q = c; cur ??= '' } else if (/\s/.test(c)) { if (cur !== null) out.push(cur); cur = null } else cur = (cur ?? '') + c }
+  if (q) throw Error('--command has a quote mark that never closes'); if (cur !== null) out.push(cur); return out;
+}
 function runCommand(cmd, values, out, timeout) {
-  const a = splitCommand(cmd); for (const k of ['audio', 'out']) if (!a.some(x => x.includes('{' + k + '}'))) throw Error(`--command needs {${k}} in it: for example --command "python infer.py --video {video} --audio {audio} --out {out}"`);
+  const a = splitCommand(cmd); for (const k of [values.text === undefined ? 'audio' : 'text', 'out']) if (!a.some(x => x.includes('{' + k + '}'))) throw Error(`--command needs {${k}} in it: for example --command "python infer.py ${values.text !== undefined ? '--image {image} --text {text}' : values.video ? '--video {video} --audio {audio}' : '--image {image} --audio {audio}'} --out {out}"`);
   const argv = a.map(x => x.replace(/\{(\w+)\}/g, (m, k) => { const v = k === 'out' ? out : values[k]; if (v === undefined) throw Error(`--command asks for {${k}}, which is not given here (there are: ${['out', ...Object.keys(values).filter(n => values[n] !== undefined)].map(n => '{' + n + '}').join(', ')})`); return String(v) }));
   fs.rmSync(out, { force: true }); const t0 = Date.now(), r = spawnSync(argv[0], argv.slice(1), { encoding: 'utf8', timeout: Number(timeout || 3600) * 1000, maxBuffer: 1 << 28 });
   if (r.error) throw Error(r.error.code === 'ENOENT' ? `--command: the program ${argv[0]} was not found` : `--command stopped: ${r.error.message}`);
@@ -216,14 +224,14 @@ function runCommand(cmd, values, out, timeout) {
 }
 // exactly the piece's length at one frame rate: trimmed, or the last frame held
 const fitPiece = (from, len, fps, part) => ffv('-i', from, '-vf', `fps=${fps},tpad=stop_mode=clone:stop_duration=${len},trim=duration=${len},setpts=PTS-STARTPTS`, '-an', '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', part);
-async function makePiece(t, name, o, values, len, fps, part) {
-  if (!t) { const raw = part.replace(/\.mp4$/, '.raw.mp4'), rec = runCommand(o.command, values, raw, o.timeout); fitPiece(raw, len, fps, part); return rec }
+async function makeRaw(t, name, o, values, part) { // one run of the template or command: the file it made, and the record
+  if (!t) { const raw = part.replace(/\.mp4$/, '.raw.mp4'); return { file: raw, rec: runCommand(o.command, values, raw, o.timeout) } }
   const so = { ...o, ...values, out: part.replace(/\.mp4$/, ''), quiet: true, set: [], upload: [] }, { set, upload } = fillSlots(t, so);
   const rec = await runGraph(t.graph, { ...so, set, upload, seed: resolveSeed(values.seed ?? o.seed) }, 'template ' + name);
   const got = rec.files.find(f => /\.(mp4|mov|webm|mkv)$/i.test(f)); if (!got) throw Error(`${path.basename(part)}: the ${name} template saved no video`);
-  fitPiece(path.join(rec.out, got), len, fps, part);
-  return rec;
+  return { file: path.join(rec.out, got), rec };
 }
+async function makePiece(t, name, o, values, len, fps, part) { const { file, rec } = await makeRaw(t, name, o, values, part); fitPiece(file, len, fps, part); return rec }
 function joinParts(parts, work, out, sound, dur) {
   fs.writeFileSync(path.join(work, 'list.txt'), parts.map(p => `file '${path.resolve(p).replace(/\\/g, '/').replace(/'/g, "'\\''")}'`).join('\n'));
   ffv('-f', 'concat', '-safe', '0', '-i', path.join(work, 'list.txt'), ...(sound ? ['-i', sound, '-map', '0:v', '-map', '1:a?', '-c:a', 'aac'] : ['-map', '0:v']), '-c:v', 'copy', ...(dur ? ['-t', String(dur)] : []), out);
@@ -233,6 +241,7 @@ export const lastFrame = (part, png) => ffv('-sseof', '-1', '-i', part, '-update
 
 // talking heads: cut points for a long voice, at its pauses, so no piece is longer than the model takes
 export function talkPlan(voice, max = 10, fps = 25) {
+  if (!(max >= 1)) throw Error(`--max ${max}: give the seconds one piece may last, 1 or more`);
   const snap = t => Math.round(t * fps) / fps; // cuts on whole frames, so trimmed pieces add up to the voice without drift
   const r = spawnSync('ffmpeg', ['-hide_banner', '-i', voice, '-af', 'silencedetect=noise=-35dB:d=0.25', '-f', 'null', '-'], { encoding: 'utf8' });
   if (r.error) throw Error('ffmpeg is needed and was not found');
@@ -244,31 +253,62 @@ export function talkPlan(voice, max = 10, fps = 25) {
   return { dur, cuts, forced, pieces: [0, ...cuts].map((s, i) => [s, cuts[i] ?? dur]) };
 }
 // options these two take, besides the template's own slots: a misspelt flag is refused, never ignored
-const FACE_OPTS = ['voice', 'template', 'command', 'max', 'fps', 'mouth', 'out', 'project', 'who', 'pilot', 'redo', 'seed', 'url', 'poll', 'timeout'];
+const FACE_OPTS = ['voice', 'voice-of', 'template', 'command', 'max', 'fps', 'mouth', 'out', 'project', 'who', 'pilot', 'redo', 'seed', 'url', 'poll', 'timeout'];
+function numOf(o, k, d, lo, hi, whole) { if (o[k] === undefined) return d; const v = Number(o[k]); if (!(v >= lo && v <= hi) || (whole && !Number.isInteger(v))) throw Error(`--${k} ${o[k]}: give ${whole ? 'a whole number' : 'a number'} from ${lo} to ${hi}`); return v }
+const yesOf = (o, k) => { if (o[k] !== undefined && o[k] !== 'yes') throw Error(`--${k} ${o[k]}: write --${k} yes, or leave it out`); return o[k] === 'yes' };
+// a file as it is now: its path, size and hash, so a later --redo can tell a changed file from the same one
+function stamp(f) { const h = crypto.createHash('sha256'), fd = fs.openSync(f, 'r'), b = Buffer.alloc(1 << 20); let n, size = 0; while ((n = fs.readSync(fd, b))) { h.update(b.subarray(0, n)); size += n } fs.closeSync(fd); return { file: path.resolve(f), size, sha256: h.digest('hex') } }
+const KEEPS = { still: 'the still', clip: 'the clip', voice: 'the voice', says: 'the words', from: '--from', fill: '--fill', mouth: 'the mouth box', fps: '--fps' };
 function knownOnly(o, list, t) { for (const k of Object.keys(o)) if (!['_', 'set', 'upload', 'rest'].includes(k) && !list.includes(k) && !t?.slots?.[k]) throw Error(`Unknown option --${k}. Use ${list.map(x => '--' + x).join(' ')}`) }
 const boxOf = s => { const b = String(s).split(',').map(Number); if (b.length !== 4 || b.some(v => !(v >= 0 && v <= 1)) || !b[2] || !b[3] || b[0] + b[2] > 1.0001 || b[1] + b[3] > 1.0001) throw Error(`--mouth ${s}: give x,y,width,height as shares of the frame, inside it (0.42,0.50,0.16,0.14)`); return b };
 function measureLips(out, mouth) { const sy = process.env.ODYSSEUS_SYNC_SCRIPT || fileURLToPath(new URL('./sync.mjs', import.meta.url)); const r = spawnSync(process.execPath, [sy, out, '--mouth', mouth], { stdio: 'inherit' }); if (r.status === 2) throw Error('The lips are off the voice by more than a frame, or do not follow it: shift the voice by the offset above, or remake the piece where it slips (--redo <piece>)'); if (r.status) throw Error('The lips could not be measured with sync.mjs, so this clip is not checked') }
-// what both start with: the gate, the template or command, the voice cut at its pauses, and what a --redo may keep
-function faceJob(o, kind, list, dflt, max, fps) {
-  const who = faceGate(o.project, o.who), cmd = o.command || (kind === 'relip' && !o.template ? process.env.ODYSSEUS_RELIP : undefined); if (cmd) o.command = cmd;
-  const name = o.template || dflt, t = cmd ? null : loadTemplate(name); knownOnly(o, list, t);
-  if (t) for (const s of kind === 'relip' ? ['video', 'audio'] : ['image', 'audio']) if (!t.slots[s]) throw Error(`The ${name} template has no ${s} slot: add it with --slots ...,${s}=<node>.<input>`);
-  const plan = talkPlan(o.voice, Number(o.max || max), fps), redo = Number(o.redo || 0), pilot = o.pilot === 'yes' && plan.pieces.length > 1;
-  if (!plan.dur) throw Error(`${o.voice} is not a sound ffmpeg can read`);
-  console.log(`${plan.pieces.length} pieces, cut at ${plan.cuts.map(c => c.toFixed(1) + ' s').join(', ') || 'no pause needed'} (${plan.dur.toFixed(1)} s of voice)`);
-  if (plan.forced.length) console.log(`WATCH: no pause before ${plan.forced.map(c => c.toFixed(1) + ' s').join(', ')}, so the voice is cut inside a word there: raise --max if the model takes more, or re-record with a breath`);
-  if (pilot) { plan.pieces.length = 1; plan.dur = plan.pieces[0][1]; console.log(`pilot: only the first piece (${plan.dur.toFixed(1)} s); look at it, then run again without --pilot`) }
+// neither job ships a template: what to export, the command to save it, and which models may be used for work that earns (guides/local-ai.md, "Licences")
+const NEEDS = {
+  talk: ['image=<node>.image,audio=<node>.audio,seconds=<node>.<input>', 'InfiniteTalk, MultiTalk, LiveAvatar and Wan2.2-S2V-14B (Apache-2.0), LongCat-Video-Avatar, Hallo2 and Hallo3 (MIT). Not FLOAT or AvatarForcing (non-commercial)', 'image} --audio {audio'],
+  says: ['image=<node>.image,text=<node>.<input>,seconds=<node>.<input>', 'MOVA-720p (Apache-2.0). Read the card of any other', 'image} --text {text'],
+  relip: ['video=<node>.video,audio=<node>.audio', 'MuseTalk (MIT) and LatentSync 1.6 (OpenRAIL++, within its use rules). Not Wav2Lip or tools built on its weights (non-commercial)', 'video} --audio {audio'],
+};
+function faceTemplate(name, job) {
+  const [slots, fit, cmd] = NEEDS[job], add = `node scripts/local.mjs templates add ${name} "<workflow exported with Workflow > Export (API).json>" --slots ${slots}`;
+  if (!templates().has(name)) throw Error(`There is no ${name} template yet, and Odysseus ships none: build the workflow in ComfyUI, export it, and save it with: ${add} (the node numbers are in the exported file). Or run your own program with --command "python infer.py --${job === 'relip' ? 'video' : 'image'} {${cmd}} --out {out}". Models that may be used for paid work: ${fit}. Checked 2026-12-11, guides/local-ai.md, "Licences"`);
+  const t = loadTemplate(name); for (const s of job === 'relip' ? ['video', 'audio'] : job === 'says' ? ['image', 'text'] : ['image', 'audio']) if (!t.slots[s]) throw Error(`The ${name} template has no ${s} slot: add it with --slots ...,${s}=<node>.<input>${job === 'says' ? ', or give a finished voice with --voice' : s === 'audio' && t.slots.text ? ', or give the words with --says' : ''}`);
+  if (job === 'says' && t.slots.audio) throw Error(`The ${name} template has an audio slot, so it wants a finished voice: use --voice, or save the workflow that makes the voice itself as its own template, with a text slot and no audio slot`); return t;
+}
+// what both start with: the gate, the template or command, the voice (or the words) cut into pieces, and what a --redo may keep
+function faceJob(o, job, list, max, fps, inputs) {
+  const kind = job === 'says' ? 'talk' : job, who = faceGate(o.project, o.who), voice = job === 'says' ? madeVoice(o) : voiceGate(o), cmd = o.command || (kind === 'relip' && !o.template ? process.env.ODYSSEUS_RELIP : undefined); if (cmd) o.command = cmd;
+  const name = o.template || kind, t = cmd ? null : faceTemplate(name, job); knownOnly(o, list, t); o = { ...o, [GATED]: true };
+  const most = numOf(o, 'max', max, 1, 600), redo = numOf(o, 'redo', 0, 1, 9999, true), wanted = yesOf(o, 'pilot'), plan = job === 'says' ? saysPlan(o.says, most) : talkPlan(o.voice, most, fps), pilot = wanted && plan.pieces.length > 1;
+  if (!plan.dur) throw Error(job === 'says' ? '--says has no words in it' : `${o.voice} is not a sound ffmpeg can read`);
+  console.log(`voice: ${voice}`); console.log(job === 'says' ? `${plan.pieces.length} pieces, cut at sentences (${plan.words} words, about ${plan.dur.toFixed(1)} s)` : `${plan.pieces.length} pieces, cut at ${plan.cuts.map(c => c.toFixed(1) + ' s').join(', ') || 'no pause needed'} (${plan.dur.toFixed(1)} s of voice)`);
+  if (plan.forced.length) console.log(job === 'says' ? `WATCH: a sentence is longer than one piece and is cut inside it, after "${plan.forced[0]}": raise --max if the model takes more, or write shorter sentences` : `WATCH: no pause before ${plan.forced.map(c => c.toFixed(1) + ' s').join(', ')}, so the voice is cut inside a word there: raise --max if the model takes more, or re-record with a breath`);
+  if (pilot) { plan.pieces.length = 1; if (job !== 'says') plan.dur = plan.pieces[0][1]; console.log(`pilot: only the first piece${job === 'says' ? '' : ` (${plan.dur.toFixed(1)} s)`}; look at it, then run again without --pilot`) }
   const out = o.out || kind + '.mp4', work = out + '.pieces', recFile = path.join(work, kind + '.json'), old = fs.existsSync(recFile) ? JSON.parse(fs.readFileSync(recFile, 'utf8')) : null;
   if (!/\.mp4$/i.test(out)) throw Error(`--out ${out}: name an .mp4`);
-  if (redo && (!(redo >= 1 && redo <= plan.pieces.length) || !old || JSON.stringify(old.pieces) !== JSON.stringify(plan.pieces) || old.voice !== path.resolve(o.voice))) throw Error(`--redo ${o.redo}: there is no earlier run of this same voice in ${work} with that piece. Run the whole clip first`);
+  if (redo) {
+    if (!old || !old.inputs || redo > plan.pieces.length) throw Error(`--redo ${o.redo}: there is no earlier whole run in ${work} with that piece. Run the whole clip first`);
+    const same = (a, b) => JSON.stringify(a?.sha256 ?? a ?? null) === JSON.stringify(b?.sha256 ?? b ?? null), off = Object.keys(KEEPS).filter(k => !same(old.inputs[k], inputs[k]));
+    if (off.length || !same(old.pieces, plan.pieces)) throw Error(`--redo ${o.redo}: ${off.length ? off.map(k => KEEPS[k]).join(' and ') + (off.length > 1 ? ' are' : ' is') : 'the cut into pieces is'} not the same as in the earlier run, and pieces of two different jobs would be mixed. Run the whole clip again without --redo`);
+  } else fs.rmSync(recFile, { force: true }); // a run that stops half-way leaves no record a later --redo could trust
   fs.mkdirSync(work, { recursive: true });
-  return { t, name: cmd ? 'command' : name, who, plan, out, work, recFile, old, redo };
+  return { o, t, name: cmd ? 'command' : name, who, voice, plan, out, work, recFile, old, redo, film: path.join(work, 'unchecked.mp4') };
+}
+// the film takes its name only once the checks have passed; a refused one stays in the pieces folder to look at
+function passOn(film, out, checks) { try { checks() } catch (e) { throw Error(`${String(e.message).replace(/\.$/, '')}. The refused film is ${path.resolve(film)}; nothing was written to ${path.resolve(out)}`) } fs.renameSync(film, out) }
+// the words of a line in pieces a model can say in one go: whole sentences, about 2.5 words a second
+export function saysPlan(text, max = 10) {
+  const room = Math.max(3, Math.floor((max - 0.5) * 2.5)), n = s => s.split(/\s+/).filter(Boolean).length, forced = [], bits = [];
+  for (const s of (String(text).replace(/\s+/g, ' ').trim().match(/[^.!?…。！？]+(?:[.!?…。！？]+["')\]”’]*|$)/g) || []).map(x => x.trim()).filter(Boolean)) { if (n(s) <= room) { bits.push(s); continue }
+    let cur = ''; for (const c of s.split(/(?<=[,;:])\s+/).flatMap(c => (n(c) <= room ? [c] : c.split(' ').reduce((L, w) => { if (n(L.at(-1)) >= room) L.push(w); else L.push((L.pop() + ' ' + w).trim()); return L }, [''])))) if (n(cur + ' ' + c) <= room) cur = (cur + ' ' + c).trim(); else { bits.push(cur); forced.push(cur.split(' ').slice(-3).join(' ')); cur = c } bits.push(cur) }
+  const pieces = []; for (const b of bits.filter(Boolean)) if (pieces.length && n(pieces.at(-1) + ' ' + b) <= room) pieces.push(pieces.pop() + ' ' + b); else pieces.push(b);
+  const words = n(String(text)); return { pieces, forced, words, dur: words / 2.5 };
 }
 async function talk(o) {
-  const usage = 'node scripts/local.mjs talk --still face.png --voice line.wav --project <folder> --who "<their name>" [--template talk | --command "..."] [--max 10] [--mouth x,y,w,h] [--pilot yes] [--redo 2] --out talk.mp4';
-  if (!o.still || !o.voice || !fs.existsSync(o.still) || !fs.existsSync(o.voice)) throw Error(usage);
-  if (o.mouth) boxOf(o.mouth);
-  const fps = Number(o.fps || 25), { t, name, who, plan, out, work, recFile, old, redo } = faceJob(o, 'talk', ['still', ...FACE_OPTS], 'talk', 10, fps);
+  const usage = 'node scripts/local.mjs talk --still face.png --voice line.wav (or --says "the line") --project <folder> --who "<their name>" [--voice-of "<name>"|stock] [--template talk | --command "..."] [--max 10] [--mouth x,y,w,h] [--pilot yes] [--redo 2] --out talk.mp4';
+  if (o.says !== undefined && o.voice) throw Error('Give either --voice (a finished voice) or --says (the model makes the voice with the face), not both');
+  if (!o.still || !fs.existsSync(o.still) || (o.says === undefined && (!o.voice || !fs.existsSync(o.voice)))) throw Error(usage);
+  if (o.says !== undefined) return talkSays(o);
+  const box = o.mouth ? boxOf(o.mouth) : null, fps = numOf(o, 'fps', 25, 5, 120), inputs = { still: stamp(o.still), voice: stamp(o.voice), mouth: box, fps }, J = faceJob(o, 'talk', ['still', ...FACE_OPTS], 10, fps, inputs), { t, name, who, plan, out, work, recFile, old, redo, film } = J; o = J.o;
   let start = path.resolve(o.still); const parts = [], seeds = [];
   for (const [i, [a, b]] of plan.pieces.entries()) {
     const n = String(i + 1).padStart(2, '0'), wav = path.join(work, n + '.wav'), len = +(b - a).toFixed(3), part = path.join(work, n + '.mp4'), last = path.join(work, n + '-last.png');
@@ -277,12 +317,34 @@ async function talk(o) {
     const rec = await makePiece(t, name, o, { image: start, audio: wav, voice: undefined, seconds: Math.ceil(len), seed: redo ? o.seed ?? 'random' : o.seed }, len, fps, part); seeds.push(rec.seed); parts.push(part);
     start = last; lastFrame(part, start);
   }
-  joinParts(parts, work, out, o.voice, plan.dur);
-  fs.writeFileSync(recFile, JSON.stringify({ still: path.resolve(o.still), voice: path.resolve(o.voice), template: name, who: o.who, person: who, pieces: plan.pieces, seeds }, null, 2));
+  joinParts(parts, work, film, o.voice, plan.dur);
+  fs.writeFileSync(recFile, JSON.stringify({ inputs, template: name, who: o.who, person: who, voice: J.voice, pieces: plan.pieces, seeds }, null, 2));
+  passOn(film, out, () => { if (o.mouth) measureLips(film, o.mouth) });
   console.log(`talking clip: ${path.resolve(out)} (${plan.dur.toFixed(1)} s, the original voice laid back)`);
-  if (o.mouth) measureLips(out, o.mouth);
-  else console.log('Check the lips: node scripts/sync.mjs ' + out + ' --mouth x,y,w,h (the mouth box)');
+  if (!o.mouth) console.log('Check the lips: node scripts/sync.mjs ' + out + ' --mouth x,y,w,h (the mouth box)');
 }
+// face and voice made together from the words: each piece keeps the sound it came with
+async function talkSays(o) {
+  if (!o.mouth) throw Error('--says needs the mouth box too, --mouth x,y,width,height as shares of the frame: the lips are measured against the voice the model made');
+  const box = boxOf(o.mouth), fps = numOf(o, 'fps', 25, 5, 120), inputs = { still: stamp(o.still), says: String(o.says).replace(/\s+/g, ' ').trim(), mouth: box, fps }, J = faceJob(o, 'says', ['still', 'says', ...FACE_OPTS.filter(k => k !== 'voice' && k !== 'voice-of')], 10, fps, inputs), { t, name, who, plan, out, work, recFile, old, redo, film } = J; o = J.o;
+  let start = path.resolve(o.still), size = null; const parts = [], seeds = [], secs = [];
+  for (const [i, text] of plan.pieces.entries()) {
+    const n = String(i + 1).padStart(2, '0'), part = path.join(work, n + '.mp4'), last = path.join(work, n + '-last.png'), kept = redo && i + 1 < redo && fs.existsSync(part) && fs.existsSync(last);
+    if (kept) seeds.push(old.seeds[i]); else {
+      const { file, rec } = await makeRaw(t, name, o, { image: start, text, says: undefined, voice: undefined, seconds: Math.ceil(text.split(' ').length / 2.5 + 0.5), seed: redo ? o.seed ?? 'random' : o.seed }, part); seeds.push(rec.seed);
+      const v = soundOf(file); if (v === null) throw Error(`Piece ${i + 1} came back with no sound: this template makes only the picture. Save the model's own sound into its video, or make the voice first and use --voice`); if (v < -50) throw Error(`Piece ${i + 1} is silent (${v.toFixed(0)} dB): the model did not say the words. Run it again, or check what its text slot expects`);
+      const c = probeClip(file); size ??= [c.w - c.w % 2, c.h - c.h % 2]; const len = (c.frames / c.fps).toFixed(3);
+      ffv('-i', file, '-vf', `fps=${fps},scale=${size[0]}:${size[1]},setsar=1`, '-af', 'aresample=48000,apad', '-ac', '2', '-t', len, '-c:v', 'libx264', '-crf', '12', '-pix_fmt', 'yuv420p', '-c:a', 'pcm_s16le', '-f', 'matroska', part); lastFrame(part, last);
+    }
+    const c = probeClip(part); size ??= [c.w, c.h]; secs.push(+(c.frames / c.fps).toFixed(2)); parts.push(part); start = last;
+  }
+  ffv(...parts.flatMap(p => ['-i', p]), '-filter_complex', parts.map((_, i) => `[${i}:v][${i}:a]`).join('') + `concat=n=${parts.length}:v=1:a=1[v][a]`, '-map', '[v]', '-map', '[a]', '-c:v', 'libx264', '-crf', '14', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', film);
+  fs.writeFileSync(recFile, JSON.stringify({ inputs, template: name, who: o.who, person: who, voice: J.voice, pieces: plan.pieces, seconds: secs, seeds }, null, 2));
+  passOn(film, out, () => { if (!(soundOf(film) >= -50)) throw Error('The joined clip has no sound'); measureLips(film, o.mouth) });
+  console.log(`talking clip: ${path.resolve(out)} (${secs.reduce((a, b) => a + b, 0).toFixed(1)} s, with the voice the model made)\nListen once against the words: a made voice can drop or change one. It is a computer voice: never say it is ${o.who}'s own recording, and label the film as AI where the platform asks (guides/rights.md, "AI labels")`);
+}
+// the loudness of a film's sound in dB (mean), or null when it has none
+function soundOf(f) { const r = spawnSync('ffmpeg', ['-hide_banner', '-i', f, '-map', '0:a:0', '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }), m = /mean_volume: (-?[\d.]+|-inf)/.exec(r.stderr || ''); return m ? (m[1] === '-inf' ? -99 : +m[1]) : null }
 
 // relip: new words on the mouth of an existing clip. The model sees the whole frame; only the mouth box of its answer is kept
 const gray = (f, vf) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-vf', vf, '-pix_fmt', 'gray', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 30 }); if (r.status) throw Error('ffmpeg stopped: ' + String(r.stderr || '').trim().split('\n').pop()); return r.stdout };
@@ -304,9 +366,9 @@ async function relip(o) {
   if (!o.mouth) throw Error('relip needs the mouth box, --mouth x,y,width,height as shares of the frame: from under the nose to under the chin, wide enough for every head move in the clip. Everything outside it stays the original picture');
   const box = boxOf(o.mouth), src = probeClip(clip); if (!src.frames) throw Error(`${clip} is not a video ffprobe can read`);
   if (o.fill && !['pingpong', 'hold'].includes(o.fill)) throw Error(`--fill ${o.fill}: use pingpong or hold`);
-  const fps = Number(o.fps || src.fps), { t, name, who, plan, out, work, recFile, old, redo } = faceJob(o, 'relip', ['video', 'from', 'fill', ...FACE_OPTS], 'relip', 20, fps);
+  const fps = numOf(o, 'fps', src.fps, 5, 120), from = numOf(o, 'from', 0, 0, 1e5), inputs = { clip: stamp(clip), voice: stamp(o.voice), from, fill: o.fill || null, mouth: box, fps }, J = faceJob(o, 'relip', ['video', 'from', 'fill', ...FACE_OPTS], 20, fps, inputs), { t, name, who, plan, out, work, recFile, old, redo, film } = J; o = J.o;
   if (path.resolve(out) === path.resolve(clip)) throw Error('--out would write over the clip itself: give another name');
-  const from = Number(o.from || 0), have = src.frames / src.fps - from, W = src.w - src.w % 2, H = src.h - src.h % 2, base = path.join(work, 'base.mp4');
+  const have = src.frames / src.fps - from, W = src.w - src.w % 2, H = src.h - src.h % 2, base = path.join(work, 'base.mp4');
   if (!(have > 0)) throw Error(`--from ${o.from} is past the end of the clip (${(src.frames / src.fps).toFixed(1)} s)`);
   const short = plan.dur > have + 1 / fps; // a voice longer than the clip: never stretched, filled only the way the maker chose
   if (short && !o.fill) throw Error(`The voice is ${plan.dur.toFixed(1)} s and the clip has ${have.toFixed(1)} s: use a longer clip, cut away to another picture, or add --fill pingpong (plays the clip forward then backward: fine for a still sitter, wrong when hands move) or --fill hold (the last frame holds)`);
@@ -329,14 +391,17 @@ async function relip(o) {
   // only the box comes from the model, through a soft-edged mask drawn inside it, so nothing outside is touched (blended in YUV: no colour conversion)
   const [x, y, w, h] = [box[0] * W, box[1] * H, box[2] * W, box[3] * H].map(Math.round), f = Math.max(2, Math.round(Math.min(w, h) * 0.12)), mask = path.join(work, 'mask.png');
   ffv('-f', 'lavfi', '-i', `color=c=black:s=${W}x${H},format=gray`, '-vf', `drawbox=x=${x + f}:y=${y + f}:w=${Math.max(2, w - 2 * f)}:h=${Math.max(2, h - 2 * f)}:color=white:t=fill,gblur=sigma=${(f / 3).toFixed(2)}`, '-frames:v', '1', mask);
-  ffv('-i', base, '-i', model, '-loop', '1', '-r', String(fps), '-i', mask, '-i', o.voice, '-filter_complex', `[0:v]format=yuv444p[b];[1:v]scale=${W}:${H},format=yuv444p[m];[2:v]format=gray,split=3[k1][k2][k3];[k1][k2][k3]mergeplanes=0x001020:yuv444p[k];[b][m][k]maskedmerge,format=yuv420p[v]`, '-map', '[v]', '-map', '3:a', '-c:v', 'libx264', '-crf', '14', '-c:a', 'aac', '-b:a', '192k', '-t', String(plan.dur), '-movflags', '+faststart', out);
-  const kept = outsidePsnr(base, out, box), drift = boxDrift(base, model, box);
-  fs.writeFileSync(recFile, JSON.stringify({ clip: path.resolve(clip), from, voice: path.resolve(o.voice), template: name, who: o.who, person: who, mouth: box, fill: short ? o.fill : null, pieces: plan.pieces, seeds, models: [...models], outside_psnr_db: kept, box: drift }, null, 2));
-  console.log(`relipped clip: ${path.resolve(out)} (${plan.dur.toFixed(1)} s, the new voice on it)\npicture outside the mouth box: ${kept.toFixed(1)} dB against the original`);
-  if (kept < 34) throw Error(`The picture outside the mouth changed (${kept.toFixed(1)} dB, 34 is the least): the clip and the result no longer line up`);
-  if (drift.middle < 0.004) throw Error('The model gave back the same mouth: nothing was re-lipped. Check that the template takes the sound and saves its result');
+  ffv('-i', base, '-i', model, '-loop', '1', '-r', String(fps), '-i', mask, '-i', o.voice, '-filter_complex', `[0:v]format=yuv444p[b];[1:v]scale=${W}:${H},format=yuv444p[m];[2:v]format=gray,split=3[k1][k2][k3];[k1][k2][k3]mergeplanes=0x001020:yuv444p[k];[b][m][k]maskedmerge,format=yuv420p[v]`, '-map', '[v]', '-map', '3:a', '-c:v', 'libx264', '-crf', '14', '-c:a', 'aac', '-b:a', '192k', '-t', String(plan.dur), '-movflags', '+faststart', film);
+  const kept = outsidePsnr(base, film, box), drift = boxDrift(base, model, box);
+  fs.writeFileSync(recFile, JSON.stringify({ inputs, template: name, who: o.who, person: who, voice: J.voice, pieces: plan.pieces, seeds, models: [...models], outside_psnr_db: kept, box: drift }, null, 2));
+  console.log(`picture outside the mouth box: ${kept.toFixed(1)} dB against the original`);
   if (drift.rim > 0.06) console.log(`WATCH: at the edge of the mouth box the model's picture is ${(drift.rim * 100).toFixed(0)} % off the original (it moved or recoloured the face). Look for a seam, and widen or move --mouth`);
-  measureLips(out, o.mouth);
+  passOn(film, out, () => {
+    if (kept < 34) throw Error(`The picture outside the mouth changed (${kept.toFixed(1)} dB, 34 is the least): the clip and the result no longer line up`);
+    if (drift.middle < 0.004) throw Error('The model gave back the same mouth: nothing was re-lipped. Check that the template takes the sound and saves its result');
+    measureLips(film, o.mouth);
+  });
+  console.log(`relipped clip: ${path.resolve(out)} (${plan.dur.toFixed(1)} s, the new voice on it)`);
   if (footageCleared(o.project, clip) === false) console.log(`${path.basename(clip)} is not under Assets in ${path.join(o.project, 'rights.md')}: list whose footage it is before posting`);
   console.log('Label the film as AI-altered where the platform asks (guides/rights.md, "AI labels"). Open-source lip models differ on commercial use: guides/local-ai.md, "Relip a clip"');
 }
@@ -517,6 +582,7 @@ const fileOf = u => (/^[^.=]+\.[^=]+=(.+)$/.exec(u) || [])[1] || '';
 const hasModel = (g, re) => Object.values(g || {}).some(n => re.test(n?.class_type || ''));
 // a voice cloned from a recording, or a guide vocal sung through a singer or voice-conversion model: the person's yes must be on the rights sheet first (guides/rights.md, People and voices)
 function cloneGuard(o, g) {
+  if (o[GATED]) return; // talk and relip have asked whose voice it is already
   const fed = [...o.upload, ...(o.set || [])].filter(u => AUDIO.test(fileOf(u)));
   const refs = fed.filter(u => hasModel(g, VOICE_MODEL) || /^[^.=]+\.[^=]*(voice|speaker|ref|clone|prompt_audio)[^=]*=/i.test(u) || (o.voice && u.endsWith('=' + o.voice)));
   if (!refs.length) return;
@@ -537,7 +603,7 @@ function lengthCheck(o, files) {
 // footage the rights sheet lists as the maker's own, licensed or cleared (guides/rights.md, Assets)
 export function footageCleared(project, clip) {
   const me = path.basename(clip).toLowerCase();
-  return rightsRows(project).some(c => c.some(x => path.basename(x.replace(/\\/g, '/')).toLowerCase() === me) && c.some(x => /\b(my own|own footage|licen[cs]ed|permission|consent|cc0|public domain)\b/i.test(x)) && !c.some(x => SAYS_NO.test(x)));
+  return rightsRows(project).some(c => c.some(x => path.basename(x.replace(/\\/g, '/')).toLowerCase() === me) && c.some(x => /\b(my own|own footage|licen[cs]ed|permission|consent|cc0|public domain)\b/i.test(x)) && !c.some(x => path.basename(x.replace(/\\/g, '/')).toLowerCase() !== me && SAYS_NO.test(x)));
 }
 // a performance that drives a character (motion transfer, recast): only from footage the rights sheet clears
 function motionGuard(o, g) {
@@ -547,19 +613,55 @@ function motionGuard(o, g) {
   if (!footageCleared(o.project, clip)) throw Error(`${path.basename(clip)} is not cleared in ${path.join(o.project, 'rights.md')}: list it under Assets as your own or licensed. Someone else's performance is their likeness and their copyright`);
   }
 }
-// models that make a face speak, by the names their ComfyUI nodes carry: the person's row is checked whichever command reaches them
-const LIP_MODEL = /latent-?sync|wav2lip|muse-?talk|sad-?talker|infinite-?talk|multi-?talk|fantasy-?(talking|portrait)|live-?avatar|live-?portrait|echo-?mimic|(?<!s)hallo|lip-?sync|video-?avatar|longcat|s2v|sound-?image-?to-?video|\bsonic|float_?process|floatmodel|ditto|talking-?(head|photo|video)|omni-?avatar|humo/i;
-// a face made to speak: a real person's yes, or a row that says the presenter is invented. Any row for that name that says no stops it
-export function faceGate(project, who) {
-  if (!project || !who) throw Error('A face made to speak needs its person on the rights sheet: add --project <folder> --who "<their name>", with a row for them under People and voices in rights.md (yes, signed, written or email with a date for a real person; invented for a made-up presenter)');
-  const n = String(who).trim().toLowerCase(), f = path.join(project, 'rights.md'), rows = rightsRows(project).filter(c => c.some(x => x.toLowerCase() === n)).map(c => c.map(x => x.replace(/\b(not a|no) real (living )?person\b/gi, 'invented')));
-  const no = rows.find(c => c.some(x => SAYS_NO.test(x))); if (no) throw Error(`No consent for ${who}: a row in ${f} says no (${no.join(' | ')}). Their face is not used until that row is settled`);
-  if (consented(project, who)) return 'real person, consent on the sheet';
-  if (rows.some(c => c.some(x => /^invented\b/i.test(x)))) return 'invented';
-  throw Error(`No consent for ${who} in ${f}: add a row for them under People and voices with their yes, or "invented" if no real person has this face, before making the face speak`);
+// models that make a face speak, by the names their ComfyUI nodes or model files carry. A second net: the first is what a workflow takes (below).
+// Names are split into words first (Frames2Video: frames2 video; WanS2VSampler: wan s2 v sampler), so part of another word never counts
+const LIP_MODEL = /latent ?sync|wav2 ?lip|\b\w*talk(er|ing)?\b|\b(ani|live|fantasy) ?portrait|\becho ?mimic|\bhallo ?\d?\b|lip ?sync|\bkey ?sync|\bsync ?labs|\bhedra\b|avatar ?(forcing|sampler|talk|video)|\b(stable|live|omni|video|long ?cat|kling|hunyuan|hey ?gen) ?(video ?)?avatar|long ?cat\b.*\b(avatar|audio|speech)|\bomni ?human|\bhey ?ge[mn]\b|\bjoy ?vasa|\bvasa\b|\bv ?express\b|\bmemo (?!note|text)\w|\bsonic (sampler|model|loader|run|process|image|diffusion|portrait|pre)|\bfloat (process|models?|advanced|sampler|inference)\b|\bhu ?mo\b/;
+// models that make a moving picture from a sound: a person speaking, or only a scene. These --no-person may open
+const SOUND_VIDEO = /\bovi\b|\bmova\b|(audio|sound|speech|voice) ?(image ?)?(to|2) ?video|(?<!phantom |transfer |subject |style )\bs2 ?v\b|\ba2 ?v\b/;
+const wordsOf = s => String(s).replace(/([a-z0-9])(?=[A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$2 ').replace(/[^A-Za-z0-9]+/g, ' ').toLowerCase().trim();
+const namesIn = g => Object.values(g || {}).flatMap(n => [n?.class_type || '', ...Object.values(n?.inputs || {}).filter(x => typeof x === 'string' && /\.(safetensors|gguf|ckpt|pth?|bin|onnx|sft)$/i.test(x)).map(x => path.basename(x.replace(/\\/g, '/')).replace(/\.\w+$/, ''))]);
+export const lipModel = g => namesIn(g).find(n => LIP_MODEL.test(wordsOf(n)) || SOUND_VIDEO.test(wordsOf(n)));
+// does a workflow take a picture or a video together with a sound? Read from its loaders, its file names, the template's slots and what this run sends
+const PICTURE = /\.(png|jpe?g|webp|bmp|tiff?)$/i, loads = (g, re) => Object.values(g || {}).some(n => { const w = wordsOf(n?.class_type || ''); return re.test(w) && /\b(load|loader|upload|input|record)\b|loader\b/.test(w) && !/\b(model|vae|encoder|checkpoint|clip|unet|lora)\b/.test(w) });
+export function takesFaceAndSound(g, slots = {}, sent = []) {
+  const files = [...sent, ...Object.values(g || {}).flatMap(n => Object.values(n?.inputs || {}).filter(x => typeof x === 'string'))], s = Object.keys(slots);
+  return (loads(g, /\b(audio|sound|voice|speech)/) || s.some(k => /^(audio|voice|speech|sound)$/.test(k)) || files.some(f => AUDIO.test(f) && !VIDEO.test(f)))
+    && (loads(g, /\b(image|images|video|picture|photo)/) || s.some(k => /^(image|video|ref|end|motion|still)$/.test(k)) || files.some(f => PICTURE.test(f) || VIDEO.test(f)));
+}
+const GATED = Symbol('whose face and voice were asked'); // set by talk and relip only, never from the command line
+// the gate in front of every run: who is in it, or the maker's word that nobody is. Returns what the job record keeps
+function personIn(o, g, file) {
+  const no = yesOf(o, 'no-person'), tpl = /^template (.*)$/.exec(file)?.[1], slots = tpl && templates().has(tpl) ? loadTemplate(tpl).slots : {}, lip = namesIn(g).find(n => LIP_MODEL.test(wordsOf(n))), named = tpl && /(?<!s)talk|relip/i.test(tpl) ? tpl : null, sound = lipModel(g), both = takesFaceAndSound(g, slots, [...(o.upload || []), ...(o.set || [])].map(fileOf));
+  if (!lip && !named && !sound && !both) return null;
+  if (no && (lip || named)) throw Error(`--no-person does not fit here: ${lip || `the template ${named}`} makes a face speak. Name whose face it is with --project <folder> --who "<their name>" (a made-up one has a row that says invented)`);
+  if (no) return 'no person in it, said by the maker (--no-person)';
+  try { return `${o.who}: ${faceGate(o.project, o.who)}` } catch (e) { throw Error(lip || named ? e.message : `${e.message}. This run ${sound ? `uses ${sound}, which moves a picture to a sound` : 'takes a picture or a video together with a sound'}, which is how a face is made to speak; if no person is in it (a song over landscapes), say so with --no-person yes`) }
+}
+// a person made to speak, or whose voice is used: a real person's yes, or a row that says they are invented. Their weakest row counts
+export function personGate(project, who, what) {
+  const need = what === 'voice' ? 'The voice needs its owner' : 'A face made to speak needs its person', flag = what === 'voice' ? '--voice-of' : '--who';
+  if (!project || !who) throw Error(`${need} on the rights sheet: add --project <folder> ${flag} "<their name>", with a row for them under People and voices in rights.md (yes, signed, written or email with a date for a real person; invented for a made-up presenter)`);
+  const f = path.join(project, 'rights.md'), a = answerOf(project, who), v = what === 'voice' ? ' (the voice)' : '';
+  const other = what === 'voice' ? 'face' : 'voice', only = new RegExp('\\b' + other + ' only\\b|\\bonly (the |her |his |their |my )?' + other + '\\b', 'i');
+  if (a.says === 'yes' && a.rows.some(r => only.test(r.answer))) throw Error(`No consent for ${who}${v}: their row in ${f} says yes to their ${other} only. Their ${what} needs its own yes`);
+  if (a.says === 'yes') return 'real person, consent on the sheet'; if (a.says === 'invented') return 'invented';
+  if (a.says === 'no') throw Error(`No consent for ${who}${v}: a row in ${f} says no (${a.row.join(' | ')}). Their ${what} is not used until that row is settled`);
+  if (a.says === 'none') throw Error(`No consent for ${who}${v}: a row in ${f} gives no clear answer in its Consent column (${a.row.join(' | ')}). Write yes, signed, written or email with a date, or invented for a made-up person`);
+  throw Error(`No consent for ${who}${v} in ${f}: add a row with that name in the Who column under People and voices, and in Consent their yes, or "invented" if no real person has this ${what}, before making the face speak`);
+}
+export const faceGate = (project, who) => personGate(project, who, 'face');
+// whose voice a talking face is given: the same person unless --voice-of says another, or stock for a computer or library voice
+function voiceGate(o) {
+  if (/^(stock|computer)$/i.test(o['voice-of'] || '')) return 'a stock or computer voice, as the maker says';
+  const w = o['voice-of'] || o.who; return `${w} (${personGate(o.project, w, 'voice')})${o['voice-of'] ? '' : '; another person spoke it? add --voice-of "<their name>", or --voice-of stock for a computer voice'}`;
+}
+// a voice the model makes up together with a face: on a real person's face that puts words and a voice on them, so their yes must name the voice
+function madeVoice(o) {
+  const a = answerOf(o.project, o.who); if (a.says === 'yes' && !a.rows.some(r => r.says === 'yes' && /\bvoice\b/i.test(r.answer))) throw Error(`${o.who} is a real person, and --says gives their face a made-up voice: their Consent in ${path.join(o.project, 'rights.md')} must say yes to their voice too (for example: yes, face and voice, 2026-12-01). Ask them first, or use their own recording with --voice`);
+  return `made by the model together with the face, not a recording of ${o.who}`;
 }
 async function runGraph(raw, o, file) {
-  if (hasModel(raw, LIP_MODEL)) faceGate(o.project, o.who);
+  const person = personIn(o, raw, file);
   cloneGuard(o, raw); motionGuard(o, raw);
   const graph = apply(raw, o.set, o.seed); // checked before ComfyUI is reached, so a wrong file is named at once
   const srv = await findServer(o.url); if (!srv) throw Error('ComfyUI is not running (looked at $COMFY_URL, port 8188 and port 8000). Open it, then run this again; node scripts/local.mjs check says what is set up.');
@@ -592,7 +694,7 @@ async function runGraph(raw, o, file) {
   }
   const text = Object.values(h.outputs || {}).flatMap(x => Array.isArray(x.text) ? x.text.filter(v => typeof v === 'string') : []);
   const rec = { out: o.out, when: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), server: srv.url, workflow: file.startsWith('template ') ? file : path.resolve(file), changes: o.set, uploads: o.upload, seed: o.seed ?? null, models: usedModels(graph), gpu: gpu()?.name || null, files: files.map(f => path.basename(f)), note: 'Check each model\'s licence before posting: guides/local-ai.md, "Licences".' };
-  if (text.length) rec.text = text;
+  if (person) rec.person = person; if (text.length) rec.text = text;
   fs.writeFileSync(path.join(o.out, 'local-run.json'), JSON.stringify(rec, null, 2));
   if (o.line) lengthCheck(o, rec.files);
   if (!o.quiet) console.log(`wrote ${files.length} file${files.length === 1 ? '' : 's'} to ${path.resolve(o.out)} in ${rec.seconds} s${files.length ? ':\n' + files.map(f => '  ' + path.basename(f)).join('\n') : ' (the workflow saved nothing: add a Save Image or Save Video node)'}\nmodels used: ${rec.models.join(', ') || 'none named'} (licences: guides/local-ai.md)`);

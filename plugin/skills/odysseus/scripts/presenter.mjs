@@ -5,7 +5,7 @@
 //        [--framing cu|mcu|ms|mws] [--from 3.2 --to 7.9] [--mouth x,y,w,h | --mouth hidden] [--library <file>]
 //        one entry per usable stretch of a take. Cut takes at the natural pauses, the hands at rest at both ends
 //   node scripts/presenter.mjs library list [--who "<name>"] [--library <file>]
-//   node scripts/presenter.mjs library pick --script words.json --project <folder> [--who "<name>"] [--apart 2] [--voice full.wav] [--use yes] [--out plan.json]
+//   node scripts/presenter.mjs library pick --script words.json --project <folder> [--who "<name>"] [--apart 2] [--voice full.wav] [--voice-of "<name>"|stock] [--use yes] [--out plan.json]
 //        a clip for every line, none used again too soon, and which lines need new lips (with the local.mjs relip command for each).
 //        --script: any transcript Odysseus makes, or { "lines": [{ "text", "start", "end", "mood", "framing" }] }. --use counts the clips as used
 //   node scripts/presenter.mjs over <presenter.mp4|webm> --background <video|image|colour> --place left|right|circle|full --who "<name>" --project <folder> --out film.mp4
@@ -41,7 +41,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { faceGate } from './local.mjs';
-import { rightsRows, consented } from './lora.mjs';
+import { answerOf } from './lora.mjs';
 
 class Refuse extends Error { constructor(m, exit = 1) { super(m); this.exit = exit } }
 const fail = (m, exit) => { throw new Refuse(m, exit) };
@@ -54,7 +54,7 @@ export function parse(list, allowed) {
     if (!list[i].startsWith('--')) { pos.push(list[i]); continue }
     const k = list[i].slice(2); if (!allowed.includes(k)) fail(`Unknown option --${k}. Use ${allowed.map(x => '--' + x).join(' ')}`);
     if (list[i + 1] === undefined || list[i + 1].startsWith('--')) fail(`--${k} needs a value after it`);
-    flags[k] = list[++i];
+    flags[k] = list[++i]; if (YES.includes(k) && flags[k] !== 'yes') fail(`--${k} ${flags[k]}: write --${k} yes, or leave it out`);
   }
   return { flags, pos };
 }
@@ -113,6 +113,9 @@ export function placeBox(place, { W, H, ratio, cap, size, side = 'right' }) {
 }
 
 // ---------- cutting the presenter out
+const YES = ['use', 'hold', 'looked', 'draft']; // flags that mean something only as "yes"
+let COLOURS = null; // ffmpeg's own list of colour names
+const named = c => { if (!/^[a-z]+$/i.test(c)) return null; COLOURS ??= new Set((spawnSync('ffmpeg', ['-hide_banner', '-colors'], { encoding: 'utf8' }).stdout || '').split(/\r?\n/).map(l => l.split(/\s+/)[0].toLowerCase())); return COLOURS.has(c.toLowerCase()) ? c : null };
 const hex = c => { const m = /^(?:#|0x)?([0-9a-f]{6})$/i.exec(c); return m ? '0x' + m[1].toLowerCase() : null };
 function corners(f) { // the colour in the two top corners: a screen if both agree and one channel leads
   const r = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-frames:v', '1', '-vf', 'scale=40:40:flags=area', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 }), b = r.stdout; if (!b || b.length < 4800) return null;
@@ -155,7 +158,7 @@ export function over(file, f) {
   fileIn(file, 'the presenter: node scripts/presenter.mjs over <presenter.mp4> --background <video|image|colour> --place right --who "<name>" --project <folder> --out film.mp4');
   if (!f.background) fail('Give the background: --background <video, image or colour>');
   const person = faceGate(f.project, f.who), place = pick1(f, 'place', 'right', ['left', 'right', 'circle', 'full']), side = pick1(f, 'side', 'right', ['left', 'right']), p = probe(file);
-  const isFile = fs.existsSync(f.background), colour = isFile ? null : hex(f.background) || (/^[a-z]+$/i.test(f.background) ? f.background : null); if (!isFile && !colour) fail(`The background ${f.background} is not a file here, nor a colour (navy, #20242c)`);
+  const isFile = fs.existsSync(f.background), colour = isFile ? null : hex(f.background) || named(f.background); if (!isFile && !colour) fail(`The background ${f.background} is neither a file here nor a colour ffmpeg knows: check the spelling of the path, or write a colour like navy or #20242c`);
   const still = isFile && PICTURE.test(f.background), bg = isFile && !still ? probe(f.background) : null, out = outMp4(f.out, file, isFile && f.background);
   let W, H; if (f.canvas) { const m = /^(\d{3,4})x(\d{3,4})$/.exec(f.canvas); if (!m) fail(`--canvas ${f.canvas}: write it as 1920x1080`); [W, H] = [+m[1], +m[2]] } else if (bg) [W, H] = [bg.w, bg.h]; else [W, H] = p.h > p.w ? [1080, 1920] : [1920, 1080];
   W = even(W); H = even(H);
@@ -180,7 +183,7 @@ export function over(file, f) {
   const a = [...cut.args], iM = cut.matte ? 1 : -1, iB = cut.matte ? 2 : 1, iK = iB + 1; if (cut.matte) a.push('-i', cut.matte);
   if (colour) a.push('-f', 'lavfi', '-i', `color=c=${colour}:s=${W}x${H}:r=${p.fps}`); else if (still) a.push('-loop', '1', '-framerate', String(p.fps), '-i', f.background); else { a.push('-stream_loop', '-1', '-i', f.background); if (bg.dur < p.dur - 0.05) notes.push(`the background is ${r2(bg.dur)} s, so it loops under ${r2(p.dur)} s of talk: check the join`); if (bg.audio) notes.push("the background's own sound is left out") }
   if (masked) a.push('-loop', '1', '-framerate', String(p.fps), '-i', mask);
-  const disc = f.disc ? hex(f.disc) || (/^[a-z]+$/i.test(f.disc) ? f.disc : fail(`--disc ${f.disc} is not a colour`)) : '0x20242c';
+  const disc = f.disc ? hex(f.disc) || named(f.disc) || fail(`--disc ${f.disc} is not a colour: write a name like navy, or #20242c`) : '0x20242c';
   let g = keyed(cut, p, iM) + `;[cut]${whole ? `scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H}` : `crop=${cw}:${ch}:${cx}:${cy},scale=${bw}:${bh}:flags=lanczos`},setsar=1[p0]`;
   if (place === 'circle' && cut.kind !== 'none') g += `;color=c=${disc}:s=${bw}x${bh}:r=${p.fps}[dc];[dc][p0]overlay=shortest=1:format=yuv444,format=yuva444p[p1]`; else g += ';[p0]null[p1]';
   if (masked) g += `;[p1]split[pc][pa];[pa]alphaextract,format=gray[al];[${iK}:v]format=gray[mk];[al][mk]blend=all_mode=multiply:shortest=1[am];[pc][am]alphamerge[p2]`; else g += ';[p1]null[p2]';
@@ -228,8 +231,8 @@ export function signerMotion(f, crop) {
 }
 const stillRuns = (per, least = 6) => { const L = []; let a = -1; per.concat([9]).forEach((v, i) => { if (v < 0.12) { if (a < 0) a = i } else { if (a >= 0 && i - a >= least) L.push([a, i]); a = -1 } }); return L };
 function approvedBy(f) { // a Deaf signer's yes to this signing, on the rights sheet
-  if (!f['approved-by']) return null; const n = f['approved-by'].trim().toLowerCase(), row = rightsRows(f.project).find(c => c.some(x => x.toLowerCase() === n) && c.some(x => /\bdeaf\b/i.test(x)));
-  if (!row || !consented(f.project, f['approved-by'])) fail(`${f['approved-by']} has no row in ${path.join(f.project, 'rights.md')} that approves this signing: under People and voices write | ${f['approved-by']} | Deaf signer, watched the signing in this film | yes, <date> |. Only write it once they have watched it and said yes`, 2);
+  if (!f['approved-by']) return null; const a = answerOf(f.project, f['approved-by']);
+  if (a.says !== 'yes' || !a.rows.some(r => r.cells.some(x => x !== r.name && /\bdeaf\b/i.test(x)))) fail(`${f['approved-by']} has no row in ${path.join(f.project, 'rights.md')} that approves this signing: under People and voices write | ${f['approved-by']} | Deaf signer, watched the signing in this film | yes, <date> |. Only write it once they have watched it and said yes`, 2);
   return f['approved-by'];
 }
 const SIGN = ['signer', 'kind', 'who', 'project', 'out', 'size', 'standard', 'side', 'layout', 'captions', 'keep', 'crop', 'key', 'similarity', 'blend', 'matte', 'offset', 'hold', 'looked', 'approved-by', 'draft'];
@@ -306,14 +309,14 @@ export function pickClips(lines, clips, { apart = 2 } = {}) {
     return { line: i + 1, text: l.text, start: r2(i ? l.start : 0), seconds: need, clip: c.id, file: c.file, from: c.from, have: c.seconds, framing: c.framing, relip, why: same ? 'the clip already says these words: use it with its own sound' : relip ? 'new words on a seen mouth' : 'the mouth is not seen', flags };
   });
 }
-const PICK = ['script', 'project', 'who', 'apart', 'voice', 'use', 'out', 'library'];
+const PICK = ['script', 'project', 'who', 'apart', 'voice', 'voice-of', 'use', 'out', 'library'];
 export function libPick(f) {
   fileIn(f.script, 'the script: --script words.json'); const lib = loadLib(f), names = [...new Set(lib.clips.map(c => c.who))], who = f.who || (names.length === 1 ? names[0] : fail(names.length ? `The library has ${names.join(', ')}: say which with --who "<name>"` : `The library ${path.resolve(libFile(f))} is empty: node scripts/presenter.mjs library add <clip.mp4>`));
   if (!f.project) fail('Add --project <folder>: the yes of the person shown is read again for every film'); const person = faceGate(f.project, who), clips = lib.clips.filter(c => c.who.toLowerCase() === who.toLowerCase()), gone = clips.filter(c => !fs.existsSync(c.file)), here = clips.filter(c => fs.existsSync(c.file));
   if (!here.length) fail(`No clip of ${who} is on this computer${gone.length ? ` (${gone.length} in the library point to missing files)` : ''}`);
   const apart = num(f, 'apart', 2, 0, 50), L = pickClips(scriptLines(readJson(f.script)), here, { apart }), out = f.out || f.script.replace(/\.json$/i, '') + '.presenter-plan.json', dir = out.replace(/\.json$/i, '') + '.lines';
   if (f.voice) { fileIn(f.voice, 'the voice'); fs.mkdirSync(dir, { recursive: true }) }
-  for (const l of L) if (l.relip) { const wav = path.join(dir, String(l.line).padStart(2, '0') + '.wav'), c = here.find(x => x.id === l.clip); if (f.voice) ff('-ss', String(l.start), '-i', f.voice, '-t', String(l.seconds), '-vn', wav); l.command = `node scripts/local.mjs relip --video "${c.file}" --from ${c.from} --voice "${wav}" --mouth ${c.mouth || 'x,y,w,h'} --project "${f.project}" --who "${who}"${l.flags.includes('short') ? ' --fill pingpong' : ''} --out "${path.join(dir, String(l.line).padStart(2, '0') + '.mp4')}"` }
+  for (const l of L) if (l.relip) { const wav = path.join(dir, String(l.line).padStart(2, '0') + '.wav'), c = here.find(x => x.id === l.clip); if (f.voice) ff('-ss', String(l.start), '-i', f.voice, '-t', String(l.seconds), '-vn', wav); l.command = `node scripts/local.mjs relip --video "${c.file}" --from ${c.from} --voice "${wav}" --mouth ${c.mouth || 'x,y,w,h'} --project "${f.project}" --who "${who}"${f['voice-of'] ? ` --voice-of "${f['voice-of']}"` : ''}${l.flags.includes('short') ? ' --fill pingpong' : ''} --out "${path.join(dir, String(l.line).padStart(2, '0') + '.mp4')}"` }
   fs.writeFileSync(out, JSON.stringify({ version: 1, who, person, script: path.resolve(f.script), apart, lines: L }, null, 2));
   if (f.use === 'yes') { for (const l of L) lib.clips.find(c => c.id === l.clip).used++; saveLib(f, lib) }
   const rl = L.filter(l => l.relip), rep = L.filter(l => l.flags.includes('repeat')), sh = L.filter(l => l.flags.includes('short'));

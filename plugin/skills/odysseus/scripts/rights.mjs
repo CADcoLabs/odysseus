@@ -11,6 +11,7 @@
 import './oops.js'; // plain-English errors
 import fs from 'node:fs';
 import path from 'node:path';
+import { readAnswer } from './lora.mjs'; // the one reader of a Consent cell, the same one the face and voice gates use
 
 const argv = process.argv.slice(2), o = {};
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) o[argv[i].slice(2)] = argv[i + 1] === undefined || argv[i + 1].startsWith('--') ? true : argv[++i];
@@ -75,7 +76,7 @@ function check(t, money) {
     if (K === 'brand' && /thumb|title|sponsor/.test((src + ' ' + credit).toLowerCase()) && !/permission|licen/.test(L)) probs.push(`${a}: a brand used to sell the video needs written permission`);
   }
   const people = table(t, '| Who');
-  for (const [who, shot = '', consent = ''] of people.filter(r => r[0] && r[0] !== '-')) if (!/^(yes|signed|written|email|release)/i.test(consent)) probs.push(`${who}${shot ? ' (' + shot + ')' : ''}: no consent recorded`);
+  for (const [who, shot = '', consent = ''] of people.filter(r => r[0] && r[0] !== '-')) if (!['yes', 'invented'].includes(readAnswer(consent))) probs.push(`${who}${shot ? ' (' + shot + ')' : ''}: no consent recorded`);
   // a person on screen, or a voice cloned from a real person, needs consent; a stock voice from a tool's library is covered by its licence row
   const needsPeople = assets.filter(r => !/^(my own|own|mine)/i.test(r[3] || '') && (/^person$/i.test(r[1] || '') || (/^voice$/i.test(r[1] || '') && /clon|real person|likeness/i.test(r.join(' ')))));
   for (const r of needsPeople) if (!people.some(p => p[0] && (r[0].toLowerCase().includes(p[0].toLowerCase()) || (p[1] || '').toLowerCase().includes(r[0].toLowerCase())))) probs.push(`${r[0]}: a ${r[1]} that is not yours needs a row under People and voices with consent`);
