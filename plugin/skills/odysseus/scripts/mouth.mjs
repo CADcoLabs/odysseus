@@ -14,9 +14,17 @@ import './oops.js'; // plain-English errors
 //        sounds (English spelling rules, or plain letters in other Latin languages, Cyrillic, Greek, Devanagari and its
 //        sister scripts, Arabic, kana, Hangul), and the sounds are fitted to the voice: M, B and P onto closures, F and V
 //        onto weak hiss, vowels onto the loud parts. Other scripts are read from the sound alone, and it says so.
+//        The made file is checked at once: a poor one is still written, with a line that starts "warning:".
+//        When words or a script are given, the file also lists each sound with its time, as "sounds". They are named in
+//        the International Phonetic Alphabet for English, Spanish, German, Italian, and the other alphabets above. Other
+//        Latin languages, Chinese characters and the scripts without rules get mouth shapes but no sound names, and it
+//        says so. The names come from spelling, so treat them as close, not exact; only English was measured on a voice
+//        (tools/mouth-accuracy.mjs in the repository).
+//   node scripts/mouth.mjs sounds mouth.json --out sounds.json|sounds.srt|sounds.TextGrid
+//        the sound times on their own: JSON, subtitles, or a Praat TextGrid with a tier of words and one of sounds
 //   node scripts/mouth.mjs check mouth.json [--voice voice.wav]
-//        no gaps, overlaps or flaps shorter than 1/24 s, the mouth shut in silences, the mouth following the loudness;
-//        one plain line a fault, exit 2. --voice measures the sound again instead of trusting the file.
+//        no gaps, overlaps or flaps shorter than 1/24 s, the mouth shut in silences, the mouth following the loudness,
+//        the sounds (when it has them) in order and inside the voice; one plain line a fault, exit 2. --voice measures the sound again instead of trusting the file.
 //   node scripts/mouth.mjs blender mouth.json --object Head --out keys.py [--map map.json] [--blinks yes|no] [--seed 1]
 //        a script for Blender (Text editor, or blender scene.blend --python keys.py) that keys the object's shape keys,
 //        eased, never stepped. It finds the names itself: plain A to H and X, ARKit, VRM 0 and 1, VRoid, MMD, VRChat and
@@ -25,12 +33,12 @@ import './oops.js'; // plain-English errors
 //   node scripts/mouth.mjs sheet mouth.json --out sheet.svg     the whole voice as a picture: loudness, shapes, words
 //   node scripts/mouth.mjs test                                 self-check (no network, no ffmpeg)
 // mouth.json: { version: 1, seconds, source: "rhubarb|sound|words", cues: [{ start, end, shape }], loud: { fps: 60,
-// values: [0..1] }, words: [{ word, start, end }] }. Shapes are Rhubarb's: A shut (M B P), B slightly open, teeth together
+// values: [0..1] }, words: [{ word, start, end }], and sometimes sounds: [{ sound, start, end, word }] }. Shapes are Rhubarb's: A shut (M B P), B slightly open, teeth together
 // (most consonants, EE), C open (EH, AE), D wide open (AA), E rounded (AO, ER), F puckered (UW, OW, W), G teeth on lip
 // (F, V), H tongue up (L), X rest. Cues cover 0 to seconds with no gaps or overlaps.
-// For other scripts: import { shapeAt, loudAt, wordAt, blinks, build, checkMouth } from './mouth.mjs'.
+// For other scripts: import { shapeAt, loudAt, wordAt, soundAt, blinks, build, checkMouth } from './mouth.mjs'.
 // Built from ideas (no code taken) in: speech-industry/bournemouth-forced-aligner (GPL: boundaries pulled to sudden
-// changes in the sound, silence as a state of its own), skys-mission/hbr_mmd_tools (GPL: formants to vowel morphs, morph
+// changes in the sound, silence as a state of its own, sound times out as TextGrid), skys-mission/hbr_mmd_tools (GPL: formants to vowel morphs, morph
 // name sets, seeded blinks with doubles). The shape letters are DanielSWolf/rhubarb-lip-sync's (MIT).
 import fs from 'node:fs';
 import os from 'node:os';
@@ -53,6 +61,7 @@ function find(list, t) { let a = 0, b = list.length - 1; while (a <= b) { const 
 export function shapeAt(mouth, t) { const i = find(mouth.cues, t); return i < 0 ? 'X' : mouth.cues[i].shape }
 export function loudAt(mouth, t) { const v = mouth.loud.values, x = t * mouth.loud.fps, i = Math.floor(x); return i < 0 || i >= v.length ? 0 : v[i] + ((v[i + 1] ?? v[i]) - v[i]) * (x - i) }
 export function wordAt(mouth, t) { const i = find(mouth.words || [], t); return i < 0 ? null : mouth.words[i] }
+export function soundAt(mouth, t) { const i = find(mouth.sounds || [], t); return i < 0 ? null : mouth.sounds[i] }
 
 // ---------- the sound ----------
 export function decode(file) {
@@ -134,79 +143,103 @@ export function soundShapes(F) {
 }
 
 // ---------- letters to sounds ----------
-// One letter a sound: p (P B) m f v l w r t (T D K G) n s (S Z) S (SH CH J) T (TH) j, vowels a (AA) e (EH AE) i (EE IH)
-// o (AO) u (OO) A (cup) x (schwa) R (ER), off-glides I and U, and ? for a sound only the voice knows.
-const PH = { p: ['A', 'stop', 0.07], m: ['A', 'shut', 0.07], f: ['G', 'f', 0.09], v: ['G', 'v', 0.06], l: ['H', 'soft', 0.06], w: ['F', 'soft', 0.07], r: ['E', 'soft', 0.05], t: ['B', 't', 0.06], n: ['B', 'n', 0.06], s: ['B', 's', 0.1], S: ['B', 's', 0.09], T: ['B', 't', 0.05], j: ['B', 'soft', 0.05],
-  a: ['D', 'D', 0.12], e: ['C', 'C', 0.1], i: ['B', 'B', 0.09], o: ['E', 'E', 0.12], u: ['F', 'F', 0.1], A: ['C', 'x', 0.09], x: ['B', 'x', 0.05], R: ['E', 'x', 0.1], I: ['B', 'B', 0.06], U: ['F', 'F', 0.07], '?': ['?', '?', 0.16] };
-const EN = Object.fromEntries(`a:x i:aI the:Tx to:tu of:xv and:ent you:ju your:jor youre:jor yours:jors is:is was:wAs were:wR are:ar am:em be:pi been:pin have:hev has:hes had:het do:tu does:tAs done:tAn dont:toUnt he:hi she:Si we:wi me:mi my:maI by:paI they:TeI them:Tem their:Ter there:Ter theyre:Ter this:Tis that:Tet these:Tis those:ToUs what:wAt who:hu whom:hum whose:hus where:wer when:wen why:waI how:haU now:naU one:wAn once:wAns two:tu only:oUnli some:sAm come:tAm comes:tAms love:lAv above:xpAv other:ATR another:xnATR mother:mATR brother:prATR father:faTR money:mAni son:sAn from:frAm for:for or:or our:aUR hour:aUR out:aUt said:set says:ses could:tut would:wut should:Sut people:pipxl woman:wumxn women:wimin laugh:lef laughs:lefs laughed:left laughing:lefin enough:inAf rough:rAf tough:tAf cough:tof though:ToU through:Tru thought:Tot great:treIt break:preIt eye:aI eyes:aIs world:wRlt word:wRt words:wRts work:wRt any:eni many:meni very:veri every:evri ever:evR never:nevR over:oUvR even:ivxn give:tiv gives:tivs live:liv lives:livs living:livin move:muv moves:muvs moved:muvt movie:muvi lose:lus shoe:Su shoes:Sus prove:pruv put:put full:ful pull:pul push:puS bull:pul sure:Sur sugar:SutR heart:hart because:pitos before:pifor about:xpaUt again:xten water:wotR want:want wants:wants watch:waS wash:waS walk:wot talk:tot war:wor warm:worm half:hef calm:tam both:poUT most:moUst post:poUst no:noU so:soU go:toU also:olsoU always:olweIs all:ol into:intu today:txteI good:tut book:put look:lut blood:plAt flood:flAt door:tor friend:frent friends:frents buy:paI guy:taI guys:taIs school:stul idea:aItix area:eriex real:ril build:pilt built:pilt busy:pisi business:pisnxs minute:minxt machine:mxSin island:aIlxnt listen:lisxn castle:tesxl answer:ensR sword:sort key:ti cow:taU how:haU town:taUn down:taUn brown:praUn power:paUR flower:flaUR problem:praplxm famous:feImxs video:vitioU okay:oUteI ok:oUteI ice:aIs iceberg:aIspRt gone:ton mama:mama papa:papa yes:jes not:nat just:SAst than:Ten then:Ten with:wiT if:if of:xv its:its it:it at:et as:es on:an in:in an:xn up:Ap us:As but:pAt can:ten will:wil make:meIt made:meIt take:teIt time:taIm like:laIt know:noU knows:noUs knew:nu new:nu see:si day:teI way:weI say:seI`.split(/\s+/).map(x => x.split(':')));
+// One character a sound. Consonants: p b m f v w l r t d k g q n N(ng) V(ny) L(ly) s z S(sh) Z(zh) c(ch) J(j) T(th in thin)
+// D(th in then) X(ch in loch) G H Q(gh, hh and ayn) P(Japanese f) j(y) h. Vowels: a(AA) e(EH) &(AE) i(EE) y(IH) o(AO) u(OO)
+// Y(foot) A(cup) x(schwa) R(ER) W(u umlaut) O(o umlaut) E(Russian y) K(Korean eu), off-glides I and U, and ? for a sound
+// only the voice knows. Each gives its shape (> is the next vowel's), how the fit treats it, and its usual length.
+const PH = (() => { const o = {}; for (const [k, ...v] of [['pb', 'A', 'stop', 0.07], ['m', 'A', 'shut', 0.07], ['f', 'G', 'f', 0.09], ['v', 'G', 'v', 0.06], ['lL', 'H', 'soft', 0.06], ['w', 'F', 'soft', 0.07], ['r', 'E', 'soft', 0.05], ['tdkgqXG', 'B', 't', 0.06], ['nNV', 'B', 'n', 0.06], ['sz', 'B', 's', 0.1], ['SZcJ', 'B', 's', 0.09], ['TD', 'B', 't', 0.05], ['P', 'F', 'f', 0.07], ['j', 'B', 'soft', 0.05], ['hHQ', '>', 'h', 0.05],
+  ['a', 'D', 'D', 0.12], ['e&', 'C', 'C', 0.1], ['iyEK', 'B', 'B', 0.09], ['oO', 'E', 'E', 0.12], ['uYW', 'F', 'F', 0.1], ['A', 'C', 'x', 0.09], ['x', 'B', 'x', 0.05], ['R', 'E', 'x', 0.1], ['I', 'B', 'B', 0.06], ['U', 'F', 'F', 0.07], ['?', '?', '?', 0.16]]) for (const c of k) o[c] = v; return o })();
+const VOWELS = 'ae&iyEKoOuYWAxRIU', isVowel = c => !!c && VOWELS.includes(c);
+// the same sounds in the International Phonetic Alphabet; a few letters stand for different sounds in different languages
+const IPA = { N: 'ŋ', V: 'ɲ', L: 'ʎ', S: 'ʃ', Z: 'ʒ', c: 'tʃ', J: 'dʒ', T: 'θ', D: 'ð', X: 'x', G: 'ɣ', H: 'ħ', Q: 'ʕ', P: 'ɸ', '&': 'æ', y: 'ɪ', Y: 'ʊ', x: 'ə', A: 'ə', R: 'ɚ', W: 'y', O: 'ø', E: 'ɨ', K: 'ɯ', I: 'ɪ', U: 'ʊ', aI: 'aɪ', eI: 'eɪ', oI: 'ɔɪ', aU: 'aʊ', oU: 'oʊ' };
+const IPA_IN = { en: { a: 'ɑ', e: 'ɛ', o: 'ɔ', A: 'ʌ', r: 'ɹ' }, de: { A: 'ɐ' }, ko: { A: 'ʌ' }, ja: { u: 'ɯ' } };
+export const ipa = (sound, lang = '') => IPA_IN[lang]?.[sound] ?? IPA[sound] ?? sound;
+const EN = Object.fromEntries(`a:x i:aI the:Dx to:tu of:xv and:&nd you:ju your:jor youre:jor yours:jorz is:yz was:wAz were:wR are:ar am:&m be:bi been:byn have:h&v has:h&z had:h&d do:du does:dAz done:dAn dont:doUnt he:hi she:Si we:wi me:mi my:maI by:baI they:DeI them:Dem their:Der there:Der theyre:Der this:Dys that:D&t these:Diz those:DoUz what:wAt who:hu whom:hum whose:huz where:wer when:wen why:waI how:haU now:naU one:wAn once:wAns two:tu only:oUnli some:sAm come:kAm comes:kAmz love:lAv above:xbAv other:ADR another:xnADR mother:mADR brother:brADR father:faDR together:txgeDR money:mAni son:sAn from:frAm for:for or:or our:aUR hour:aUR out:aUt said:sed says:sez could:kYd would:wYd should:SYd people:pipxl woman:wYmxn women:wymyn laugh:l&f laughs:l&fs laughed:l&ft laughing:l&fyN enough:ynAf rough:rAf tough:tAf cough:kof though:DoU through:Tru thought:Tot great:greIt break:breIk eye:aI eyes:aIz world:wRld word:wRd words:wRdz work:wRk any:eni many:meni very:veri every:evri ever:evR never:nevR over:oUvR even:ivxn give:gyv gives:gyvz live:lyv lives:lyvz living:lyvyN move:muv moves:muvz moved:muvd movie:muvi lose:luz shoe:Su shoes:Suz prove:pruv put:pYt full:fYl pull:pYl push:pYS bull:bYl sure:SYr sugar:SYgR heart:hart because:bykoz before:byfor about:xbaUt again:xgen begin:bygyn begins:bygynz get:get girl:gRl water:wotR want:want wants:wants watch:wac wash:waS walk:wok talk:tok war:wor warm:worm half:h&f calm:kam both:boUT most:moUst post:poUst no:noU so:soU go:goU also:olsoU always:olweIz all:ol into:yntu today:txdeI good:gYd book:bYk look:lYk foot:fYt wood:wYd stood:stYd blood:blAd flood:flAd door:dor friend:frend friends:frendz buy:baI guy:gaI guys:gaIz school:skul idea:aIdix area:erix real:ril build:byld built:bylt busy:byzi business:byznxs minute:mynxt machine:mxSin island:aIlxnd listen:lysxn castle:k&sxl answer:&nsR sword:sord key:ki cow:kaU town:taUn down:daUn brown:braUn power:paUR flower:flaUR problem:prablxm famous:feImxs video:vydioU okay:oUkeI ok:oUkeI ice:aIs iceberg:aIsbRg gone:gon mama:mama papa:papa yes:jes not:nat just:JAst than:D&n then:Den with:wyD if:yf its:yts it:yt at:&t as:&z on:an in:yn an:xn up:Ap us:As but:bAt can:k&n will:wyl make:meIk made:meId take:teIk time:taIm like:laIk know:noU knows:noUz knew:nu new:nu see:si day:deI way:weI say:seI zero:ziroU thousand:TaUzxnd nineteen:naIntin ninety:naInti`.split(/\s+/).map(x => x.split(':')));
 const COMMON = new Set('the a and of to in is was it that you he she we they his her for on with as at this are be have had not but from or by what who when how i my one there their all will so if no do me can your an were has its'.split(' '));
 const C = '[bcdfghjklmnpqrstvwxz]', END = '(?:s|d|r|rs|ly)?$';
 // [before, letters, after, sounds]: the first that fits wins
 const RULES = [
-  ['', 'augh', '', 'o'], ['', 'aigh', '', 'eI'], ['', 'air', '', 'er'], ['', 'ai|ay', '', 'eI'], ['', 'au|aw', '', 'o'], ['', 'al', 'k', 'o'], ['', 'al', 'm', 'a'], ['', 'a', `ll?(?:$|${C})`, 'o'], ['', 'are', '$', 'er'], ['', 'ar', '(?![aeiouyr])', 'ar'],
-  ['', 'a', `(?:${C}|st|ng|ch)e${END}`, 'eI'], ['', 'a', `${C}(?:ing|ings|er|ers|y)$`, 'eI'], ['', 'a', '(?:tion|ble|cial|sion)', 'eI'], ['w|qu|wh', 'a', '(?=[tndsl])', 'a'], ['..', 'a', '$', 'x'], ['', 'a', '$', 'a'], ['^', 'a', `(?:b|l|r|g|c)[aeiour]`, 'x'], ['..', 'a', '[ln]s?$', 'x'], ['', 'a', '', 'e'],
+  ['', 'augh', '', 'o'], ['', 'aigh', '', 'eI'], ['', 'air', '', 'er'], ['', 'ai|ay', '', 'eI'], ['', 'au|aw', '', 'o'], ['', 'al', 'k', 'o'], ['', 'al', 'm', 'a'], ['', 'a', `ll?(?:$|${C})`, 'o'], ['', 'are', '$', 'er'], ['', 'ar', '(?![aeiouyr])', 'ar'], ['[aeiouy].*', 'a', 'ges?$', 'y'],
+  ['', 'a', `(?:${C}|st|ng|ch)e${END}`, 'eI'], ['', 'a', `${C}(?:ing|ings|er|ers|y)$`, 'eI'], ['', 'a', '(?:tion|ble|cial|sion)', 'eI'], ['w|qu|wh', 'a', '(?=[tndsl])', 'a'], ['..', 'a', '$', 'x'], ['', 'a', '$', 'a'], ['^', 'a', `(?:b|l|r|g|c)[aeiour]`, 'x'], ['..', 'a', '[ln]s?$', 'x'], ['', 'a', '', '&'],
   ['', 'eau', 't', 'ju'], ['', 'eau', '', 'oU'], ['', 'eigh', '', 'eI'], ['', 'ear', '[ltn]', 'R'], ['', 'ear', '', 'ir'], ['', 'eer|ere', '$', 'ir'], ['', 'ea', '(?:d|lth|ther|sure|v|nt)', 'e'], ['', 'ee|ea', '', 'i'], ['', 'ei|ey', '', 'i'], ['', 'eu|ew', '', 'u'], ['', 'er', '(?![aeiouy])', 'R'],
-  ['^[^aeiouy]*', 'e', '$', 'i'], ['[td]', 'ed', '$', 'xt'], ['', 'ed', '$', 't'], ['(?:s|x|z|ch|sh|c|g)', 'es', '$', 'xs'], ['', 'es', '$', 's'], ['', 'e', '$', ''], [`[aeiou].*${C}`, 'e', '(?:ly|ment|ments|ness|less|ful|fully)$', ''], ['^[^aeiouy]*', 'e', `${C}e${END}`, 'i'], ['[aeiouy].*', 'e', '[nlr]?[dlnst]?s?$', 'x'], ['', 'e', '', 'e'],
-  ['', 'igh', '', 'aI'], ['^[^aeiouy]*', 'ie', '[sd]?$', 'aI'], ['', 'ie', '', 'i'], ['', 'iou', '', 'ix'], ['', 'ire', '', 'aIR'], ['', 'ir', '(?![aeiouy])', 'R'], ['^[^aeiouy]*', 'i', `${C}e${END}`, 'aI'], ['[aeiouy].*[zsdtl]', 'i', `[dzst]e${END}`, 'aI'], ['', 'i', '(?:nd|ld|gn)s?$', 'aI'], ['^[^aeiouy]*', 'i', `${C}ing$`, 'aI'], ['', 'i', '', 'i'],
-  ['', 'ough', 't', 'o'], ['', 'ough', '', 'oU'], ['', 'oor|our|oar|ore', '', 'or'], ['', 'oo', '', 'u'], ['', 'oul', 'd', 'u'], ['', 'ou', 's$', 'x'], ['', 'ou', '', 'aU'], ['', 'ow', '$|n$|s$', 'oU'], ['', 'ow', '', 'aU'], ['', 'oi|oy', '', 'oI'], ['', 'oa|oe', '', 'oU'], ['w', 'or', '', 'R'], ['', 'or', '', 'or'], ['', 'o', `(?:(?!x)${C}|th|ng|st)e${END}`, 'oU'], ['', 'o', `(?:l[dtlk]|st$)`, 'oU'], ['', 'o', '$|s$', 'oU'], ['[aeiouy].*', 'o', 'n', 'x'], ['', 'o', `${C}(?:ing|er|en|y|us|ia|ic)`, 'oU'], ['', 'o', '(?:ff|ss|ng)', 'o'], ['', 'o', '', 'a'],
-  ['q', 'ue', '$', ''], ['q', 'u', '', 'w'], ['g', 'u', '[aeiy]', ''], ['', 'ue|ui', '', 'u'], ['', 'ure', '$', 'R'], ['', 'ur', '(?![aeiouy])', 'R'], ['', 'u', `${C}[aeiouy]`, 'u'], ['', 'u', '', 'A'],
+  ['^[^aeiouy]*', 'e', '$', 'i'], ['[td]', 'ed', '$', 'xd'], ['[aeiouy].*(?:p|k|f|s|x|c|ch|sh)', 'ed', '$', 't'], ['[aeiouy].*', 'ed', '$', 'd'], ['(?:s|x|z|ch|sh|c|g)', 'es', '$', 'xz'], ['[aeiouy].*(?:[ptkf]|th)', 'es', '$', 's'], ['[aeiouy].*', 'es', '$', 'z'], ['', 'e', '$', ''], [`[aeiou].*${C}`, 'e', '(?:ly|ment|ments|ness|less|ful|fully)$', ''], ['^[^aeiouy]*', 'e', `${C}e${END}`, 'i'], ['^[brd]', 'e', `${C}[aeiou]`, 'y'], ['[aeiouy].*', 'e', '[nlr]?[dlnst]?s?$', 'x'], ['', 'e', '', 'e'],
+  ['', 'igh', '', 'aI'], ['^[^aeiouy]*', 'ie', '[sd]?$', 'aI'], ['', 'ie', '', 'i'], ['', 'iou', '', 'ix'], ['', 'ire', '', 'aIR'], ['', 'ir', '(?![aeiouy])', 'R'], ['^[^aeiouy]*', 'i', `${C}e${END}`, 'aI'], ['[aeiouy].*[zsdtl]', 'i', `[dzst]e${END}`, 'aI'], ['', 'i', '(?:nd|ld|gn)s?$', 'aI'], ['^[^aeiouy]*', 'i', `${C}ing$`, 'aI'], ['', 'i', '[aou]|$', 'i'], ['', 'i', '', 'y'],
+  ['', 'ough', 't', 'o'], ['', 'ough', '', 'oU'], ['', 'oor|our|oar|ore', '', 'or'], ['', 'oo', 'k', 'Y'], ['', 'oo', '', 'u'], ['', 'oul', 'd', 'Y'], ['', 'ou', 's$', 'x'], ['', 'ou', '', 'aU'], ['', 'ow', '$|n$|s$', 'oU'], ['', 'ow', '', 'aU'], ['', 'oi|oy', '', 'oI'], ['', 'oa|oe', '', 'oU'], ['w', 'or', '', 'R'], ['', 'or', '', 'or'], ['', 'o', `(?:(?!x)${C}|th|ng|st)e${END}`, 'oU'], ['', 'o', `(?:l[dtlk]|st$)`, 'oU'], ['', 'o', '$|s$', 'oU'], ['[aeiouy].*', 'o', 'n', 'x'], ['', 'o', `${C}(?:ing|er|en|y|us|ia|ic)`, 'oU'], ['', 'o', '(?:ff|ss|ng)', 'o'], ['', 'o', '', 'a'],
+  ['q', 'ue', '$', ''], ['q', 'u', '', 'w'], ['g', 'u', '[eiy]', ''], ['g', 'u', 'a', 'w'], ['', 'ue|ui', '', 'u'], ['', 'ure', '$', 'R'], ['', 'ur', '(?![aeiouy])', 'R'], ['(?:^|[mfbchpv])', 'u', `${C}[aeiouy]`, 'ju'], ['', 'u', `${C}[aeiouy]`, 'u'], ['', 'u', '', 'A'],
   ['^', 'y', '', 'j'], ['^[^aeiouy]*', 'y', `$|${C}e`, 'aI'], ['', 'y', '', 'i'],
-  ['m', 'b', '$|s$', ''], ['', 'b', 't$', ''], ['', 'bb?', '', 'p'], ['', 'ph', '', 'f'], ['^', 'p', '[ns]', ''], ['', 'pp?', '', 'p'], ['', 'mm?', '', 'm'], ['', 'ff?', '', 'f'], ['', 'vv?', '', 'v'],
-  ['', 'tch|ch', '', 'S'], ['', 'ck|cc?', '(?![eiy])', 't'], ['s', 'c', '[eiy]', ''], ['', 'ci', '(?:a|ou)', 'S'], ['', 'cc?', '', 's'], ['', 'dg', 'e', 'S'], ['', 'dd?', '', 't'], ['^', 'gh', '', 't'], ['', 'gh', '', ''], ['^', 'g', 'n', ''], ['', 'g', 'n$', ''], ['n', 'g', '$|s$|ing$', ''], ['', 'gg?', '[eiy]', 'S'], ['', 'gg?', '', 't'], ['', 'h', '', 'h'], ['', 'j', '', 'S'], ['^', 'k', 'n', ''], ['', 'kk?', '', 't'],
-  [C, 'le', '$|s$|d$', 'xl'], ['', 'll?', '', 'l'], ['', 'nn?', '', 'n'], ['', 'q', '', 't'], ['', 'rr?|rh', '', 'r'], ['', 'sh', '', 'S'], ['', 'ssi|si|ti|sci', '(?:on|al|ous|an)', 'S'], ['', 's', 'ure|ual', 'S'], ['', 'ss?', '', 's'], ['', 'th', '', 'T'], ['', 't', 'ure', 'S'], ['', 'tt?', '', 't'], ['^', 'w', 'r', ''], ['', 'wh?', '', 'w'], ['^', 'x', '', 's'], ['', 'x', '', 'ts'], ['', 'zz?', '', 's'],
-].map(([b, l, a, o]) => ({ b: b ? RegExp(`(?:${b})$`) : null, l: RegExp(`(?:${l})`, 'y'), a: a ? RegExp(a.startsWith('(?') ? a : `(?:${a})`, 'y') : null, o }));
+  ['m', 'b', '$|s$', ''], ['', 'b', 't$', ''], ['', 'bb?', '', 'b'], ['', 'ph', '', 'f'], ['^', 'p', '[ns]', ''], ['', 'pp?', '', 'p'], ['', 'mm?', '', 'm'], ['', 'ff?', '', 'f'], ['', 'vv?', '', 'v'],
+  ['', 'ch', 'r', 'k'], ['', 'tch|ch', '', 'c'], ['', 'ck|cc?', '(?![eiy])', 'k'], ['s', 'c', '[eiy]', ''], ['', 'ci', '(?:a|ou)', 'S'], ['', 'cc?', '', 's'], ['', 'dg', 'e', 'J'], ['', 'dd?', '', 'd'], ['^', 'gh', '', 'g'], ['', 'gh', '', ''], ['^', 'g', 'n', ''], ['', 'g', 'n$', ''], ['', 'gg', '', 'g'], ['', 'g', '[eiy]', 'J'], ['', 'g', '', 'g'], ['', 'h', '', 'h'], ['', 'j', '', 'J'], ['^', 'k', 'n', ''], ['', 'kk?', '', 'k'],
+  [C, 'le', '$|s$|d$', 'xl'], ['', 'll?', '', 'l'], ['', 'ng', '$|s$|ing|ed$', 'N'], ['', 'n', 'g[eiy]', 'n'], ['', 'n', '[kgqx]', 'N'], ['', 'nn?', '', 'n'], ['', 'q', '', 'k'], ['', 'rr?|rh', '', 'r'], ['', 'sh', '', 'S'], ['[aeiou]', 'si', '(?:on|ual)', 'Z'], ['s', 'ti', 'on', 'c'], ['', 'ssi|si|ti|sci', '(?:on|al|ous|an)', 'S'], ['[aeiou]', 's', '(?:ure|ual)', 'Z'], ['', 's', 'ure|ual', 'S'], ['a|ou', 's', '(?:e|es)$', 's'], ['[aeiou]', 's', '(?:e|es|ed|ing|y|ic)$', 'z'], ['(?:[bdglmnrvw]|ee|oo|ay|ey|oy|ie|ue)', 's', '$', 'z'], ['', 'ss?', '', 's'], ['[aeiour]', 'th', '(?:er|e$|ing$)', 'D'], ['', 'th', '', 'T'], ['', 't', 'ure', 'c'], ['', 'tt?', '', 't'], ['^', 'w', 'r', ''], ['', 'wh?', '', 'w'], ['^', 'x', '', 'z'], ['^e', 'x', '[aeiou]', 'gz'], ['', 'x', '', 'ks'], ['', 'zz?', '', 'z'],
+].map(([b, l, a, o]) => ({ b: b ? RegExp(`(?:${b})$`) : null, l: RegExp(`(?:${l})`, 'y'), a: a ? RegExp(a.startsWith('(?!') || a.startsWith('(?=') ? a : `(?:${a})`, 'y') : null, o }));
 export function english(w) {
   if (EN[w] !== undefined) return EN[w];
-  const s = w.endsWith('s') && w.length > 3 && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : ''; if (s && EN[s] !== undefined) return EN[s] + 's';
+  const s = w.endsWith('s') && w.length > 3 && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : ''; if (s && EN[s] !== undefined) return EN[s] + (/[ptkfT]$/.test(EN[s]) ? 's' : /[szSZcJ]$/.test(EN[s]) ? 'xz' : 'z');
   let out = '';
   for (let i = 0; i < w.length;) {
     let hit = null;
     for (const r of RULES) { r.l.lastIndex = i; const m = r.l.exec(w); if (!m || !m[0]) continue; const e = i + m[0].length; if (r.b && !r.b.test(w.slice(0, i))) continue; if (r.a) { r.a.lastIndex = e; if (!r.a.exec(w)) continue } hit = [e, r.o]; break }
     if (!hit) { i++; continue } out += hit[1]; i = hit[0];
   }
-  return /[aeiouAxR]/.test(out) ? out : out.replace(/^(.)/, '$1x');
+  return [...out].some(isVowel) ? out : out.replace(/^(.)/, '$1x');
 }
+// letter tables: a key may be several letters, ^ ties it to the start of a word and $ to its end
 const table = (s, o = {}) => { for (const x of s.trim().split(/\s+/)) { const k = x.lastIndexOf('='); for (const c of x.slice(0, k).split(',')) o[c] = x.slice(k + 1) } return o };
-const LATIN = table('sch,sh,ch,cz,sz,tsch=S ph=f th=t qu=tw ck=t ng=n ll=l ss=s ou,oo=u au=aU eu=oI ei,ai=aI ie=i a=a e=e i,y=i o=o u=u b,p=p m=m f=f v,w=v l=l r=r c,d,g,k,q,t=t j=j n=n s,z=s x=ts h=h');
-const FOLD = { ß: 'ss', æ: 'e', œ: 'e', ø: 'o', ð: 'd', þ: 'th', ł: 'w', đ: 'd', ı: 'i' };
-const CYR = table('а,я=a э,е,є=e о,ё=o у,ю=u и,ы,і,ї,й=i м=m п,б=p ф=f в=v ў=w л,љ=l р=r с,з,ц=s ш,щ,ж,ч,џ,ђ,ћ=S н,њ=n т,д,к,г,х,ґ,ѓ,ќ=t ј=j ъ,ь=h ә,ө=o ү,ұ=u қ,ғ,һ=t ң=n');
-const GRE = table('ου=u αυ=av ευ=ev αι=e ει,οι,υι=i μπ=p ντ,γκ,γγ=t α=a ε=e η,ι,υ=i ο,ω=o μ=m π=p β=v φ=f λ=l ρ=r σ,ς,ζ,ξ,θ=s ψ=ps ν=n τ,δ,κ,γ,χ=t');
-const ARA = table('ا,آ,ى,ة,ٱ=a أ=a إ=i ؤ=u ئ=i و=u ي,ی,ې=i ے,ە=e ب,پ=p م=m ف=f ڤ=v ل=l ر,ڑ=r ن,ں=n س,ص,ز,ث,ذ,ظ=s ش,ج,چ,ژ=S ت,ط,د,ض,ك,ک,ق,خ,غ,گ,ٹ,ڈ=t ه,ح,ع,ء,ہ,ھ=h َ=a ُ=u ِ=i ً=a ٌ=u ٍ=i');
-const DEV = table('अ=A आ,ऑ=a इ,ई=i उ,ऊ=u ऋ=ri ए,ऐ,ऍ=e ओ,औ=o प,फ,ब,भ=p म=m व=v ल,ळ=l र,ऱ=r य=j स=s श,ष,च,छ,ज,झ=S न,ण,ङ,ञ=n क,ख,ग,घ,ट,ठ,ड,ढ,त,थ,द,ध=t ह=h');
-const MATRA = table('ा,ॉ=a ि,ी=i ु,ू=u ृ=ri े,ै,ॅ,ॆ=e ो,ौ,ॊ=o');
-const KANA = (() => { const o = {}; for (const [c, row] of [['', 'あいうえお'], ['t', 'かきくけこ'], ['t', 'がぎぐげご'], ['s', 'さしすせそ'], ['s', 'ざじずぜぞ'], ['t', 'たちつてと'], ['t', 'だぢづでど'], ['n', 'なにぬねの'], ['h', 'はひふへほ'], ['p', 'ばびぶべぼ'], ['p', 'ぱぴぷぺぽ'], ['m', 'まみむめも'], ['r', 'らりるれろ']]) [...row].forEach((k, i) => { o[k] = c + 'aiueo'[i] }); Object.assign(o, { や: 'ja', ゆ: 'ju', よ: 'jo', わ: 'wa', ゐ: 'i', ゑ: 'e', を: 'o', ん: 'n', っ: 't', ふ: 'fu', ゔ: 'vu' }); return o })();
-const HGI = 'ttnttrmppsshSSSttph'.split(''), HGV = ['a', 'e', 'ja', 'je', 'o', 'e', 'jo', 'je', 'o', 'wa', 'we', 'we', 'jo', 'u', 'wo', 'we', 'wi', 'ju', 'i', 'i', 'i']; // initials and vowels, in Unicode order
-const HGF = ['', 't', 't', 't', 'n', 'n', 'n', 't', 'l', 'l', 'm', 'l', 'l', 'l', 'p', 'l', 'm', 'p', 'p', 't', 't', 'n', 't', 't', 't', 't', 'p', 't'];
-const LETTER = Object.fromEntries('a:eI b:pi c:si d:ti e:i f:ef g:Si h:eIS i:aI j:SeI k:teI l:el m:em n:en o:oU p:pi q:tju r:ar s:es t:ti u:ju v:vi w:tApxlju x:ets y:waI z:si'.split(' ').map(x => x.split(':')));
+const LATIN = table('tsch,ch,cz,č=c sch,sh,sz,š,ş=S ž=Z ph=f th=t qu=kw ck=k ng=N ll=l ss,ß=s ou,oo=u au=aU eu=oI ei,ai=aI ie=i a,ą=a e,æ,ä,œ=e i=i y=i o=o u=u ö,ø=O ü=W ı=K b=b p=p m=m f=f v,w=v l=l ł=w r=r c=k d=d g=g k=k q=k t=t j=j n=n s,ç=s z=z x=ks h=h');
+const BY = {
+  es: table('ll=j ch=c ñ=V j=X ge=Xe gi=Xi gue=ge gui=gi ce=se ci=si z=s v=b h= que=ke qui=ki y=j y$=i rr=r ou=ou oo=o au=aU eu=eu ei=eI ai=aI ie=je ng=ng ü=w sh=S th=t w=w', { ...LATIN }),
+  de: table('ch=X chs=ks ei,ai,ey=aI eu,äu=oI ie,ih,ieh=i ah,aa=a eh,ee=e oh,oo=o uh=u üh,y=W öh=O äh=e w=v v=f z,tz=ts ^st=St ^sp=Sp ^s=z er$=A e$=x en$=xn b$=p d$,dt$=t g$=k ig$=iX qu=kv j=j nk=Nk ou=u', { ...LATIN }),
+  it: table('ce=ce ci=ci cia=ca cio=co ciu=cu cie=ce che=ke chi=ki chia=kja chie=kje chio=kjo ge=Je gi=Ji gia=Ja gio=Jo giu=Ju ghe=ge ghi=gi gli=Li glia=La glio=Lo glie=Le gn=V sce=Se sci=Si scia=Sa scio=So sciu=Su sche=ske schi=ski z,zz=ts h= ng=Ng nc=Nk ch=k ei=eI eu=eu ie=je ou=ou oo=o', { ...LATIN }),
+};
+const SAID = { es: 'el los las una que por con del se como para muy pero y está es su más al lo', de: 'der die das und ist ein eine nicht mit auf ich sie wir von im zu den wie sind war für', it: 'il lo gli una che di per con del della sono non è più come anche questo ma nel si', fr: 'le les des une et est que pour dans avec sur pas qui ce il elle nous vous du au', pt: 'o os as uma que de não com para em do da dos das por mais seu sua foi é', nl: 'de het een en van is niet met op ik dat te voor zijn was aan ook maar er naar' };
+const CYR = table('а,я=a э,е,є=e о,ё=o у,ю=u и,і,ї=i ы=E й,ј=j м=m п=p б=b ф=f в=v ў=w л=l љ=L р=r с=s з=z ц=ts ш,щ=S ж=Z ч,ћ=c џ,ђ=J н=n њ=V т=t д=d к,ќ=k г,ґ,ѓ=g х=X ъ,ь= ә,ө=O ү,ұ=W қ=q ғ=G һ=h ң=N');
+const GRE = table('ου=u αυ=av ευ=ev αι=e ει,οι,υι=i μπ=b ντ=d γκ,γγ=g τσ=ts α=a ε=e η,ι,υ=i ο,ω=o μ=m π=p β=v φ=f λ=l ρ=r σ,ς=s ζ=z ξ=ks θ=T ψ=ps ν=n τ=t δ=D κ=k γ=G χ=X');
+const ARA = table('ا,آ,ى,ة,ٱ,أ=a إ=i ؤ=u ئ=i و=u ي,ی,ې=i ے,ە=e ب=b پ=p م=m ف=f ڤ=v ل=l ر,ڑ=r ن,ں=n س,ص=s ز=z ث=T ذ,ظ=D ش=S ج=J چ=c ژ=Z ت,ط,ٹ=t د,ض,ڈ=d ك,ک=k ق=q خ=X غ=G گ=g ه,ہ,ھ=h ح=H ع=Q ء= َ,ً=a ُ,ٌ=u ِ,ٍ=i');
+const DEV = table('अ=A आ,ऑ=a इ,ई=i उ,ऊ=u ऋ=ri ए,ऐ,ऍ,ऎ=e ओ,औ,ऒ=o प,फ=p ब,भ=b म=m व=v ल,ळ,ऴ=l र,ऱ=r य=j स=s श,ष=S च,छ=c ज,झ=J न,ण,ऩ=n ङ=N ञ=V क,ख=k ग,घ=g ट,ठ,त,थ=t ड,ढ,द,ध=d ह=h');
+const MATRA = table('ा,ॉ=a ि,ी=i ु,ू=u ृ=ri ॆ,े,ै,ॅ=e ॊ,ो,ौ=o');
+const KANA = (() => { const o = {}; for (const [c, row] of [['', 'あいうえお'], ['k', 'かきくけこ'], ['g', 'がぎぐげご'], ['s', 'さしすせそ'], ['z', 'ざじずぜぞ'], ['t', 'たちつてと'], ['d', 'だぢづでど'], ['n', 'なにぬねの'], ['h', 'はひふへほ'], ['b', 'ばびぶべぼ'], ['p', 'ぱぴぷぺぽ'], ['m', 'まみむめも'], ['r', 'らりるれろ']]) [...row].forEach((k, i) => { o[k] = c + 'aiueo'[i] }); Object.assign(o, { し: 'Si', じ: 'Ji', ち: 'ci', ぢ: 'Ji', つ: 'tsu', づ: 'zu', ふ: 'Pu', や: 'ja', ゆ: 'ju', よ: 'jo', わ: 'wa', ゐ: 'i', ゑ: 'e', を: 'o', ん: 'n', っ: 't', ゔ: 'vu' }); return o })();
+const HGI = ['g', 'k', 'n', 'd', 't', 'r', 'm', 'b', 'p', 's', 's', '', 'J', 'c', 'c', 'k', 't', 'p', 'h'], HGV = ['a', 'e', 'ja', 'je', 'A', 'e', 'jA', 'je', 'o', 'wa', 'we', 'we', 'jo', 'u', 'wA', 'we', 'wi', 'ju', 'K', 'Ki', 'i']; // initials and vowels, in Unicode order
+const HGF = ['', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'k', 'm', 'l', 'l', 'l', 'p', 'l', 'm', 'p', 'p', 't', 't', 'N', 't', 't', 'k', 't', 'p', 't'];
+const LETTER = Object.fromEntries('a:eI b:bi c:si d:di e:i f:ef g:Ji h:eIc i:aI j:JeI k:keI l:el m:em n:en o:oU p:pi q:kju r:ar s:es t:ti u:ju v:vi w:dAbxlju x:eks y:waI z:zi'.split(' ').map(x => x.split(':')));
 const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' '), TENS = 'x x twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
 const say = n => n < 20 ? ONES[n] : n < 100 ? TENS[n / 10 | 0] + (n % 10 ? ' ' + ONES[n % 10] : '') : n < 1000 ? ONES[n / 100 | 0] + ' hundred' + (n % 100 ? ' ' + say(n % 100) : '') : n < 1e6 ? say(n / 1000 | 0) + ' thousand' + (n % 1000 ? ' ' + say(n % 1000) : '') : String(n).split('').map(d => ONES[+d]).join(' ');
 const year = n => n >= 1100 && n < 2100 && (n < 2000 || n > 2009) && n % 100 > 9 ? say(n / 100 | 0) + ' ' + say(n % 100) : say(n);
-const greedy = (w, t, max) => { let o = ''; const c = [...w]; for (let i = 0; i < c.length;) { let hit = 0; for (let k = Math.min(max, c.length - i); k > 0; k--) { const v = t[c.slice(i, i + k).join('')]; if (v !== undefined) { o += v; i += k; hit = 1; break } } if (!hit) i++ } return o };
+const greedy = (w, t, max) => { let o = ''; const c = [...w]; for (let i = 0; i < c.length;) { let hit = 0; for (let k = Math.min(max, c.length - i); k > 0 && !hit; k--) { const x = c.slice(i, i + k).join(''), v = (i === 0 ? t['^' + x] : undefined) ?? (i + k === c.length && i > 0 ? t[x + '$'] : undefined) ?? t[x]; if (v !== undefined) { o += v; i += k; hit = 1 } } if (!hit) i++ } return o };
 const INDIC = cp => cp >= 0x900 && cp < 0xd80;
+const latinWords = words => words.map(w => w.toLowerCase().normalize('NFC').replace(/[^\p{Script=Latin}]/gu, '')).filter(Boolean);
 // is this Latin text English? (its spelling needs rules of its own)
-export function isEnglish(words) { const L = words.map(w => w.toLowerCase().normalize('NFC').replace(/[^\p{L}]/gu, '')).filter(Boolean); if (!L.length || L.some(w => /[à-öø-ÿāăąćčďđęěğıłńňőœřśşšťůűźżž]/.test(w) && L.length < 12)) return false; const k = L.filter(w => COMMON.has(w)).length; return k / L.length >= 0.2 || (k / L.length >= 0.1 && L.length < 12) || (L.length <= 6 && L.every(w => /^[a-z]+$/.test(w)) && (k > 0 || L.filter(w => EN[w] || /th|wh|ee|oo|ck|igh|y$|[^aeiou]e$/.test(w)).length * 2 >= L.length)) }
-// a word's sounds, and the scripts no rule reads
-export function sounds(word, eng = true, unknown = new Set()) {
-  let out = '';
+export function isEnglish(words) { const L = latinWords(words); if (!L.length || L.some(w => /[à-öø-ÿāăąćčďđęěğıłńňőœřśşšťůűźżž]/.test(w) && L.length < 12)) return false; const k = L.filter(w => COMMON.has(w)).length; return k / L.length >= 0.2 || (k / L.length >= 0.1 && L.length < 12) || (L.length <= 6 && L.every(w => /^[a-z]+$/.test(w)) && (k > 0 || L.filter(w => EN[w] || /th|wh|ee|oo|ck|igh|y$|[^aeiou]e$/.test(w)).length * 2 >= L.length)) }
+// the language the Latin words are in: en, es, de, it, another that is recognised (fr, pt, nl), or '' when none is
+export function langOf(words) {
+  const L = latinWords(words); if (!L.length) return '';
+  const n = Object.entries(SAID).map(([k, s]) => { const S = new Set(s.split(' ')); return [k, L.filter(w => S.has(w)).length] }).sort((a, b) => b[1] - a[1]), k = L.filter(w => COMMON.has(w)).length;
+  if (n[0][1] > k && n[0][1] / L.length >= 0.15 && n[0][1] > n[1][1]) return n[0][0];
+  return isEnglish(words) ? 'en' : '';
+}
+const SOUNDED = new Set(['en', 'es', 'de', 'it']); // Latin spellings whose sounds are sure enough to name
+// the language a word's letters are read in, for its sound names; null when its sounds cannot be named
+const voiceOf = (word, lang) => /\p{Script=Latin}/u.test(word) ? (SOUNDED.has(lang) ? lang : null) : /\p{Script=Hangul}/u.test(word) ? 'ko' : /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(word) ? 'ja' : '';
+// a word's sounds, one character each, and the scripts no rule reads
+export function sounds(word, lang = 'en', unknown = new Set()) {
+  const eng = lang === true || lang === 'en'; let out = '';
   for (const part of String(word).normalize('NFC').match(/\p{N}+(?:[.,]\p{N}+)*|[\p{L}\p{M}'’ー]+/gu) || []) {
     if (/^\p{N}/u.test(part)) { if (eng && /^[\d.,]+$/.test(part)) { const [a, b] = part.replace(/,/g, '').split('.'); const t = (part.includes(',') || b ? say(+a) : year(+a)) + (b ? ' point ' + [...b].map(d => ONES[+d]).join(' ') : ''); out += t.split(' ').map(english).join('') } else { out += '?'.repeat(Math.min(6, part.length * 2)); unknown.add('numbers') } continue }
     const cp = part.codePointAt(0), low = part.toLowerCase().replace(/['’]/g, '');
     if (/\p{Script=Latin}/u.test(part)) {
       if (eng && /^[A-Z]+$/.test(part) && part.length > 1 && (part.length <= 3 || !/[AEIOUY]/.test(part)) && EN[low] === undefined) { out += [...low].map(c => LETTER[c]).join(''); continue }
-      const plain = [...low].map(c => FOLD[c] ?? c).join('').replace(/ü|ű/g, 'u').replace(/ö|ő/g, 'o').replace(/ä/g, 'e').normalize('NFD').replace(/\p{M}/gu, '');
-      out += eng ? english(plain) : greedy(plain, LATIN, 4);
+      const t = BY[lang] || LATIN, bare = c => c.normalize('NFD').replace(/\p{M}/gu, '').replace('ß', 'ss').replace(/[æœ]/g, 'e').replace('ø', 'o').replace('ł', 'l').replace('đ', 'd');
+      out += eng ? english([...low].map(bare).join('')) : greedy([...low].map(c => t[c] !== undefined ? c : bare(c)).join(''), t, 5);
     } else if (/\p{Script=Cyrillic}/u.test(part)) out += greedy(low, CYR, 1);
     else if (/\p{Script=Greek}/u.test(part)) out += greedy(low.normalize('NFD').replace(/\p{M}/gu, ''), GRE, 2);
-    else if (/\p{Script=Arabic}/u.test(part)) { const s = greedy(low, ARA, 1), vow = /[aeiou]/; let o = ''; for (let i = 0; i < s.length; i++) { if (s[i] === 'u' && vow.test(s[i + 1] || '')) o += 'w'; else if (s[i] === 'i' && vow.test(s[i + 1] || '')) o += 'j'; else o += s[i]; if (!vow.test(s[i]) && s[i + 1] && !vow.test(s[i + 1])) o += 'x' } out += o } // the short vowels are not written: a small one between consonants
+    else if (/\p{Script=Arabic}/u.test(part)) { const s = greedy(low, ARA, 1); let o = ''; for (let i = 0; i < s.length; i++) { if (s[i] === 'u' && isVowel(s[i + 1])) o += 'w'; else if (s[i] === 'i' && isVowel(s[i + 1])) o += 'j'; else o += s[i]; if (!isVowel(s[i]) && s[i + 1] && !isVowel(s[i + 1])) o += 'x' } out += o } // the short vowels are not written: a small one between consonants
     else if (INDIC(cp)) {
       const c = [...part].map(x => { const p = x.codePointAt(0); return INDIC(p) ? String.fromCodePoint(0x900 + (p & 0x7f)) : x }); // the Indian scripts share one layout
-      for (let i = 0; i < c.length; i++) { if (MATRA[c[i]]) { out += MATRA[c[i]]; continue } if (c[i] === 'ं' || c[i] === 'ँ') { out += 'n'; continue } let s = DEV[c[i]]; if (s === undefined) continue; if (c[i + 1] === '़') { if (c[i] === 'फ') s = 'f'; if (c[i] === 'ज') s = 's'; i++ } out += s; if (/[aeiouA]$/.test(s)) continue; if (c[i + 1] === '्') i++; else if (!MATRA[c[i + 1]] && i + 1 < c.length) out += 'A' }
+      for (let i = 0; i < c.length; i++) { if (MATRA[c[i]]) { out += MATRA[c[i]]; continue } if (c[i] === 'ं' || c[i] === 'ँ') { out += 'n'; continue } let s = DEV[c[i]]; if (s === undefined) continue; if (c[i + 1] === '़') { s = { 'फ': 'f', 'ज': 'z', 'ड': 'r', 'ढ': 'r', 'क': 'q', 'ख': 'X', 'ग': 'G' }[c[i]] ?? s; i++ } out += s; if (isVowel(s.at(-1))) continue; if (c[i + 1] === '्') i++; else if (!MATRA[c[i + 1]] && i + 1 < c.length) out += 'A' }
     } else if (/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー]/u.test(part)) {
-      for (const ch of part) { const p = ch.codePointAt(0), h = p >= 0x30a1 && p <= 0x30f4 ? String.fromCodePoint(p - 0x60) : ch; if (h === 'ー') { if (/[aeiou]$/.test(out)) out += out.at(-1); continue } const sm = 'ぁぃぅぇぉゃゅょ'.indexOf(h); if (sm >= 0) { out = out.replace(/[iueo]$/, '') + 'aiueoauo'[sm]; continue } if (KANA[h]) out += KANA[h]; else if (/\p{Script=Han}/u.test(ch)) { out += '?'; unknown.add('Chinese characters') } }
+      for (const ch of part) { const p = ch.codePointAt(0), h = p >= 0x30a1 && p <= 0x30f4 ? String.fromCodePoint(p - 0x60) : ch; if (h === 'ー') { if (isVowel(out.at(-1))) out += out.at(-1); continue } const sm = 'ぁぃぅぇぉゃゅょ'.indexOf(h); if (sm >= 0) { out = out.replace(/[iueo]$/, ''); out += (sm > 4 && !/[ScJ]$/.test(out) ? 'j' : '') + 'aiueoauo'[sm]; continue } if (KANA[h]) out += KANA[h]; else if (/\p{Script=Han}/u.test(ch)) { out += '?'; unknown.add('Chinese characters') } }
     } else if (cp >= 0xac00 && cp <= 0xd7a3) { for (const ch of part) { const s = ch.codePointAt(0) - 0xac00; if (s < 0 || s >= 11172) continue; out += HGI[s / 588 | 0] + HGV[(s % 588) / 28 | 0] + HGF[s % 28] } }
     else { const sc = ['Hebrew', 'Thai', 'Lao', 'Armenian', 'Georgian', 'Ethiopic', 'Khmer', 'Myanmar', 'Tibetan', 'Sinhala', 'Bopomofo'].find(x => RegExp(`\\p{Script=${x}}`, 'u').test(part)); unknown.add(sc || 'one script'); out += '?'.repeat(clamp(Math.round([...part].length / 2), 1, 8)) }
   }
-  return out.replace(/h/g, '').replace(/(.)\1+/g, (m, c) => /[aeiou?]/.test(c) ? m : c);
+  return out.replace(/(.)\1+/g, (m, c) => isVowel(c) || c === '?' ? m : c);
 }
 
 // ---------- words ----------
@@ -236,7 +269,7 @@ export function loadWords(J) {
   return W;
 }
 // the spoken text of a script: its HEAR: lines when it has them, otherwise all of it; notes in [brackets] are not spoken
-export function spoken(text) { const t = String(text).replace(/^﻿/, ''), H = t.split(/\r?\n/).map(l => (l.match(/\bHEAR:\s*(.*)$/i) || [])[1]).filter(Boolean); return (H.length ? H.join('\n') : t).replace(/\[[^\]]*\]/g, ' ').trim() }
+export function spoken(text) { const t = String(text).replace(/^\uFEFF/, ''), H = t.split(/\r?\n/).map(l => (l.match(/\bHEAR:\s*(.*)$/i) || [])[1]).filter(Boolean); return (H.length ? H.join('\n') : t).replace(/\[[^\]]*\]/g, ' ').trim() }
 const tokens = text => spoken(text).replace(/([。、！？…])/g, '$1 ').split(/[\s—–]+/).filter(w => /[\p{L}\p{N}]/u.test(w));
 
 // ---------- fitting the sounds to the voice ----------
@@ -253,6 +286,7 @@ function cost(kind, F) {
     else if (kind === 'f') v = 2 * (1 - clamp((F.hissDb[i] + 14) / 12)) + 1.2 * (1 - clamp(F.dip[i] / 20)) + (l <= 0 ? 0.5 : 0);
     else if (kind === 'v') v = 1.5 * (1 - clamp(F.dip[i] / 10)) + 0.5 * h + (l <= 0 ? 1.2 : 0);
     else if (kind === 's') v = 3 * (1 - h) + (l <= 0 ? 0.6 : 0);
+    else if (kind === 'h') v = 0.5 + 0.9 * l - 0.2 * h;
     else if (kind === 't') v = 0.9 + 0.7 * (1 - d) - 0.2 * h;
     else if (kind === 'n') v = 0.7 + 1.1 * (1 - clamp(F.dip[i] / 9)) + 1.6 * h + (l <= 0 ? 1.2 : 0);
     else if (kind === 'soft') v = 0.8 + 1.5 * h + (l <= 0 ? 2 : 0.3 * (1 - clamp(F.dip[i] / 6)));
@@ -329,34 +363,48 @@ export function tidy(list, seconds) {
 const runs = L => { const o = []; for (let i = 0; i < L.length;) { let j = i; while (j < L.length && L[j] === L[i]) j++; o.push({ start: i / FPS, end: j / FPS, shape: L[i] }); i = j } return o };
 // a real silence rests the mouth, whatever else was said about it
 function rest(L, F) { for (let i = 0; i < F.n;) { if (F.level[i] > 0) { i++; continue } let j = i; while (j < F.n && F.level[j] <= 0) j++; if (j - i >= 18 || i === 0 || j === F.n) for (let k = i; k < j; k++) if (L[k] !== 'A' || (j - i >= 40 && k >= i + 12 && k < j - 12)) L[k] = 'X'; i = j } return L }
+// the fitted sounds with their names: a gliding vowel is one sound, and words whose sounds cannot be named are counted
+function nameSounds(seg, A, lang, seconds) {
+  const list = [], dumb = new Set(); let p = null;
+  for (const s of seg) {
+    if (s.p === '_') { p = null; continue } const w = A[s.w], l = voiceOf(w.word, lang); if (s.p === '?' || l === null) { dumb.add(s.w); p = null; continue }
+    if (p && p.w === s.w && 'IU'.includes(s.p)) { p.o.sound = ipa(p.p + s.p, l); p.o.end = r3(Math.min(seconds, s.b / FPS)); p = null; continue }
+    const o = { sound: ipa(s.p, l), start: r3(s.a / FPS), end: r3(Math.min(seconds, s.b / FPS)), word: w.word }; if (o.end > o.start) list.push(o); p = { o, p: s.p, w: s.w };
+  }
+  return { list, dumb: dumb.size };
+}
 // the whole job on decoded sound: { mouth, notes }
 export function build(pcm, { words = null, text = '', rhubarb = null } = {}) {
   const F = features(pcm), seconds = r3(pcm.length / SR), notes = [], unknown = new Set(), loud = loudness(pcm, F);
   let W = (words || []).filter(w => w.start < seconds).map(w => ({ word: w.word, start: Math.max(0, w.start), end: Math.min(seconds, w.end) })), known = W.length > 0;
   if (words && words.length > W.length) notes.push(`${words.length - W.length} words start after the voice ends (${seconds} s) and were left out: is this transcript from another file?`);
   if (!known && text) W = tokens(text).map(word => ({ word, start: 0, end: 0 }));
-  const eng = isEnglish(W.map(w => w.word)); for (const w of W) w.phones = sounds(w.word, eng, unknown);
-  let L = soundShapes(F), source = 'sound', seg = null;
+  const lang = langOf(W.map(w => w.word)), eng = lang === 'en'; for (const w of W) w.phones = sounds(w.word, lang, unknown);
+  let L = soundShapes(F), source = 'sound', seg = null, named = null;
   if (F.gate === Infinity) { notes.push('the voice is silent: the mouth rests throughout'); if (!known) W = [] }
   else if (W.length) {
     if (!known) guessTimes(F, W);
     const A = W.filter(w => w.phones.length);
     seg = A.length ? align(F, A, known ? {} : { sigma: 0.5, reach: Math.min(4, 0.8 + 0.06 * seconds) }) : null;
-    if (!seg && A.length) { seg = []; for (let i = 0; i < A.length; i++) { const w = A[i], k = weight(w.phones); let t = w.start * FPS; for (const p of w.phones) { const b = t + PH[p][2] / k * (w.end - w.start) * FPS; seg.push({ p, w: i, a: Math.round(t), b: Math.round(b) }); t = b } } notes.push('the words do not fit the sound well: their letters were spread evenly, so check the word times') }
+    const fitted = !!seg; if (!seg && A.length) { seg = []; for (let i = 0; i < A.length; i++) { const w = A[i], k = weight(w.phones); let t = w.start * FPS; for (const p of w.phones) { const b = t + PH[p][2] / k * (w.end - w.start) * FPS; seg.push({ p, w: i, a: Math.round(t), b: Math.round(b) }); t = b } } notes.push('the words do not fit the sound well: their letters were spread evenly, so check the word times') }
     if (seg) {
-      source = 'words'; const S = new Array(F.n).fill('_'); for (const s of seg) for (let k = s.a; k < s.b && k < F.n; k++) S[k] = s.p === '_' ? '_' : PH[s.p][0];
+      source = 'words'; const S = new Array(F.n).fill('_'); seg.forEach((s, i) => { let x = s.p === '_' ? '_' : PH[s.p][0]; if (x === '>') { const v = seg.slice(i + 1).find(q => q.p === '_' || PH[q.p][0] !== '>'); x = v && v.p !== '_' && v.p !== '?' ? PH[v.p][0] : 'B' } for (let k = s.a; k < s.b && k < F.n; k++) S[k] = x });
       L = S.map((s, i) => s === '_' ? (F.level[i] > 0.25 ? L[i] : F.level[i] > 0 ? 'B' : 'X') : s === '?' ? L[i] : s);
       if (!known) A.forEach((w, i) => { const m = seg.filter(s => s.w === i && s.p !== '_'); if (m.length) { w.start = m[0].a / FPS; w.end = m.at(-1).b / FPS } });
+      const N = nameSounds(seg, A, lang, seconds); if (fitted) named = N.list; else notes.push('it has no sound times, because the words do not fit the sound');
+      if (fitted && N.dumb) notes.push(`no sound times for ${N.dumb === A.length ? 'these words' : `${N.dumb} of the ${A.length} words`}: sounds are named for English, Spanish, German, Italian, Cyrillic, Greek, Devanagari and its sister scripts, Arabic, kana and Hangul`);
+      if (fitted && N.list.length && !eng) notes.push('the sound names are read from the spelling, and only English was measured against a real voice');
     }
   }
   let cues;
   if (rhubarb) { source = 'rhubarb'; cues = tidy(rhubarb, seconds) } else cues = tidy(runs(rest(L, F)), seconds);
   if (unknown.size && !rhubarb) notes.push(`no letter rules for ${[...unknown].join(', ')}: those words take their shapes from the sound alone`);
-  return { mouth: { version: 1, seconds, source, cues, loud, words: W.map(w => ({ word: w.word, start: r3(w.start), end: r3(w.end) })) }, notes, seg, eng };
+  return { mouth: { version: 1, seconds, source, cues, loud, words: W.map(w => ({ word: w.word, start: r3(w.start), end: r3(w.end) })), ...(named?.length ? { sounds: named } : {}) }, notes, seg, eng, lang };
 }
 
 // ---------- Rhubarb ----------
-export function findRhubarb() { const e = process.env.ODYSSEUS_RHUBARB; if (e) return fs.existsSync(e) ? e : null; try { const r = spawnSync('rhubarb', ['--version'], { stdio: 'ignore' }); return !r.error && r.status === 0 ? 'rhubarb' : null } catch { return null } }
+export const lostRhubarb = () => { const e = process.env.ODYSSEUS_RHUBARB; return e && !(fs.existsSync(e) && fs.statSync(e).isFile()) ? e : null }; // the variable names a file that is not there
+export function findRhubarb() { const e = process.env.ODYSSEUS_RHUBARB; if (e) return lostRhubarb() ? null : e; try { const r = spawnSync('rhubarb', ['--version'], { stdio: 'ignore' }); return !r.error && r.status === 0 ? 'rhubarb' : null } catch { return null } }
 export const fromRhubarb = J => { if (!Array.isArray(J?.mouthCues) || !J.mouthCues.length) fail('Rhubarb gave no mouth cues'); return J.mouthCues.map(c => ({ start: +c.start, end: +c.end, shape: String(c.value) })) };
 function runRhubarb(exe, pcm, text, eng) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mouth-')), wav = path.join(dir, 'voice.wav'), out = path.join(dir, 'out.json');
@@ -390,6 +438,13 @@ export function checkMouth(M, voice = null) { // voice: { seconds, loud } measur
   }
   if (Math.abs(at - M.seconds) > 0.0015) P.push(`the cues end at ${s(at)}, the voice at ${s(M.seconds)}`);
   for (const w of M.words || []) if (!(w.end >= w.start)) { P.push(`the word "${w.word}" ends before it starts`) }
+  if (M.sounds !== undefined) { // written only when words were given; older files have none
+    if (!Array.isArray(M.sounds)) P.push('"sounds" is not a list');
+    else { let e = 0; const W = new Set((M.words || []).map(w => w.word)); for (const x of M.sounds) {
+      const n = `the sound "${x?.sound}" at ${s(x?.start)}`; if (!x || typeof x.sound !== 'string' || !x.sound) { P.push(`a sound at ${s(x?.start)} has no name`); continue } if (!Number.isFinite(x.start) || !Number.isFinite(x.end)) { P.push(`the sound "${x.sound}" has a time that is not a number`); continue }
+      if (x.end <= x.start) P.push(`${n} ends before it starts`); if (x.start < e - 0.0015) P.push(`${n} starts before the one before it ends`); if (x.start < 0 || x.end > M.seconds + 0.0015) P.push(`${n} is outside the voice`); if (x.word !== undefined && !W.has(x.word)) P.push(`${n} belongs to "${x.word}", which is not one of the words`); e = Math.max(e, x.end);
+    } }
+  }
   if (voice && Math.abs(voice.seconds - M.seconds) > 0.1) P.push(`the voice is ${s(voice.seconds)} long, the mouth ${s(M.seconds)}: it was made from another file`);
   if (P.length) return P; // the rest needs a sound file to stand on
   const V = voice ? voice.loud.values : M.loud.values, fps = voice ? voice.loud.fps : M.loud.fps;
@@ -572,6 +627,18 @@ main()
 `;
 }
 
+// ---------- sound times out ----------
+export function soundsFile(M, ext) {
+  const L = M.sounds; if (ext === '.json') return JSON.stringify({ version: 1, seconds: M.seconds, sounds: L }, null, 1) + '\n';
+  if (ext === '.srt') { const t = x => { const ms = Math.round(x * 1000), p = (n, k = 2) => String(n).padStart(k, '0'); return `${p(ms / 3600000 | 0)}:${p((ms / 60000 | 0) % 60)}:${p((ms / 1000 | 0) % 60)},${p(ms % 1000, 3)}` }; return L.map((x, i) => `${i + 1}\n${t(x.start)} --> ${t(x.end)}\n${x.sound}\n`).join('\n') }
+  const q = x => '"' + String(x).replace(/"/g, '""') + '"', o = ['File type = "ooTextFile"', 'Object class = "TextGrid"', '', 'xmin = 0', `xmax = ${M.seconds}`, 'tiers? <exists>', 'size = 2', 'item []:'];
+  [['words', M.words || [], 'word'], ['sounds', L, 'sound']].forEach(([name, list, key], n) => { // a tier has no holes: the silences are empty intervals
+    const I = []; let at = 0; for (const x of list) { const a = Math.max(at, x.start), b = Math.min(M.seconds, x.end); if (b <= a) continue; if (a > at) I.push([at, a, '']); I.push([a, b, x[key]]); at = b } if (at < M.seconds) I.push([at, M.seconds, '']);
+    o.push(`    item [${n + 1}]:`, '        class = "IntervalTier"', `        name = "${name}"`, '        xmin = 0', `        xmax = ${M.seconds}`, `        intervals: size = ${I.length}`); I.forEach(([a, b, t], i) => o.push(`        intervals [${i + 1}]:`, `            xmin = ${a}`, `            xmax = ${b}`, `            text = ${q(t)}`));
+  });
+  return o.join('\n') + '\n';
+}
+
 // ---------- the sheet ----------
 const COLOR = { A: '#d1495b', B: '#8fb8de', C: '#f2b134', D: '#e8743b', E: '#7d5ba6', F: '#4b7f52', G: '#c06c9b', H: '#4aa3a2', X: '#d9d9d4' };
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -622,10 +689,17 @@ export function selfTest(log = console.log) {
   T('text without times finds its words', () => { const b = build(testVoice([gap, M, AA, gap, M, OO, gap]), { text: 'HEAR: ma [pause] moo\nSEE: a cow' }).mouth; return b.words.length === 2 && Math.abs(b.words[0].start - 0.4) < 0.06 && Math.abs(b.words[1].start - 1.14) < 0.08 });
   T('impossible word times still make a whole file', () => checkMouth(build(mama, { words: [{ word: 'incomprehensibilities', start: 0.5, end: 0.52 }, { word: 'mama', start: 0.52, end: 0.53 }] }).mouth).filter(x => /gap|overlap|flap|end/.test(x)).length === 0);
   // letters
-  for (const [w, want] of Object.entries({ move: 'muv', phone: 'foUn', comb: 'toUm|tam', knight: 'naIt', blue: 'plu', boat: 'poUt', laugh: 'lef', stopped: 'stapt', wanted: 'wantxt', make: 'meIt', shop: 'Sap', thing: 'Tin', question: 'twesSxn|twestSxn|twesSan', write: 'raIt', table: 'teIpxl', baby: 'peIpi', moon: 'mun' })) T(`English: ${w}`, () => want.split('|').includes(english(w)));
-  for (const [w, want, e] of [['2026', 'twentitwentisits', true], ['FBI', 'efpiaI', true], ['мама', 'mama'], ['вода', 'vota'], ['μπάλα', 'pala'], ['ουρανός', 'uranos'], ['मम्मी', 'mAmi'], ['फूल', 'pul'], ['باب', 'pap'], ['موز', 'mus'], ['ママ', 'mama'], ['きょう', 'tou'], ['엄마', 'omma'], ['புலி', 'puli'], ['über', 'uper'], ['Straße', 'strase']]) T(`letters: ${w}`, () => { const g = sounds(w, !!e); return g === want || g.replace(/(.)\1/g, '$1') === want.replace(/(.)\1/g, '$1') });
+  for (const [w, want] of Object.entries({ move: 'muv', phone: 'foUn', comb: 'kam', knight: 'naIt', blue: 'blu', boat: 'boUt', laugh: 'l&f', stopped: 'stapt', wanted: 'wantxd', shop: 'Sap', thing: 'TyN', think: 'TyNk', question: 'kwescxn', write: 'raIt', table: 'teIbxl', baby: 'beIbi', moon: 'mun', red: 'red', strange: 'streInJ', hand: 'h&nd', vision: 'vyZxn', dogs: 'dagz', cats: 'k&ts', music: 'mjuzyk' })) T(`English: ${w}, not ${english(w)}`, () => english(w) === want);
+  for (const [w, want, e] of [['2026', 'twentitwentisyks', 'en'], ['FBI', 'efbiaI', 'en'], ['мама', 'mama'], ['вода', 'voda'], ['μπάλα', 'bala'], ['θάλασσα', 'Talasa'], ['मम्मी', 'mAmi'], ['फूल', 'pul'], ['باب', 'bab'], ['موز', 'muz'], ['ママ', 'mama'], ['きょう', 'kjou'], ['しゃしん', 'SaSin'], ['엄마', 'Ama'], ['한국', 'hanguk'], ['புலி', 'puli'], ['mañana', 'maVana', 'es'], ['queso', 'keso', 'es'], ['jugo', 'Xugo', 'es'], ['Straße', 'Strasx', 'de'], ['über', 'WbA', 'de'], ['zwei', 'tsvaI', 'de'], ['chiesa', 'kjesa', 'it'], ['ciao', 'cao', 'it'], ['gnocchi', 'Voki', 'it']]) T(`letters: ${w}, not ${sounds(w, e || '')}`, () => sounds(w, e || '') === want);
   T('a script with no rules is read from the sound, and it says so', () => { const b = build(mama, { words: [{ word: 'สวัสดี', start: 0.4, end: 1.08 }] }); return /no letter rules for Thai/.test(b.notes.join()) && b.mouth.cues.some(c => c.shape === 'D') });
   T('English is told from other Latin languages', () => isEnglish('the cat sat on the mat'.split(' ')) && !isEnglish('der Hund und die Katze sind im Haus'.split(' ')) && !isEnglish('el perro come una manzana roja'.split(' ')));
+  T('Spanish, German, Italian and French are told apart', () => ['es:el perro come una manzana y los gatos no', 'de:der Hund und die Katze sind im Haus', 'it:il cane non \u00e8 nella casa con gli altri', 'fr:le chat est dans la maison avec les enfants', 'en:the dog is in the house', ':\u043c\u0430\u043c\u0430'].every(x => langOf(x.split(':')[1].split(' ')) === x.split(':')[0]));
+  T('sounds: named in IPA, in order, on the sound they belong to', () => { const q = mm.sounds; return q.map(x => x.sound).join(' ') === 'm \u0251 m \u0251' && q.every((x, i) => x.word === 'Mama' && (!i || x.start >= q[i - 1].end)) && Math.abs(q[2].start - 0.74) < 0.035 && soundAt(mm, 0.6).sound === '\u0251' && checkMouth(mm).length === 0 });
+  T('sounds: a glide is one sound, and languages name the same letter their own way', () => { const b = build(testVoice([gap, M, AA, EE, gap]), { words: [{ word: 'my', start: 0.4, end: 0.98 }] }).mouth; return b.sounds.map(x => x.sound).join() === 'm,a\u026a' && ipa('r', 'en') === '\u0279' && ipa('r', 'es') === 'r' && ipa('u', 'ja') === '\u026f' });
+  T('sounds: none for a Latin language with no rules of its own, and it says so', () => { const b = build(mama, { words: [{ word: 'le', start: 0.3, end: 0.39 }, { word: 'mama', start: 0.4, end: 1.08 }, { word: 'les', start: 1.1, end: 1.2 }] }); return b.lang === 'fr' && !b.mouth.sounds && b.notes.some(x => /^no sound times for these words/.test(x)) && checkMouth(b.mouth).every(x => !/sound "/.test(x)) });
+  T('sounds: none from the sound alone, and old files without them stay valid', () => S.sounds === undefined && checkMouth(S).length === 0);
+  T('check: sounds out of order, outside the voice, nameless, or of no word', () => { const w = q => checkMouth({ ...mm, sounds: q }), x = mm.sounds; return /starts before the one before it ends/.test(w([x[1], x[0]])[0]) && /outside the voice/.test(w([{ ...x[0], end: 99 }])[0]) && /no name/.test(w([{ start: 0, end: 1 }])[0]) && /not one of the words/.test(w([{ ...x[0], word: 'cow' }])[0]) && /not a list/.test(w('m')[0]) });
+  T('sounds file: subtitles and a TextGrid with no holes', () => { const r = soundsFile(mm, '.srt'), g = soundsFile(mm, '.textgrid'), at = [...g.split('name = "sounds"')[1].matchAll(/ {12}xmin = (\S+)\n {12}xmax = (\S+)/g)]; return /^1\n00:00:00,\d{3} --> 00:00:00,\d{3}\nm\n/.test(r) && +at[0][1] === 0 && at.every((m, i) => !i || m[1] === at[i - 1][2]) && +at.at(-1)[2] === mm.seconds && (g.match(/IntervalTier/g) || []).length === 2 });
   T('word lists: plain, whisperX and whisper.cpp', () => loadWords([{ word: 'hi', start: 1, end: 2 }])[0].end === 2 && loadWords({ segments: [{ words: [{ word: 'a', start: 0, end: 1 }, { word: 'b' }] }] }).length === 1 && loadWords({ transcription: [{ text: ' Hel', offsets: { from: 0, to: 200 } }, { text: 'lo', offsets: { from: 200, to: 400 } }, { text: '.', offsets: { from: 400, to: 400 } }, { text: '[MUSIC]', offsets: { from: 400, to: 900 } }] })[0].word === 'Hello.');
   // cues
   const flap = tidy([{ start: 0, end: 0.2, shape: 'C' }, { start: 0.2, end: 0.21, shape: 'A' }, { start: 0.21, end: 0.4, shape: 'D' }, { start: 0.4, end: 0.41, shape: 'B' }, { start: 0.43, end: 0.6, shape: 'E' }], 0.7);
@@ -650,26 +724,29 @@ export function selfTest(log = console.log) {
 }
 
 // ---------- commands ----------
-const USE = 'use: node scripts/mouth.mjs make <voice.wav> --out mouth.json [--words transcript.json] [--text script.txt] [--engine auto|rhubarb|sound] | check <mouth.json> [--voice voice.wav] | blender <mouth.json> --object Head --out keys.py [--map map.json] [--blinks yes|no] [--seed 1] | sheet <mouth.json> --out sheet.svg | test';
-const readJson = (f, what) => { if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) fail(`no ${what} at ${f || '(none given)'}`); try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, '')) } catch { fail(`${path.basename(f)} is not readable JSON`) } };
+const USE = 'use: node scripts/mouth.mjs make <voice.wav> --out mouth.json [--words transcript.json] [--text script.txt] [--engine auto|rhubarb|sound] | check <mouth.json> [--voice voice.wav] | blender <mouth.json> --object Head --out keys.py [--map map.json] [--blinks yes|no] [--seed 1] | sounds <mouth.json> --out sounds.json|sounds.srt|sounds.TextGrid | sheet <mouth.json> --out sheet.svg | test';
+const readJson = (f, what) => { if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) fail(`no ${what} at ${f || '(none given)'}`); try { return JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '')) } catch { fail(`${path.basename(f)} is not readable JSON`) } };
 const write = (f, s, inputs = []) => { const p = path.resolve(f); if (inputs.some(i => i && path.resolve(i) === p)) fail(`--out would write over ${path.basename(p)}, which it reads: give another name`); if (fs.existsSync(p) && fs.statSync(p).isDirectory()) fail(`--out is a folder: give a file name in ${p}`); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, s); return p };
-const good = f => { const M = readJson(f, 'mouth.json'), P = checkMouth(M).filter(x => /not a mouth|no cues|no loudness|"seconds"|gap|overlap|unknown shape|not a number|ends before/.test(x)); if (P.length) fail(`${path.basename(f)}: ${P[0]}`); return M };
+const good = f => { const M = readJson(f, 'mouth.json'), P = checkMouth(M).filter(x => /not a mouth|no cues|no loudness|"seconds"|gap|overlap|unknown shape|not a number|ends before|the sound|a sound|"sounds"/.test(x)); if (P.length) fail(`${path.basename(f)}: ${P[0]}`); return M };
 function make(voice, f) {
   if (!voice || !f.out) fail(USE);
   const engine = oneOf(f.engine, '--engine', ['auto', 'rhubarb', 'sound'], 'auto'), words = f.words ? loadWords(readJson(f.words, 'word list')) : null;
   if (words && !words.length) fail(`no words with times in ${path.basename(f.words)}`);
   if (f.text && (!fs.existsSync(f.text) || !fs.statSync(f.text).isFile())) fail(`no script at ${f.text}`);
   const text = f.text ? spoken(fs.readFileSync(f.text, 'utf8')) : ''; if (f.text && !tokens(text).length) fail(`no spoken words in ${path.basename(f.text)}`);
-  const exe = engine === 'sound' ? null : findRhubarb(); if (engine === 'rhubarb' && !exe) fail('Rhubarb is not installed: get it free from github.com/DanielSWolf/rhubarb-lip-sync (put it on the PATH or set ODYSSEUS_RHUBARB), or use --engine sound');
-  const pcm = decode(voice), say = text || (words || []).map(w => w.word).join(' '), eng = !say || isEnglish(tokens(say));
+  const exe = engine === 'sound' ? null : findRhubarb(); const lost = engine === 'sound' ? null : lostRhubarb(); if (engine === 'rhubarb' && lost) fail(`ODYSSEUS_RHUBARB points at ${lost}, and there is no file there: correct it, or use --engine sound`);
+  if (engine === 'rhubarb' && !exe) fail('Rhubarb is not installed: get it free from github.com/DanielSWolf/rhubarb-lip-sync (put it on the PATH or set ODYSSEUS_RHUBARB), or use --engine sound');
+  const pcm = decode(voice), say = text || (words || []).map(w => w.word).join(' '), eng = !say || langOf(tokens(say)) === 'en';
   const { mouth, notes } = build(pcm, { words, text, rhubarb: exe ? runRhubarb(exe, pcm, say, eng) : null });
   const out = write(f.out, JSON.stringify(mouth) + '\n', [voice, f.words, f.text]), how = { rhubarb: 'by Rhubarb', words: f.words ? 'from the word times and the sound' : 'from the script and the sound', sound: 'from the sound alone (give --words or --text for lips that shut on every M, B and P)' }[mouth.source];
-  return [`wrote ${out} (${mouth.seconds} s, ${mouth.cues.length} mouth shapes ${how})`, ...notes.map(x => 'note: ' + x)].join('\n');
+  if (lost) notes.unshift(`ODYSSEUS_RHUBARB points at ${lost}, and there is no file there, so Rhubarb was not used`);
+  const P = checkMouth(mouth); if (mouth.seconds < 0.1) P.unshift(`the voice is only ${mouth.seconds} s long`);
+  return [`wrote ${out} (${mouth.seconds} s, ${mouth.cues.length} mouth shapes ${how}${mouth.sounds ? `, ${mouth.sounds.length} sounds` : ''})`, ...notes.map(x => 'note: ' + x), ...(P.length ? [`warning: the result is poor: ${P[0]}${P.length > 1 ? ` (and ${P.length - 1} more; mouth.mjs check lists them)` : ''}. Is this a clean recording of one voice?`] : [])].join('\n');
 }
 if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)) === fs.realpathSync(b) } catch { return path.resolve(a) === b } })(process.argv[1], fileURLToPath(import.meta.url))) {
   const [cmd, ...rest] = process.argv.slice(2);
   try {
-    const flags = { make: ['out', 'words', 'text', 'engine'], check: ['voice'], blender: ['object', 'out', 'map', 'blinks', 'seed'], sheet: ['out'], test: [] }[cmd];
+    const flags = { make: ['out', 'words', 'text', 'engine'], check: ['voice'], blender: ['object', 'out', 'map', 'blinks', 'seed'], sounds: ['out'], sheet: ['out'], test: [] }[cmd];
     if (!flags) fail(cmd ? `unknown command ${cmd}; ${USE}` : USE);
     const f = parseFlags(rest, flags), file = f._[0]; if (f._.length > 1) fail(`one file at a time, not also ${f._[1]}`);
     if (cmd === 'make') console.log(make(file, f));
@@ -680,6 +757,9 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
     } else if (cmd === 'blender') {
       if (!file || !f.object || !f.out) fail(USE); const M = good(file), blink = oneOf(f.blinks, '--blinks', ['yes', 'no'], 'yes') === 'yes', seed = num(f.seed, '--seed', 0, 4294967295, 1, true), map = f.map ? readMap(readJson(f.map, 'map')) : null;
       console.log(`wrote ${write(f.out, blenderScript(M, { object: f.object, map, blink, seed }), [file, f.map])} (${M.cues.length} shapes${blink ? `, ${blinks(M, seed).length} blinks` : ''}): run it in Blender's Text editor, or blender your-scene.blend --python ${path.basename(f.out)}`);
+    } else if (cmd === 'sounds') {
+      if (!file || !f.out) fail(USE); const ext = path.extname(f.out).toLowerCase(); if (!['.json', '.srt', '.textgrid'].includes(ext)) fail(`--out must end in .json, .srt or .TextGrid, not "${path.basename(f.out)}"`); const M = good(file); if (!M.sounds?.length) fail(`${path.basename(file)} has no sound times: make it again with --words or --text, in a language mouth.mjs names sounds for`);
+      console.log(`wrote ${write(f.out, soundsFile(M, ext), [file])} (${M.sounds.length} sounds over ${M.seconds} s)`);
     } else if (cmd === 'sheet') { if (!file || !f.out) fail(USE); console.log(`wrote ${write(f.out, sheetSvg(good(file)), [file])}`) }
     else process.exit(selfTest() ? 1 : 0);
   } catch (e) { if (e instanceof Refuse) { console.error('mouth: ' + String(e.message).replace(/\.$/, '')); process.exit(1) } throw e }

@@ -3,7 +3,7 @@
 ## 3.106.0
 
 - **Characters that talk** (45 finds from the gap report). New guide `guides/talking-characters.md`: pick the face, then one road from the voice to the film. Ask in plain words ("make my cartoon character talk") and `ways.mjs --ask` or `kit.mjs find` names the tool.
-  - **`mouth.mjs`:** mouth shapes, loudness and word times from any voice, free and offline, with Rhubarb when it is installed and without it when it is not. `blender` writes the mouth and blink keys for a character's shape keys. On two computer voices it was right 84% of the time with word times and about 62% from the sound alone.
+  - **`mouth.mjs`:** mouth shapes, loudness and word times from any voice, free and offline, with Rhubarb when it is installed and without it when it is not. `blender` writes the mouth and blink keys for a character's shape keys. `sounds` lists every sound with its time. On two English computer voices it was right 85% of the time with word times and 62% from the sound alone (`tools/mouth-accuracy.mjs` measures it); no other language has been measured.
   - **`puppet.mjs`:** a drawn character that talks. Five original characters in five looks, your own layers, or one flat drawing; two hosts in conversation; a see-through export to lay over a film.
   - **`host3d.mjs`:** a 3D host. Two original characters, or your own VRM or GLB, with gestures that stay in frame. `inspect` reads the licence inside a model; `blender` writes a Rigify rig for a VRM.
   - **`local.mjs relip`:** new words on the mouth of an existing clip. Only the mouth changes, and the rest of the picture is measured.
