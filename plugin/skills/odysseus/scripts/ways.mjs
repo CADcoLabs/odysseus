@@ -96,6 +96,7 @@ export const JOBS = [
   ['cutting and finishing', 'ffmpeg (free), finish.mjs, mix.mjs', 'none needed'],
   ['thumbnail or cover', 'thumb.mjs from your best frame', 'an image tool, Canva'],
   ['talking-head edits (multicam, kinetic supers, collage reel)', 'multicam.mjs: virtual angles cropped from the real take with ffmpeg, supers cut from the spoken words, beats planned from the word times (guides/talking-head-ai.md)', 'a video-to-video model that invents new angles or restyles the take (Google Omni, Seedance)'],
+  ['a character that talks', 'mouth.mjs for the mouth shapes, then puppet.mjs (drawn) or host3d.mjs (3D, or your own VRM) (guides/talking-characters.md)', 'HeyGen and other avatar services; local.mjs talk for one still on your own card'],
   ['lookbook ad from one product photo', 'lookbook.mjs: the frozen 10 s timeline, the fact gate and the prompt plan (the film itself needs a video model)', 'Google Omni or Flow, Seedance'],
 ];
 
@@ -105,6 +106,9 @@ export const METHODS = [
   { id: 'supers', re: /kinetic|\bsupers\b|call[\s-]?outs?|(animated|moving|bold) (text|words|type)|motion[\s-]?graphics? text/i, name: 'Kinetic supers (and optional whips)', run: 'node scripts/multicam.mjs plan <words.json> --kinetic, then supers, then supers --check (blocked words scanned before anything is generated)', guide: 'guides/talking-head-ai.md, "Kinetic supers"' },
   { id: 'collage', re: /collage|cut[\s-]?paper|motion[\s-]?hack|(motion[\s-]?graphics?|animated|stylised|stylized) reel|reel from my (video|take|talking)/i, name: 'Collage reel from a talking head (motion hack)', run: 'node scripts/multicam.mjs anchor <take>, collage <words.json>, collage --check', guide: 'guides/talking-head-ai.md, "Collage reel"' },
   { id: 'lookbook', re: /look[\s-]?book|product (photo|picture|shot|image)\b.*\b(ad|film|video)|\b(ad|film|video)\b.*\bproduct (photo|picture|shot|image)/i, name: 'Lookbook ad from one product photo', run: 'node scripts/lookbook.mjs fits <category>, dossier <dossier.md>, check', guide: 'guides/talking-head-ai.md, "Lookbook ad"' },
+  { id: 'signer', re: /sign[\s-]?language|\b(bsl|asl)\b|\bsigner\b|sign interpreter/i, name: 'A sign-language signer over the film', run: 'node scripts/presenter.mjs sign <film> --signer <clip> --kind person (a human signer; their yes on the rights sheet)', guide: 'guides/local-ai.md, "Sign language"' },
+  { id: 'relip', re: /re[\s-]?lip|(new|change|different|replace)\b.*\b(words|line|voice|lips|mouth)\b.*\b(clip|video|footage|take)\b|lip[\s-]?sync\b.*\b(clip|video|footage|take)\b/i, name: 'New words on an existing clip', run: 'node scripts/local.mjs relip --video <clip> --voice <new.wav> (your own graphics card, the person\'s yes first)', guide: 'guides/local-ai.md, "Relip a clip"' },
+  { id: 'talker', re: /talking (character|cartoon|puppet|animal|avatar|robot|mascot|host)|(character|cartoon|mascot|avatar|puppet|host)\b.*\b(talks?|talking|speaks?|speaking|says?|lip[\s-]?sync\w*)|lip[\s-]?sync|mouth shapes?|\b(3d|virtual) (host|presenter)|vtuber|\bvrm\b/i, name: 'A character that talks', run: 'node scripts/mouth.mjs make <voice.wav> --words <words.json>, then puppet.mjs (drawn) or host3d.mjs (3D)', guide: 'guides/talking-characters.md' },
 ];
 export const methodsFor = q => METHODS.filter(m => m.re.test(String(q)));
 

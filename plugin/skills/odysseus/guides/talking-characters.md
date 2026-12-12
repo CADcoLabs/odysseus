@@ -1,0 +1,63 @@
+# Talking characters: one voice, five kinds of face
+
+**Use it for** anything on screen that speaks: a drawn puppet, a 3D host, a Blender character, one photo made to talk, or a filmed presenter. Make the voice first; every road below follows it.
+
+## Pick the face
+
+| You want | Run | Needs |
+|---|---|---|
+| A drawn, cartoon or cut-out character | `puppet.mjs` | nothing |
+| A 3D host in a studio, or your own VRM or GLB | `host3d.mjs` | nothing |
+| A character already in Blender | `mouth.mjs blender` | Blender |
+| One still picture made to speak | `local.mjs talk` (guides/local-ai.md, "Talking heads") | a graphics card and a lip model |
+| New words on a clip that exists | `local.mjs relip` (guides/local-ai.md, "Relip a clip") | the same |
+| A filmed person placed over a film | `presenter.mjs over` (guides/local-ai.md, "A presenter over a film") | ffmpeg |
+| A sign-language signer over the whole film | `presenter.mjs sign` (guides/local-ai.md, "Sign language") | a human signer |
+
+A real person's face or voice needs their yes on the rights sheet. Drawn and built-in characters do not.
+
+## The road
+
+1. **The voice**, and its word times: `transcript.mjs` writes `film.mp4.transcript.json` for free.
+2. **The mouth:** `node scripts/mouth.mjs make voice.wav --words transcript.json --out mouth.json`. Then `mouth.mjs check mouth.json --voice voice.wav`.
+3. **The performance,** only if you want to direct it: `performance.json` holds cues by word or by second, each with a pose, an emotion or a look. Without it the character acts on its own.
+4. **The character:** `puppet.mjs make` or `host3d.mjs make`, with `--mouth mouth.json --voice voice.wav`. It prints the render command and the one that adds the voice.
+5. **Look at it** at normal speed with the sound on. M, B and P must close the lips. The eyes should hold the lens and the hands should move on the words that matter, then rest.
+
+## Mouth shapes
+
+Give it words. Measured on two computer voices and four short texts (2026-12-11):
+
+| Given | Time in a fitting shape | Lips shut on M, B, P |
+|---|---|---|
+| The voice and word times | 84% | 79 of 80 |
+| The voice and the script | 81 to 84% | 77 of 80 |
+| The voice alone | 61 to 63% | 61 of 80 |
+
+- The voice alone almost never finds F and V, and shuts the lips on many T and K sounds.
+- Rhubarb Lip Sync is used when it is installed (`guides/tools/rhubarb.md`).
+- Only English was measured against a real voice. Chinese characters, Thai and Hebrew are read from the sound alone, and it says so.
+- Keep music out: give it the clean voice track, never the mix.
+
+## Blender
+
+`node scripts/mouth.mjs blender mouth.json --object Head --out keys.py` writes a script that keys the mouth and the blinks, eased. It knows the shape-key names of ARKit, VRM, VRoid, MMD, VRChat and Oculus; `--map` gives your own. `host3d.mjs blender model.vrm --out rig.py` fits a Rigify rig to a VRM.
+
+## The 3D host
+
+`node scripts/host3d.mjs make --who marlo --mouth mouth.json --voice voice.wav --set studio --framing half --size 1080x1920 --out host/`
+
+- **Marlo and Juno** are Odysseus's own characters, free to use in any film. Sets: studio, stage, room, and flat green to key out.
+- **Your own model:** run `host3d.mjs inspect model.vrm` first. It prints the licence its author wrote into it and warns when that forbids a film.
+- Hands stay inside the frame in every gesture, in vertical too.
+- **Your own face** can drive it: guides/local-ai.md, "Your own face drives a character".
+- Models packed with Draco, meshopt or KTX2 are refused: export them plain.
+
+## Pitfalls
+
+- A mouth that moves on a dead face. Keep the blinks, looks and head moves on.
+- A gesture on every word. One for each thought is plenty.
+- A talking character for the whole film. Cut to what they are talking about.
+- A character copied from a film, a game or a streamer. Use the built-in ones or your own.
+
+Built from: [met4citizen/TalkingHead](https://github.com/met4citizen/TalkingHead), [pixiv/three-vrm](https://github.com/pixiv/three-vrm), [nanoskript/vrm-rigify](https://github.com/nanoskript/vrm-rigify), [tk256ailab/vrm-viewer](https://github.com/tk256ailab/vrm-viewer), [ARPAHLS/avatar](https://github.com/ARPAHLS/avatar), [hackerlolord/roblox-shorts-skill-suite](https://github.com/hackerlolord/roblox-shorts-skill-suite) (MIT) and [not-elm/bevy_vrm1](https://github.com/not-elm/bevy_vrm1) (MIT or Apache-2.0); ideas only: [speech-industry/bournemouth-forced-aligner](https://github.com/speech-industry/bournemouth-forced-aligner) and [skys-mission/hbr_mmd_tools](https://github.com/skys-mission/hbr_mmd_tools) (GPL-3.0), [AzPepoze/godot-vrm](https://github.com/AzPepoze/godot-vrm), [olatunde85/3d-gen](https://github.com/olatunde85/3d-gen).

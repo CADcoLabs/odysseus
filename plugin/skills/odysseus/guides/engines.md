@@ -22,7 +22,7 @@ Each has when to use it and not, the licence and install, how Claude drives it, 
 - Looks and kits from other skills and connectors (each guide says what it makes and how Odysseus hands it the build): `guides/tools/directing-stickman-videos.md` (stickman and whiteboard, 20 looks), `guides/tools/papercraft.md` (pop-up paper worlds), `guides/tools/pixelcore.md` and `guides/tools/pixelfx.md` (lit pixel art and pixel effects), `guides/tools/holo-card-studio.md` (foil and lenticular cards), `guides/tools/openmotion.md` (a motion-film studio), `guides/tools/roblox-in-this-town.md` (Roblox story Shorts)
 - 3D helpers: `guides/tools/3dviz-pro-max.md` (measured 3D decisions), `guides/tools/scales-blender-mcp.md` (a Blender connector that builds, checks and renders a shot), `guides/tools/sculta.md` (exact mechanical props from text), `guides/tools/gamefactory-3a.md` (game assets and playable scenes)
 - Paid model hub and code reading: `guides/tools/scenario.md` (many paid AI models in one connector; opt-in, quote first), `guides/tools/rea.md` (how a website or app works, read from its code; not a video tool)
-- Characters and motion: `guides/tools/mpfb.md`, `guides/tools/meshy.md`, `guides/tools/mixamo.md`, `guides/tools/metahuman.md`, `guides/tools/rhubarb.md`
+- Characters and motion: `guides/tools/mpfb.md`, `guides/tools/meshy.md`, `guides/tools/mixamo.md`, `guides/tools/metahuman.md`, `guides/tools/rhubarb.md`; a character that talks, drawn, 3D or filmed: `guides/talking-characters.md`
 
 ## 3D: worlds, characters, cameras
 

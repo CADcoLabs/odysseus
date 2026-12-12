@@ -42,6 +42,16 @@
       "notes": "flat 2D marks seen side-on (top-down for crowd), not 3D birds; kinds: starlings, birds, fish, swarm, crowd. --path sends the flock somewhere on cue."
     },
     {
+      "id": "host3d", "tool": "host3d.mjs", "arrives": "3.106.0", "name": "Talking 3D host",
+      "makes": "a 3D presenter who speaks, blinks, looks and gestures, in a studio, on a stage, in a room or on green",
+      "words": ["3d host", "talking host", "3d presenter", "virtual presenter", "virtual host", "talking 3d character", "3d character talking", "3d avatar", "talking avatar", "vrm", "vtuber", "vrm avatar", "news anchor", "cartoon presenter", "mascot host", "host explaining", "lip sync 3d character"],
+      "command": "node scripts/host3d.mjs make --out {out} --who {who=marlo} --set studio --framing half --size 1080x1920 --seed 1",
+      "outputs": ["film", "interactive"], "interactive": true, "params": true,
+      "source": "pixiv/three-vrm, met4citizen/TalkingHead and others (MIT), read and rewritten; notices at vendor/host3d",
+      "needs": ["nothing"],
+      "notes": "who: marlo, juno, or a .vrm or .glb file. Silent demo line until given --mouth (from mouth.mjs) and --voice after --."
+    },
+    {
       "id": "glacier", "tool": "glacier.mjs", "name": "Glacier flowline",
       "makes": "a glacier seen side-on growing and flowing down a valley with OGGM ice physics, its snowline and snow layers",
       "words": ["glacier", "glaciers", "ice age", "ice flowing", "ice flow", "flowing ice", "snowline", "snow line", "equilibrium line", "ice sheet growing", "glacier retreat", "glacier melting", "glacier advance", "melting glacier", "climate glacier", "dig a hole in a mountain", "hole in a glacier", "ice layers", "ice cap", "valley glacier", "glaciology"],
