@@ -166,7 +166,7 @@ export function make(list) {
   const r = build(cfg);
   fs.mkdirSync(cfg.out, { recursive: true }); const file = path.join(cfg.out, 'film.html'); fs.writeFileSync(file, r.html);
   return [`wrote ${file} (${cfg.mode}, ${w}x${h}, ${cfg.seconds} s at ${cfg.fps} fps, seed ${cfg.seed}, height ${cfg.height}, ridge ${cfg.ridge}, sun ${cfg.sun}, path ${cfg.path}${cfg.live ? ', interactive: drag, zoom and sliders' : ''})`,
-    `render: node ${posix(path.relative(process.cwd(), here) || '.')}/render.mjs "${posix(file)}" "${posix(path.join(cfg.out, 'terrain.mp4'))}" --fps ${cfg.fps} --shape ${w}x${h}`,
+    `render: node "${posix(path.relative(process.cwd(), here) || '.')}/render.mjs" "${posix(file)}" "${posix(path.join(cfg.out, 'terrain.mp4'))}" --fps ${cfg.fps} --shape ${w}x${h}`,
     'render with the environment variable FILM_GPU=1 (the graphics card): in software GL the terrain shaders take minutes to compile'].join('\n');
 }
 
