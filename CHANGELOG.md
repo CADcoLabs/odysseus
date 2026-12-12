@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.106.0
+
+- **Characters that talk** (45 finds from the gap report). New guide `guides/talking-characters.md`: pick the face, then one road from the voice to the film. Ask in plain words ("make my cartoon character talk") and `ways.mjs --ask` or `kit.mjs find` names the tool.
+  - **`mouth.mjs`:** mouth shapes, loudness and word times from any voice, free and offline, with Rhubarb when it is installed and without it when it is not. `blender` writes the mouth and blink keys for a character's shape keys. On two computer voices it was right 84% of the time with word times and about 62% from the sound alone.
+  - **`puppet.mjs`:** a drawn character that talks. Five original characters in five looks, your own layers, or one flat drawing; two hosts in conversation; a see-through export to lay over a film.
+  - **`host3d.mjs`:** a 3D host. Two original characters, or your own VRM or GLB, with gestures that stay in frame. `inspect` reads the licence inside a model; `blender` writes a Rigify rig for a VRM.
+  - **`local.mjs relip`:** new words on the mouth of an existing clip. Only the mouth changes, and the rest of the picture is measured.
+  - **`presenter.mjs`:** a library of a presenter's clips, a presenter placed over a film, and a sign-language window that follows broadcast guidance. Machine-made signing is refused as final without a Deaf signer's approval.
+  - **`facecap.mjs`:** a recorded face (Live Link Face, MediaPipe, OpenSeeFace, VMC) drives a character.
+- **Changed: `local.mjs talk` now asks whose face it is.** It needs `--project` and `--who`, with that person's consent on the rights sheet ("invented" for a made-up one). `run`, `batch` and templates that use a lip model ask too.
+- Not yet tried for real: a lip model, a filmed signer, a phone face recording, macOS and Linux by hand.
+
 ## 3.105.0
 
 - **Code-made scenes and interactive videos from a plain request** (29 open-source repos sent by the maker, each bundled in `vendor/` with its licence, a `SOURCE.md` and a pinned commit). New guide `guides/scenes.md`.

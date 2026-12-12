@@ -66,6 +66,7 @@ check('battle example', [S('battle.mjs'), 'example', 'hk1941', '--out', battleJs
 check('route line --by air', [S('route.mjs'), 'line', 'Piraeus:37.94,23.63 > Naples:40.84,14.27', '--by', 'air', '--out', airTrip]);
 check('route line --by sea (needs marnet.json)', [S('route.mjs'), 'line', 'Piraeus:37.94,23.63 > Naples:40.84,14.27', '--by', 'sea', '--out', path.join(fx, 'sea.geojson')]);
 
+const mouthFx = path.join(fx, 'mouth.json'); fs.writeFileSync(mouthFx, JSON.stringify({ version: 1, seconds: 1, source: 'words', cues: [{ start: 0, end: 0.3, shape: 'X' }, { start: 0.3, end: 0.6, shape: 'D' }, { start: 0.6, end: 1, shape: 'X' }], loud: { fps: 60, values: Array.from({ length: 60 }, (_, i) => i > 17 && i < 36 ? 0.8 : 0) }, words: [{ word: 'ah', start: 0.3, end: 0.6 }] }));
 const tiny = ['--seconds', '1', '--size', '64x64'];
 const runs = p => [
   ['airliner', [S('airliner.mjs'), 'make', '--out', out(p + 'airliner'), ...tiny]],
@@ -77,13 +78,16 @@ const runs = p => [
   ['foley', [S('foley.mjs'), 'list']],
   ['glacier', [S('glacier.mjs'), 'make', '--out', out(p + 'glacier'), ...tiny]],
   ['heart', [S('heart.mjs'), 'make', '--out', out(p + 'heart'), '--sound', 'no', ...tiny]],
+  ['host3d', [S('host3d.mjs'), 'make', '--out', out(p + 'host3d'), '--size', '64x64']],
   ['kingdom', [S('kingdom.mjs'), 'make', '--out', out(p + 'kingdom'), ...tiny]],
   ['kit', [S('kit.mjs'), 'list']],
   ['llmatlas', [S('llmatlas.mjs'), 'make', '--out', out(p + 'llmatlas'), ...tiny]],
   ['losslands', [S('losslands.mjs'), 'list']],
   ['mie', [S('mie.mjs'), 'test']],
+  ['mouth', [S('mouth.mjs'), 'test']],
   ['ocean', [S('ocean.mjs'), 'make', '--out', out(p + 'ocean'), '--ui', 'no', ...tiny]],
   ['planet', [S('planet.mjs'), 'make', 'earth', '--out', out(p + 'planet'), ...tiny]],
+  ['puppet', [S('puppet.mjs'), 'make', '--who', 'moss', '--mouth', mouthFx, '--out', out(p + 'puppet'), '--size', '64x64']],
   ['route', [S('route.mjs'), 'film', airTrip, '--out', out(p + 'route'), '--size', '64x64']],
   ['scale', [S('scale.mjs'), 'make', '--out', out(p + 'scale'), '--pick', 'earth,jupiter', '--size', '64x64']],
   ['scene', [S('scene.mjs'), 'wrap', 'koi', '--out', out(p + 'scene'), ...tiny]],

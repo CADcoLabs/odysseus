@@ -2535,5 +2535,30 @@ fs.writeFileSync(process.argv[2], wav16(testVoice([[0.4, '_'], [0.09, 'm'], [0.2
   refuse('host3d: a model that is not one', /^host3d: --who must be a binary glTF file/, H3, 'make', '--out', path.join(dir, 'x'), '--who', T('not a model, only some text in a file', 'fake.vrm'));
   refuse('host3d: cues with a gap', /^host3d: .*no gap/, H3, 'check', '--mouth', T({ version: 1, seconds: 1, cues: [{ start: 0, end: 0.4, shape: 'X' }, { start: 0.6, end: 1, shape: 'A' }] }, 'gap.json'));
 }
+{ // puppet: a drawn 2D character that talks (ready cast, layers, or one flat drawing), two hosts, and the see-through export
+  const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+  const PU = S('puppet.mjs'), dir = path.join(root, 'puppet films'), p = f => path.join(dir, f), J = (f, v) => { fs.writeFileSync(p(f), typeof v === 'string' ? v : JSON.stringify(v)); return p(f) };
+  fs.mkdirSync(dir, { recursive: true });
+  const row = l => { let t = 0; return l.map(([shape, d]) => { const c = { start: +t.toFixed(3), end: +(t + d).toFixed(3), shape }; t += d; return c }) };
+  const mouth = J('mouth.json', { version: 1, seconds: 2, source: 'words', cues: row([['X', 0.3], ['A', 0.1], ['D', 0.3], ['A', 0.1], ['C', 0.2], ['F', 0.3], ['X', 0.7]]), loud: { fps: 60, values: Array.from({ length: 120 }, (_, i) => i > 18 && i < 78 ? 0.7 : 0) }, words: [{ word: 'Mama', start: 0.3, end: 0.8 }, { word: 'moo', start: 0.8, end: 1.3 }] });
+  const later = J('later.json', { version: 1, seconds: 3, cues: row([['X', 2], ['D', 0.4], ['X', 0.6]]) });
+  run('puppet self-test: lips, acting, rigs, refusals, every character in a browser', /puppet self-test: \d+ passed$/m, PU, 'test');
+  run('puppet cast: the characters, looks, feelings and poses', /odile[\s\S]*bram[\s\S]*fennel[\s\S]*wren[\s\S]*moss[\s\S]*looks: ink flat paper grain soft[\s\S]*poses: rest/, PU, 'cast');
+  run('puppet make: writes the film and the render line', /wrote .*film\.html \(540x960, 2 s at 24 fps, Fennel, look ink[\s\S]*render: node .*render\.mjs/, PU, 'make', '--who', 'fennel', '--mouth', mouth, '--look', 'ink', '--size', '540x960', '--out', p('fennel'), '--performance', J('performance.json', { version: 1, cues: [{ word: 'moo', pose: 'point', emotion: 'happy' }] }));
+  T('puppet make: the page has the film contract and asks nothing of the network', () => { const h = fs.readFileSync(path.join(p('fennel'), 'film.html'), 'utf8'); return /window\.film = \{ seconds/.test(h) && !/(src|href)="https?:/.test(h) });
+  run('puppet check: the film closes its lips on both Ms', /^ok: 2 s, Fennel$/m, PU, 'check', p('fennel'));
+  run('puppet talk: two hosts, as long as the longer mouth file', /3 s at 24 fps, Odile and Moss/, PU, 'talk', '--left', 'odile', '--right', 'moss', '--left-mouth', mouth, '--right-mouth', later, '--out', p('talk'));
+  run('puppet make: transparent prints the export line', /over another film: node .*puppet\.mjs"? alpha/, PU, 'make', '--who', 'wren', '--mouth', mouth, '--background', 'transparent', '--out', p('clear'));
+  { const l = p('my layers'); fs.mkdirSync(l); const svg = b => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">${b}</svg>`; fs.writeFileSync(path.join(l, 'Head.svg'), svg('<circle cx="200" cy="200" r="120" fill="#e9b48f"/>')); fs.writeFileSync(path.join(l, 'Left Eye.svg'), svg('<circle cx="160" cy="180" r="14" fill="#222"/>')); fs.writeFileSync(path.join(l, 'eye-r.svg'), svg('<circle cx="240" cy="180" r="14" fill="#222"/>')); fs.writeFileSync(path.join(l, 'logo.svg'), svg('')) }
+  run('puppet rig: layers by name, and what is missing', /\(3 layers, 400x500: [\s\S]*logo\.svg: not a part this knows[\s\S]*no mouth layers: a plain mouth is drawn/, PU, 'rig', p('my layers'), '--out', p('my rig'));
+  run('puppet make: films the rig', /wrote .*film\.html/, PU, 'make', '--who', p('my rig'), '--mouth', mouth, '--out', p('rigged'));
+  J('flat.svg', '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500"><circle cx="200" cy="200" r="120" fill="#e9b48f"/></svg>');
+  run('puppet rig: one drawing with boxes says what it cannot do', /it cannot: look sideways with the eyes/, PU, 'rig', p('flat.svg'), '--out', p('flat rig'), '--boxes', J('boxes.json', { head: [80, 80, 240, 240], eyes: [[140, 160, 40, 30], [220, 160, 40, 30]], mouth: [165, 240, 70, 24] }));
+  refuse('puppet rig: a mouth above the eyes is refused in one line', /^puppet: --boxes: the mouth must be below the eyes\n?$/, PU, 'rig', p('flat.svg'), '--out', p('x'), '--boxes', J('bad.json', { head: [80, 80, 240, 240], eyes: [[140, 160, 40, 30], [220, 160, 40, 30]], mouth: [165, 90, 70, 24] }));
+  refuse('puppet: an unknown character is refused in one line', /^puppet: --who: "bob" is not a ready character[^\n]*\n?$/, PU, 'make', '--who', 'bob', '--mouth', mouth, '--out', p('x'));
+  refuse('puppet: a cue on a word nobody says is refused in one line', /^puppet: --performance: cue 1: the word "dragon" is not spoken[^\n]*\n?$/, PU, 'make', '--who', 'moss', '--mouth', mouth, '--out', p('x'), '--performance', J('dragon.json', { version: 1, cues: [{ word: 'dragon', pose: 'point' }] }));
+  refuse('puppet alpha: a page with a background is refused in one line', /^puppet: this page has a background[^\n]*\n?$/, PU, 'alpha', p('fennel'), '--out', p('x.webm'));
+  refuse('puppet: an unknown flag is refused in one line', /^puppet: unknown flag --hat[^\n]*\n?$/, PU, 'make', '--who', 'moss', '--mouth', mouth, '--out', p('x'), '--hat', 'red');
+}
 fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
