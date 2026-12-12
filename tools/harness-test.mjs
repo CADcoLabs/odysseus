@@ -2519,5 +2519,21 @@ fs.writeFileSync(process.argv[2], wav16(testVoice([[0.4, '_'], [0.09, 'm'], [0.2
   refuse('mouth: an unknown flag is refused in one line', /^mouth: unknown flag --colour[^\n]*\n?$/, MO, 'make', p('my voice.wav'), '--out', p('x.json'), '--colour', 'red');
   refuse('mouth: an unknown command is refused in one line', /^mouth: unknown command talk[^\n]*\n?$/, MO, 'talk');
 }
+// ---------- host3d: a 3D host that speaks the voiceover ----------
+{
+  const T = (t, f) => { const p = path.join(dir, f); fs.writeFileSync(p, typeof t === 'string' ? t : JSON.stringify(t)); return p };
+  const H3 = S('host3d.mjs'), dir = path.join(root, 'host films'); fs.mkdirSync(dir, { recursive: true });
+  const cues = [['X', 0.3], ['H', 0.5], ['C', 0.7], ['E', 1], ['X', 1.5]].reduce((l, [shape, end]) => [...l, { start: l.length ? l[l.length - 1].end : 0, end, shape }], []);
+  const mouth = T({ version: 1, seconds: 1.5, source: 'words', cues, loud: { fps: 60, values: Array(90).fill(0.5) }, words: [{ word: 'Hello', start: 0.3, end: 1 }] }, 'mouth.json');
+  run('host3d self-test: lips, acting, solver, VRM 0.x and 1.0, GLB, VRMA, Blender script, browser', /host3d self-test: all \d+ passed/, H3, 'test');
+  run('host3d check: a good mouth.json', /^ok: mouth 1\.5 s, 5 shapes, 1 words/m, H3, 'check', '--mouth', mouth);
+  run('host3d make: a built-in host', /wrote .*film\.html[\s\S]*render: node .*render\.mjs/, H3, 'make', '--mouth', mouth, '--who', 'juno', '--size', '640x360', '--out', path.join(dir, 'juno'));
+  run('host3d make: nothing supplied still speaks', /note: no --mouth[\s\S]*host marlo/, H3, 'make', '--out', path.join(dir, 'bare'));
+  run('host3d make: an unknown pose is left out, not fatal', /note: cue 1: this host has no pose "moonwalk"/, H3, 'make', '--mouth', mouth, '--performance', T({ version: 1, cues: [{ word: 'hello', pose: 'moonwalk' }] }, 'performance.json'), '--out', path.join(dir, 'acted'));
+  refuse('host3d: an unknown flag', /^host3d: .*--hat/, H3, 'make', '--out', path.join(dir, 'x'), '--hat', 'red');
+  refuse('host3d: a voice without its mouth', /^host3d: --voice needs its mouth shapes/, H3, 'make', '--out', path.join(dir, 'x'), '--voice', mouth);
+  refuse('host3d: a model that is not one', /^host3d: --who must be a binary glTF file/, H3, 'make', '--out', path.join(dir, 'x'), '--who', T('not a model, only some text in a file', 'fake.vrm'));
+  refuse('host3d: cues with a gap', /^host3d: .*no gap/, H3, 'check', '--mouth', T({ version: 1, seconds: 1, cues: [{ start: 0, end: 0.4, shape: 'X' }, { start: 0.6, end: 1, shape: 'A' }] }, 'gap.json'));
+}
 fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
