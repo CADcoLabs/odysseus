@@ -15,4 +15,4 @@ Bare imports resolve through the film page's import map (`scripts/pathtrace.mjs`
 `three-mesh-bvh` and `three/examples/jsm/postprocessing/Pass.js`, the last from `vendor/three-addons`), so the path
 tracer shares the film's own copy of three.
 
-Size: 121 files, 390 KB in all, the largest 17 KB.
+Size: 121 files besides this notice (in each folder the source files listed above, its `LICENSE` and its `index.js`: 74 and 47), 390 105 bytes (390 KB, 381 KiB); the largest is `PhysicalPathTracingMaterial.js` at 16 936 bytes.

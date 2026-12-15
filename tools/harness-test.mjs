@@ -2443,12 +2443,15 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   q = read([w('bronzearrives', 0.4)], [w('STONEAGEENDS', 0.4)]); T('ocr: words read without their spaces are still the project\'s words', () => q.code === 0);
   q = read([w('bronzearrivesNDS', 0.4)]); T('ocr: joined junk is still refused', () => q.code === 2 && /bronzearrivesnds/.test(q.t));
 }
+// the 3D film tools' self-tests open real pages in a browser: a part that did not run is not a pass, so their output may
+// not say "skipped" (unless the harness runs --offline yes, where a machine may have no browser)
+const OFFLINE3D = /--offline\s+yes/.test(process.argv.slice(2).join(' ')), whole = re => OFFLINE3D ? re : new RegExp('^(?![\\s\\S]*\\bskipped\\b)[\\s\\S]*' + re.source, re.flags);
 { // room: a floor plan as a 3D house or set (ideas from laanlabs/openPlan3D, MIT) and the shared camera and shadow helpers in rig3d.mjs (ideas from viettranx/3dviz-pro-max, MIT)
   const { pathToFileURL, fileURLToPath } = await import('url');
   const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
   const R = S('room.mjs'), G = S('rig3d.mjs'), rd = path.join(root, "a room's plans"); fs.mkdirSync(rd, { recursive: true });
   const plan = path.join(rd, 'plan.json'), page = o => fs.readFileSync(path.join(o, 'film.html'), 'utf8');
-  run('rig3d: self-check passes', /rig3d self-test: \d+ passed/, G, 'test');
+  run('rig3d: self-check passes', whole(/rig3d self-test: \d+ passed/), G, 'test');
   run('room: example writes the two-bedroom flat', /wrote[\s\S]*Two-bedroom flat/, R, 'example', '--out', plan);
   run('room: the example checks clean', /^ok: no faults in 10 walls, 6 doors, 7 windows, 6 rooms/, R, 'check', plan);
   run('room: plan writes a labelled SVG', /wrote[\s\S]*plan\.svg[\s\S]*6 rooms/, R, 'plan', plan, '--out', path.join(rd, 'plan.svg'));
@@ -2456,7 +2459,7 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   for (const cam of ['walk', 'orbit', 'top', 'corner']) {
     const o = path.join(rd, cam);
     run(`room: make --camera ${cam} writes film.html and prints the render command`, /render: node "[^"]*render\.mjs" "[^"]*film\.html" "[^"]*\.mp4" --fps 30 --shape 640x360/, R, 'make', plan, '--out', o, '--camera', cam, '--size', '640x360');
-    T(`room: ${cam} page keeps the film contract and loads three.js from the bundled copy, no network`, () => { const h = page(o), m = /from '(file:[^']+three\.module\.js)'/.exec(h); return /window\.film = \{ seconds/.test(h) && /draw\(t\)/.test(h) && m && fs.existsSync(fileURLToPath(m[1])) && !/https?:\/\/(?!www\.w3\.org)/.test(h) });
+    T(`room: ${cam} page keeps the film contract and loads three.js from the bundled copy, no network`, () => { const h = page(o), m = /from "(file:[^"]+three\.module\.js)"/.exec(h); return /window\.film = \{ seconds/.test(h) && /draw\(t\)/.test(h) && m && fs.existsSync(fileURLToPath(m[1])) && !/https?:\/\/(?!www\.w3\.org)/.test(h) });
   }
   run('room: the default walk visits every room once in under 30 s', /walk, 640x360, (\d|1\d|2\d)(\.\d)? s, Hall > Living room > Kitchen > Bedroom 1 > Bathroom > Bedroom 2,/, R, 'make', plan, '--out', path.join(rd, 'walk'), '--camera', 'walk', '--size', '640x360');
   run('room: --rooms and --seconds pick the rooms and the pace', /walk, 480x270, 12 s, Living room > Kitchen,/, R, 'make', plan, '--out', path.join(rd, 'two rooms'), '--camera', 'walk', '--size', '480x270', '--rooms', 'living,kitchen', '--seconds', '12');
@@ -2468,12 +2471,17 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   refuse('room: a bad camera is refused', /walk, orbit, top or corner/, R, 'make', plan, '--out', path.join(rd, 'x'), '--camera', 'drone');
   refuse('room: an unknown flag is refused', /unknown flag --colour/, R, 'make', plan, '--out', path.join(rd, 'x'), '--colour', 'red');
   T('room: refusals are one line', () => { const q = spawnSync(process.execPath, [R, 'plan', plan], { encoding: 'utf8' }); return q.status === 1 && q.stderr.trim().split('\n').length === 1 && /plan needs --out/.test(q.stderr) });
-  run('room: self-check passes', /room self-test: \d+ passed/, R, 'test');
+  run('room: self-check passes', whole(/room self-test: \d+ passed/), R, 'test');
+  fs.writeFileSync(path.join(rd, 'bad walls.json'), JSON.stringify({ walls: 'abc' }));
+  refuse('room: walls that are not a list are refused in one line', /walls must be a list of walls, like \[\{ "from": \[0, 0\], "to": \[4, 0\] \}\], not "abc"/, R, 'check', path.join(rd, 'bad walls.json'));
+  fs.writeFileSync(path.join(rd, 'no to.json'), JSON.stringify({ walls: [{ from: [0, 0] }, { from: [4, 0], to: [4, 3] }, { from: [4, 3], to: [0, 0] }], doors: 5 }));
+  refuse('room: a wall without "to" and doors that are not a list are refused in plain words', /wall 1 to must be \[x, y\] in metres, not undefined[\s\S]*doors must be a list/, R, 'check', path.join(rd, 'no to.json'));
+  refuse('room: --size past 7680 is refused', /--size must be from 16x16 to 7680x7680, not "9000x9000"/, R, 'make', plan, '--out', path.join(rd, 'x'), '--size', '9000x9000');
 }
 { // cutaway: isometric cutaway films of real machines from a JSON spec (assemble, open, explode, labels, flow arrows); guides/cutaway.md
   const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
   const CW = S('cutaway.mjs'), dir = path.join(root, "cutaway films 'q'");
-  run('cutaway: self-test', /cutaway self-test: \d+ passed/, CW, 'test');
+  run('cutaway: self-test', whole(/cutaway self-test: \d+ passed/), CW, 'test');
   run('cutaway example list: names the three machines', /jet-engine[\s\S]*phone[\s\S]*heart-pump/, CW, 'example', 'list');
   run('cutaway example: writes the pump spec', /heart-pump\.json/, CW, 'example', 'heart-pump', '--out', dir);
   run('cutaway check: the pump is clean', /^check: clean \(27 s, 12 parts/m, CW, 'check', path.join(dir, 'heart-pump.json'), '--size', '1280x720', '--step', '1');
@@ -2490,6 +2498,11 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   refuse('cutaway make: a missing spec is refused in one line', /^cutaway: no spec at [^\n]*\n?$/, CW, 'make', path.join(dir, 'nope.json'), '--out', dir);
   refuse('cutaway: an unknown example is refused in one line', /^cutaway: no example "rocket"[^\n]*\n?$/, CW, 'example', 'rocket');
   refuse('cutaway: an unknown command is refused in one line', /^cutaway: unknown command film[^\n]*\n?$/, CW, 'film');
+  for (const [v, name] of [[-5, 'minus'], [1e7, 'huge'], ['ten', 'word'], [0, 'zero']]) {
+    fs.writeFileSync(path.join(dir, `seconds ${name}.json`), JSON.stringify({ parts: [{ id: 'a', shape: 'box', size: [100, 100, 100] }], seconds: v }));
+    refuse(`cutaway check: "seconds": ${JSON.stringify(v)} is refused in one line`, /"seconds" must be a number from 1 to 600/, CW, 'check', path.join(dir, `seconds ${name}.json`));
+  }
+  refuse('cutaway make: --size past 7680 is refused in one line', /^cutaway: --size must be from 16x16 to 7680x7680, not "99999x99999"\n?$/, CW, 'make', path.join(dir, 'heart-pump.json'), '--out', dir, '--size', '99999x99999');
 }
 { // clouds: raymarched volumetric clouds as a film page (ideas from lovisdotio/cloud-lab, MIT; Schneider 2015): seekable, seeded, real weather
   const { pathToFileURL } = await import('url');
@@ -2522,26 +2535,30 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   refuse('clouds: an unknown flag is refused', /unknown flag --colour/, C, 'make', '--out', path.join(cd, 'x'), '--colour', 'red');
   refuse('clouds: --hour without --weather is refused', /--hour goes with --weather/, C, 'make', '--out', path.join(cd, 'x'), '--hour', '9');
   T('clouds: refusals are one line', () => { const q = spawnSync(process.execPath, [C, 'make', '--out', path.join(cd, 'x'), '--cover', '2'], { encoding: 'utf8' }); return q.status !== 0 && (q.stdout + q.stderr).trim().split('\n').length === 1 && /--cover/.test(q.stderr + q.stdout) });
-  run('clouds: self-check passes (seek, seed and every sky in a browser)', /clouds self-test: \d+ passed/, C, 'test');
+  run('clouds: self-check passes (seek, seed and every sky in a browser)', whole(/clouds self-test: \d+ passed/), C, 'test');
+  const wbad = path.join(cd, 'weather bad.json'); fs.writeFileSync(wbad, JSON.stringify({ place: 'X', lat: 51.5, lon: -0.1, date: '2026-06-01', hours: [{ time: '12:00', cloud: 4010 }, { time: '13:00', cloud: 40 }] }));
+  refuse('clouds: a weather file with cloud 4010 % is refused in one line', /"cloud" must be a number from 0 to 100, not 4010/, C, 'make', '--out', path.join(cd, 'x'), '--weather', wbad, '--hour', '12.5');
+  const wdate = path.join(cd, 'weather date.json'); fs.writeFileSync(wdate, JSON.stringify({ place: 'X', lat: 51.5, lon: -0.1, date: 'someday', hours: [{ time: '12:00' }] }));
+  refuse('clouds: a weather file with a bad date is refused in one line', /"date" must be a day like 2026-06-21, not "someday"/, C, 'make', '--out', path.join(cd, 'x'), '--weather', wdate, '--hour', '12');
 }
 { // worldcheck.mjs + threehook.mjs: art-direction checks for three.js films (browser part is in their own self-tests)
   const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
   const WC = S('worldcheck.mjs'), TH = S('threehook.mjs'), dir = path.join(root, "worldcheck 'films'");
-  run('threehook test: the hook finds renderers, scenes and srcdoc iframes', /threehook self-test: \d+ passed/, TH, 'test');
-  run('worldcheck test: metrics, verdicts, presets, and a clean and a broken film in the browser', /worldcheck self-test: \d+ passed/, WC, 'test');
+  run('threehook test: the hook finds renderers, scenes and srcdoc iframes', whole(/threehook self-test: \d+ passed/), TH, 'test');
+  run('worldcheck test: metrics, verdicts, presets, and a clean and a broken film in the browser', whole(/worldcheck self-test: \d+ passed/), WC, 'test');
   run('worldcheck presets: lists the 20 measured art directions', /golden-coast[\s\S]*misty-pines[\s\S]*canyon-river/, WC, 'presets');
   run('worldcheck presets misty-pines --json: three.js numbers (exposure, fog, fov) a film can take', /"fog"[\s\S]*"exposure"[\s\S]*"fov"/, WC, 'presets', 'misty-pines', '--json');
   refuse('worldcheck: an unknown flag is refused in one line', /unknown flag --nope/, WC, 'check', 'x.html', '--nope', '1');
   refuse('worldcheck: an unknown preset is refused', /no preset "nowhere"; the presets are golden-coast/, WC, 'presets', 'nowhere');
   fs.mkdirSync(dir, { recursive: true });
   run('heart make for worldcheck', /wrote/, S('heart.mjs'), 'make', '--out', path.join(dir, 'heart'), '--seconds', '2', '--sound', 'no');
-  run('worldcheck check heart: a good film has nothing to fix (PASS, or LOOK for a hair of software-GL flicker)', /verdict: (PASS|LOOK)/, WC, 'check', path.join(dir, 'heart', 'film.html'), '--views', '2', '--at', '1');
+  run('worldcheck check heart: a good film has nothing to fix or look at', /verdict: PASS/, WC, 'check', path.join(dir, 'heart', 'film.html'), '--views', '2', '--at', '1');
   T('worldcheck check: sheet, shots and report are written beside the film', () => ['sheet.jpg', 'report.json'].every(f => fs.existsSync(path.join(dir, 'heart', 'worldcheck', f))));
 }
 { // pathtrace.mjs: the optional path traced pass (vendor/pathtrace: three-gpu-pathtracer 0.0.23 + three-mesh-bvh 0.8.3, MIT)
   const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
   const PT = S('pathtrace.mjs'), dir = path.join(root, "pathtrace 'films'");
-  run('pathtrace test: vendored files resolve and fit, the page rewrite, and a traced frame in the browser', /pathtrace self-test: \d+ passed/, PT, 'test');
+  run('pathtrace test: vendored files resolve and fit, the page rewrite, and a traced frame in the browser', whole(/pathtrace self-test: \d+ passed/), PT, 'test');
   T('pathtrace: every vendored file is under 200 KB and the licences are kept', () => { const v = path.join(skill, 'vendor', 'pathtrace'); const all = []; const w = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => e.isDirectory() ? w(path.join(d, e.name)) : all.push(path.join(d, e.name))); w(v); return all.every(f => fs.statSync(f).size < 200000) && fs.existsSync(path.join(v, 'NOTICES.md')) && fs.existsSync(path.join(v, 'three-gpu-pathtracer', 'LICENSE')) && fs.existsSync(path.join(v, 'three-mesh-bvh', 'LICENSE')) });
   fs.mkdirSync(dir, { recursive: true });
   run('heart make for pathtrace', /wrote/, S('heart.mjs'), 'make', '--out', path.join(dir, 'heart'), '--seconds', '2', '--sound', 'no');
@@ -2549,6 +2566,9 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   T('pathtrace wrap: the copy maps the tracer from disk and wraps film.draw', () => { const h = fs.readFileSync(path.join(dir, 'heart', 'film-pathtrace.html'), 'utf8'); return /"three-gpu-pathtracer":"file:/.test(h) && /"three-mesh-bvh":"file:/.test(h) && /__odyPT/.test(h) && !/cdn\.jsdelivr|unpkg/.test(h) });
   refuse('pathtrace: --samples 0 is refused in one line', /--samples must be a whole number from 1 to 4096/, PT, 'wrap', path.join(dir, 'heart', 'film.html'), '--samples', '0');
   refuse('pathtrace: an unknown flag is refused', /unknown flag --nope/, PT, 'wrap', path.join(dir, 'heart', 'film.html'), '--nope', '1');
+  fs.writeFileSync(path.join(dir, 'plain page.html'), '<!doctype html><html><body><canvas></canvas></body></html>');
+  refuse('pathtrace wrap: a page that is not a film is refused in one line', /is not a film page/, PT, 'wrap', path.join(dir, 'plain page.html'));
+  T('pathtrace wrap: the render line has the film\'s own frame rate and size and a FILM_GPU form for this shell', () => { const q = spawnSync(process.execPath, [PT, 'wrap', path.join(dir, 'heart', 'film.html'), '--samples', '16'], { encoding: 'utf8' }), t = q.stdout; return q.status === 0 && /--fps \d+ --shape \d+x\d+/.test(t) && (process.platform === 'win32' ? /\$env:FILM_GPU = '1'; node/.test(t) && /set FILM_GPU=1 && node/.test(t) : /FILM_GPU=1 node/.test(t)) });
 }
 fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);

@@ -164,19 +164,18 @@ function resolvePlan(raw) {
   P.paint = P.paint || '#efebe4'; P.outside = P.outside || '#d8d1c4'; col(P.paint, 'paint'); col(P.outside, 'outside');
   P.sun = Object.assign({ azimuth: 215, elevation: 38 }, P.sun || {}); num(P.sun.azimuth, 'sun.azimuth', -360, 360); num(P.sun.elevation, 'sun.elevation', 3, 89);
   P.seed = P.seed === undefined ? 1 : P.seed; if (!Number.isInteger(P.seed)) bad.push('seed must be a whole number');
-  if (!Array.isArray(P.walls) || P.walls.length < 3) bad.push('walls must be a list of at least 3 walls');
+  if (!Array.isArray(P.walls) || P.walls.length < 3) bad.push(Array.isArray(P.walls) || P.walls === undefined ? 'walls must be a list of at least 3 walls' : 'walls must be a list of walls, like [{ "from": [0, 0], "to": [4, 0] }], not ' + JSON.stringify(P.walls).slice(0, 40));
   const ids = new Set();
-  (P.walls || []).forEach((w, i) => {
+  (Array.isArray(P.walls) ? P.walls : []).forEach((w, i) => {
     const name = 'wall ' + (w && w.id ? '"' + w.id + '"' : i + 1);
     if (!known(w, ['id', 'from', 'to', 'thickness', 'height', 'free'], name)) return;
     w.id = String(w.id || 'w' + (i + 1)); if (ids.has(w.id)) bad.push('two walls are called "' + w.id + '"'); ids.add(w.id);
     pt(w.from, name + ' from'); pt(w.to, name + ' to');
     if (w.thickness !== undefined) num(w.thickness, name + ' thickness', 0.05, 1);
     if (w.height !== undefined) num(w.height, name + ' height', 0.3, 6);
-    if (isNum(w.from && w.from[0]) && Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]) < 0.05) bad.push(name + ' is shorter than 5 cm');
+    if (Array.isArray(w.from) && Array.isArray(w.to) && [w.from[0], w.from[1], w.to[0], w.to[1]].every(isNum) && Math.hypot(w.to[0] - w.from[0], w.to[1] - w.from[1]) < 0.05) bad.push(name + ' is shorter than 5 cm');
   });
-  P.doors = P.doors || []; P.windows = P.windows || []; P.rooms = P.rooms || []; P.furniture = P.furniture || [];
-  for (const k of ['doors', 'windows', 'rooms', 'furniture']) if (!Array.isArray(P[k])) { bad.push(k + ' must be a list'); P[k] = [] }
+  for (const k of ['doors', 'windows', 'rooms', 'furniture']) { if (P[k] === undefined || P[k] === null) P[k] = []; else if (!Array.isArray(P[k])) { bad.push(k + ' must be a list, like [{ ... }], not ' + JSON.stringify(P[k]).slice(0, 40)); P[k] = [] } }
   const where = (o, name) => {
     if (o.wall !== undefined && !ids.has(String(o.wall))) bad.push(name + ': there is no wall "' + o.wall + '"');
     if (o.at === undefined) { if (o.wall === undefined) bad.push(name + ' needs "at": a point on its wall, or "wall" and "at" in metres from its start') }
@@ -413,8 +412,11 @@ function walkRoute(M, order) {
         Object.assign(tags[Math.max(0, tags.length - 3)], { lookStart: true, target, top });
         put(I.slice(), { stop: true }); put(A.slice()); dead = A;
       } else {
-        const C = r.spot;
-        if (!pts.length || Math.hypot(pts[pts.length - 1][0] - C[0], pts[pts.length - 1][1] - C[1]) > 0.4) put(C.slice());
+        const C = r.spot, L0 = pts[pts.length - 1], nx = out ? approach(out, st.room) : null;
+        // a room's middle that lies past the next door is skipped: walking on to it and back is a hairpin, and turning round
+        // in a hall fills the frame with the wall beside it
+        const back = L0 && nx && (() => { const v1 = [C[0] - L0[0], C[1] - L0[1]], v2 = [nx[0] - C[0], nx[1] - C[1]], l1 = Math.hypot(...v1), l2 = Math.hypot(...v2); return l1 > 0.05 && l2 > 0.05 && (v1[0] * v2[0] + v1[1] * v2[1]) < -0.5 * l1 * l2 })();
+        if (!back && (!pts.length || Math.hypot(L0[0] - C[0], L0[1] - C[1]) > 0.4)) put(C.slice());
       }
     }
     // out of a dead end, the eye stays on the room until the camera stands outside its door, then it stops and turns there
@@ -836,7 +838,16 @@ function shotAt(M, S, t) {
     const raw = dd => {
       const q0 = arcAt(T, dd); let ax = 0, ay = 0, k = 0;
       // in a dead end, from the doorway in and back out again, the eye stays on the room
-      for (const L of W.looks) if (dd >= L.d0 - 1.2 && dd <= L.d1 + 1e-9) { const gx = L.target[0] - q0[0], gy = L.target[1] - q0[1], gl = Math.hypot(gx, gy); if (gl > 0.2) return [gx / gl, gy / gl] }
+      // never stare at a blank wall: when the centre line meets a wall close by (here or a step on), the eye swings the least
+      // way to the open side, the side with the longer view, at most "most" 3.75-degree steps (3d-recipes: never film a blank wall)
+      const swing = (hx, hy, most, ahead) => {
+        // a heading counts as open when a cone 7.5 degrees wide round it is (the eye lags a little behind where it is told to look)
+        const ray = a => Math.min(sightAt(W.segs, q0, a), ahead ? sightAt(W.segs, ahead, a) : 8), near = a => Math.min(ray(a - Math.PI / 48), ray(a), ray(a + Math.PI / 48)), a0 = Math.atan2(hy, hx);
+        if (near(a0) >= 1.6) return [hx, hy];
+        for (let k = 1; k <= most; k++) { const c = [a0 + k * Math.PI / 48, a0 - k * Math.PI / 48].map(a => [a, near(a)]).sort((x, y) => y[1] - x[1])[0]; if (c[1] >= 2.2) return [Math.cos(c[0]), Math.sin(c[0])] }
+        return [hx, hy];
+      };
+      for (const L of W.looks) if (dd >= L.d0 - 1.2 && dd <= L.d1 + 1e-9) { const gx = L.target[0] - q0[0], gy = L.target[1] - q0[1], gl = Math.hypot(gx, gy); if (gl > 0.2) return swing(gx / gl, gy / gl, 8, null) }
       // points 0.5 to 3 m further on, until the path folds back toward the eye (a turn-round), so the eye never looks back down the path
       let far = 0;
       for (let s = 0.5; s <= 3.01; s += 0.25) { const q = dd + s <= T.length ? arcAt(T, dd + s) : [end[0] + tan[0] * (dd + s - T.length), end[1] + tan[1] * (dd + s - T.length)], r = Math.hypot(q[0] - q0[0], q[1] - q0[1]); if (r < far - 0.05) break; far = Math.max(far, r); ax += q[0]; ay += q[1]; k++ }
@@ -850,7 +861,7 @@ function shotAt(M, S, t) {
         const w = 0.5 * Math.max(0, Math.min(1, (cl - 0.5) / 1.2)) * Math.max(0, front) * Math.min(1, edge / 0.7);
         if (w > 0) { hx = hx * (1 - w) + cx / cl * w; hy = hy * (1 - w) + cy / cl * w; const n = Math.hypot(hx, hy); hx /= n; hy /= n }
       }
-      return [hx, hy];
+      return swing(hx, hy, 24, arcAt(T, Math.min(T.length, dd + 0.6)));
     };
     // the eye turns toward the way ahead at most 90 degrees a second, eased: worked out once on a fixed 60 Hz grid from t = 0
     // (the same table whatever frame is drawn first), then read by interpolation, so draw(t) depends on t alone and never whips
@@ -1041,7 +1052,7 @@ export function filmPage(raw, M, o) {
 <canvas id="c" width="${o.w}" height="${o.h}" style="width:${o.w}px;height:${o.h}px"></canvas>
 <!-- made by room.mjs (Odysseus): a floor plan as a 3D set. draw(t) places the camera from t alone; the same plan and seed give the same film. -->
 <script type="module">
-import * as THREE from '${pathToFileURL(o.three).href}';
+import * as THREE from ${JSON.stringify(pathToFileURL(o.three).href)};
 ${CORE.map(f => esc(f.toString())).join('\n')}
 ${esc(pageMain.toString())}
 pageMain(THREE, ${esc(JSON.stringify(cfg))});
@@ -1060,7 +1071,7 @@ button{font:inherit;padding:5px 12px;border:1px solid #bbb;background:#fff;borde
 <label>snap <select id="snap"><option value="0.01">1 cm</option><option value="0.05" selected>5 cm</option><option value="0.1">10 cm</option></select></label><label>cut <select id="cut"><option value="1.5" selected>1.5 m</option><option value="1.2">1.2 m</option><option value="0">none</option></select></label><span id="status"></span></div>
 <ul id="checks"></ul></div>
 <script type="module">
-import * as THREE from '${pathToFileURL(o.three).href}';
+import * as THREE from ${JSON.stringify(pathToFileURL(o.three).href)};
 ${CORE.map(f => esc(f.toString())).join('\n')}
 ${esc(editMain.toString())}
 editMain(THREE, ${esc(JSON.stringify(cfg))});
@@ -1074,7 +1085,7 @@ function make(file, f) {
   if (!f.out) fail('make needs --out <folder>');
   const camera = f.camera || 'walk'; if (!['walk', 'orbit', 'top', 'corner'].includes(camera)) fail(`--camera must be walk, orbit, top or corner, not "${camera}"`);
   const sm = /^(\d{2,5})x(\d{2,5})$/.exec(f.size || '1920x1080'); if (!sm) fail(`--size must look like 1920x1080, not "${f.size}"`);
-  const [w, h] = [+sm[1], +sm[2]];
+  const [w, h] = [+sm[1], +sm[2]]; if (w < 16 || h < 16 || w > 7680 || h > 7680) fail(`--size must be from 16x16 to 7680x7680, not "${f.size}"`);
   if (f.room !== undefined && !M.rooms.some(r => r.name === f.room)) fail(`--room "${f.room}" is not a room; the rooms are ${M.rooms.map(r => r.name).join(', ')}`);
   const DEF = { walk: { cut: 0, fov: 60, seconds: 0 }, orbit: { cut: 1.5, fov: 35, seconds: 16 }, top: { cut: 1.2, fov: 30, seconds: 8 }, corner: { cut: 0, fov: 66, seconds: 8 } }[camera];
   const cut = f.cut === undefined ? DEF.cut : +f.cut; if (!(cut >= 0 && cut <= 6)) fail(`--cut must be metres from 0 (no cut) to 6, not "${f.cut}"`);
@@ -1193,6 +1204,15 @@ async function selfTest(f) {
           const dNow = (() => { let lo = 0, hi = W.ts.length - 1, tau = fr / 30 / W.natural * W.U; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (W.ts[m] <= tau) lo = m; else hi = m } return W.ds[lo] })();
           if (back !== undefined && dNow > back + 0.05 && dNow < L.d1 - 0.05 && dd > 0) { const gx = L.target[0] - s.pos[0], gy = L.target[1] - s.pos[1], c = (Math.cos(yaw) * gx + Math.sin(yaw) * gy) / Math.hypot(gx, gy); facing = Math.min(facing, c) } } }
       ok(`the eye turns at most 90 degrees a second (worst ${worst.toFixed(0)}) and backs out of dead ends facing the room (worst ${Math.round(Math.acos(Math.max(-1, Math.min(1, facing))) * 180 / Math.PI)} degrees off)`, worst <= 91 && facing > 0.7); }
+    { // never film a blank wall: the centre ray of every frame, and a fan of 13 rays across the middle 60 degrees of the view
+      const S = { w: 1920, h: 1080, seconds: W.natural, walk: W, state: { camera: 'walk', eye: 1.55, fov: 60 } }; let run0 = null, longest = [0, 0], fan = [0, 0];
+      for (let fr = 0; fr <= W.natural * 30; fr++) {
+        const t = fr / 30, s = shotAt(M, S, t), yaw = Math.atan2(s.look[1] - s.pos[1], s.look[0] - s.pos[0]), d = sightAt(W.segs, s.pos, yaw);
+        let near = 0; for (let k = -6; k <= 6; k++) if (sightAt(W.segs, s.pos, yaw + k * Math.PI / 36) < 1) near++;
+        if (near / 13 > fan[0]) fan = [near / 13, t];
+        if (d < 1) { if (run0 === null) run0 = t; if (t - run0 > longest[0]) longest = [t - run0, run0] } else run0 = null;
+      }
+      ok(`the walk never stares at a wall: the centre ray is within 1 m of one for at most 0.4 s at a time (longest ${longest[0].toFixed(2)} s from ${longest[1].toFixed(2)} s, only while turning at a door), and never more than 2/3 of the middle of the view is (worst ${Math.round(fan[0] * 100)} % at ${fan[1].toFixed(2)} s)`, longest[0] <= 0.4 && fan[0] <= 2 / 3); }
     q = run('make', planFile, '--out', path.join(dir, 'two'), '--camera', 'walk', '--rooms', 'living,kitchen', '--seconds', '12', '--size', '480x270');
     ok('--rooms living,kitchen visits just those, in order, and --seconds sets the length', q.status === 0 && /walk, 480x270, 12 s, Living room > Kitchen,/.test(q.stdout));
     ok('--rooms refuses a name that fits two rooms, in one line', one(/--rooms: "bed" could be Bedroom 1 or Bedroom 2/, 'make', planFile, '--out', dir, '--rooms', 'living,bed'));
@@ -1207,10 +1227,13 @@ async function selfTest(f) {
     // make: every camera writes a page with the contract
     for (const cam of ['walk', 'orbit', 'top', 'corner']) {
       q = run('make', planFile, '--out', path.join(dir, cam), '--camera', cam, '--size', '480x270', ...(cam === 'corner' ? ['--room', 'Living room'] : []));
-      const h = fs.existsSync(path.join(dir, cam, 'film.html')) ? fs.readFileSync(path.join(dir, cam, 'film.html'), 'utf8') : '', m3 = /from '(file:[^']+)'/.exec(h);
+      const h = fs.existsSync(path.join(dir, cam, 'film.html')) ? fs.readFileSync(path.join(dir, cam, 'film.html'), 'utf8') : '', m3 = /from "(file:[^"]+)"/.exec(h);
       ok(`make --camera ${cam} writes film.html with the film contract and the render command`, q.status === 0 && /window\.film = \{ seconds/.test(h) && /draw\(t\)/.test(h) && /render: node ".*render\.mjs" ".*film\.html" ".*\.mp4" --fps 30 --shape 480x270/.test(q.stdout));
       if (cam === 'walk') ok('three.js comes from the bundled copy on disk, nothing from the network', m3 && fs.existsSync(fileURLToPath(m3[1])) && !/https?:\/\//.test(h.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '')));
     }
+    { const odd = path.join(dir, "it's skill", 'odysseus', 'three.module.js'), st = { camera: 'orbit' };
+      const lit = h => { const m = /\nimport \* as THREE from (.+);\n/.exec(h); try { return m && JSON.parse(m[1]) } catch { return null } };
+      ok("the three.js import is a valid string when the skill folder has an apostrophe (film and editor pages)", lit(filmPage(raw, M, { w: 64, h: 36, fps: 30, seconds: 2, state: st, three: odd })) === pathToFileURL(odd).href && lit(editPage(raw, M, { file: 'p.json', state: st, three: odd })) === pathToFileURL(odd).href); }
     q = run('make', planFile, '--out', path.join(dir, 'ed'), '--camera', 'orbit', '--interactive', 'yes');
     const ed = fs.existsSync(path.join(dir, 'ed', 'edit.html')) ? fs.readFileSync(path.join(dir, 'ed', 'edit.html'), 'utf8') : '';
     ok('--interactive yes writes edit.html with handles, checks, a 3D view and Save', q.status === 0 && /editMain\(THREE/.test(ed) && /showSaveFilePicker/.test(ed) && /id="checks"/.test(ed));
@@ -1223,6 +1246,11 @@ async function selfTest(f) {
     ok('a room that is not there is refused in one line', one(/--room "Garage" is not a room/, 'make', planFile, '--out', dir, '--camera', 'corner', '--room', 'Garage'));
     ok('a plan in centimetres is refused in one line', (() => { const c = JSON.parse(JSON.stringify(EXAMPLE)); c.walls[0].to = [1000, 0]; const f2 = path.join(dir, 'cm.json'); fs.writeFileSync(f2, JSON.stringify(c)); return one(/over 200 m out: the plan is in metres/, 'check', f2) })());
     ok('an unknown key in the plan is refused in one line', (() => { const c = JSON.parse(JSON.stringify(EXAMPLE)); c.doors[0].colour = 'red'; const f2 = path.join(dir, 'key.json'); fs.writeFileSync(f2, JSON.stringify(c)); return one(/door "front door" has an unknown key "colour"/, 'check', f2) })());
+    { const wj = (n, o) => { const f2 = path.join(dir, n + '.json'); fs.writeFileSync(f2, JSON.stringify(o)); return f2 };
+      ok('walls that are not a list are refused in one line', one(/walls must be a list of walls, like/, 'check', wj('w5', { walls: 5 })) && one(/walls must be a list of walls/, 'check', wj('wstr', { walls: 'abc' })));
+      ok('a wall without a "to" point is refused in one line', one(/wall 1 to must be \[x, y\] in metres, not undefined/, 'check', wj('wto', { walls: [{ from: [0, 0] }, { from: [0, 0], to: [4, 0] }, { from: [4, 0], to: 'x' }] })));
+      ok('doors, windows, rooms or furniture that are not lists are refused in one line', ['doors', 'windows', 'rooms', 'furniture'].every(k => one(new RegExp(k + ' must be a list'), 'check', wj('nl' + k, { ...JSON.parse(JSON.stringify(EXAMPLE)), [k]: k === 'rooms' ? { name: 'x' } : 'x' })))); }
+    ok('a --size over 7680 is refused in one line', one(/--size must be from 16x16 to 7680x7680/, 'make', planFile, '--out', dir, '--size', '99999x99999'));
     ok('plan without --out says so in one line', one(/plan needs --out plan\.svg/, 'plan', planFile));
     ok('every core function runs from its own text (as the pages carry it)', (() => { try { const src = CORE.map(fn => fn.toString()).join('\n'); const g = new Function(src + '\nreturn checkPlan(analyse(' + JSON.stringify(EXAMPLE) + ')).faults.length;'); return g() === 0 } catch (e) { console.log('      ' + e.message); return false } })());
     // the browser: the pages run, draw(t) is a pure function of t, cameras differ, the editor moves corners
@@ -1231,7 +1259,8 @@ async function selfTest(f) {
       const { findBrowser, open, openPage, fileUrl } = await import('./browser.mjs');
       if (!findBrowser()) skipped = 'browser part (no browser found)';
       else {
-        let b; try { b = await open(fileUrl(path.join(dir, 'walk', 'film.html')), 480, 270) } catch (e) { skipped = 'browser part: ' + e.message.split('\n')[0].slice(0, 120) }
+        // a browser is here, so a page that does not open is a failure, never a skip
+        let b; try { b = await open(fileUrl(path.join(dir, 'walk', 'film.html')), 480, 270) } catch (e) { ok('browser: the walk page opens (' + e.message.split('\n')[0].slice(0, 160) + ')', false) }
         if (b) try {
           const shot = async t => { await b.run(`Promise.resolve(film.draw(${t})).then(paint)`); return b.shot() };
           const secs = await b.run('film.seconds'), a = await shot(secs * 0.4), m = await shot(secs * 0.6), a2 = await shot(secs * 0.4);
@@ -1252,7 +1281,7 @@ async function selfTest(f) {
           const loop = await b.run('(async () => { const s = film.seconds; film.draw(0); const a = document.getElementById("c").toDataURL(); film.draw(s); return a === document.getElementById("c").toDataURL() })()');
           ok('browser: the orbit closes (t = 0 and t = seconds are the same frame)', loop === true);
         } finally { await b.close() }
-        let e; try { e = await openPage(fileUrl(path.join(dir, 'ed', 'edit.html')), 1280, 800) } catch (x) { skipped = skipped || 'editor part: ' + x.message.split('\n')[0].slice(0, 120) }
+        let e; try { e = await openPage(fileUrl(path.join(dir, 'ed', 'edit.html')), 1280, 800) } catch (x) { ok('browser: the editor page opens (' + x.message.split('\n')[0].slice(0, 160) + ')', false) }
         if (e) try {
           for (let i = 0; i < 100 && !(await e.run('!!window.editor')); i++) await new Promise(r => setTimeout(r, 100));
           const n0 = await e.run('editor.handles().length'), k = await e.run('editor.handles().findIndex(h => h.p[0] === 5.6 && h.p[1] === 0)');

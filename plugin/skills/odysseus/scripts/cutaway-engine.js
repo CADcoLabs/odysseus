@@ -297,12 +297,14 @@ export function specProblems(spec) {
     if (f.on !== undefined && !ids.has(f.on)) bad.push(`${who}: "on" names no part ("${f.on}")`);
     const pts = f.points; if (!Array.isArray(pts) || pts.length < 2 || !pts.every(q => Array.isArray(q) && q.length === (f.on ? 2 : 3) && q.every(num))) bad.push(`${who}: "points" must be at least two ${f.on ? '[s, r] (along and out from the axis of "on")' : '[x, y, z]'}`);
   });
+  // the length, like --seconds: a number from 1 to 600 (0, -5, "ten" and 1e7 are refused, not drawn or hung on)
+  if (spec.seconds !== undefined && !(num(spec.seconds) && spec.seconds >= 1 && spec.seconds <= 600)) bad.push(`"seconds" must be a number from 1 to 600, not ${JSON.stringify(spec.seconds)}`);
   if (spec.sequence !== undefined && !Array.isArray(spec.sequence)) bad.push('"sequence" must be a list of steps');
   (spec.sequence || []).forEach((s, i) => {
     const who = `step ${i + 1}${s && s.do ? ' (' + s.do + ')' : ''}`;
     if (!s || !ACTIONS.includes(s.do)) { bad.push(`${who}: "do" must be one of ${ACTIONS.join(', ')}`); return }
-    if (!num(s.at) || s.at < 0) bad.push(`${who}: "at" must be a time in seconds, 0 or more`);
-    if (s.dur !== undefined && !(num(s.dur) && s.dur >= 0)) bad.push(`${who}: "dur" must be 0 or more seconds`);
+    if (!num(s.at) || s.at < 0 || s.at > 600) bad.push(`${who}: "at" must be a time in seconds from 0 to 600`);
+    if (s.dur !== undefined && !(num(s.dur) && s.dur >= 0 && s.dur <= 600)) bad.push(`${who}: "dur" must be from 0 to 600 seconds`);
     for (const id of [s.part, ...(s.parts || [])].filter(x => x !== undefined)) if (!ids.has(id)) bad.push(`${who}: names no part ("${id}")`);
     if (s.layer !== undefined && !layers.has(s.layer)) bad.push(`${who}: no part is on layer "${s.layer}"`);
     if ((s.do === 'flow' || s.do === 'unflow') && s.flow !== 'all' && !flows.has(s.flow)) bad.push(`${who}: "flow" names no flow ("${s.flow}")`);
@@ -534,6 +536,55 @@ export function cutawayEngine(spec, opt = {}) {
     if (alpha < 1) c = mixc(paper, c, alpha);
     const key = c.map(Math.round).join(','); let h = shadeCache.get(key); if (!h) shadeCache.set(key, h = rgbHex(c)); return h;
   };
+  // Faces are painted far to near by their middles, which goes wrong for thin layers stacked a hair apart (a cover glass
+  // over a display: the display's middles poke through the glass as stripes). Two parts whose boxes lie on either side of a
+  // plane, with their drawings overlapping, are painted whole instead: every face of the far one before any face of the
+  // near one. Parts that interlock (a frame round a battery) keep the face order. A part may sink into the other by up to
+  // 60% of the thinner one's depth (stacked layers touch).
+  function stackOrder(items, meshes, cam) {
+    const box = new Map();
+    for (const mm of meshes) {
+      if (!mm || mm.ang) continue;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const p of mm.S) { if (p[0] < x0) x0 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[0] > x1) x1 = p[0]; if (p[1] > y1) y1 = p[1] }
+      box.set(mm.q.i, { lo: add(mm.M.lo, mm.off), hi: add(mm.M.hi, mm.off), s: [x0, y0, x1, y1] });
+    }
+    const before = new Map(); let any = false; // part -> the parts that must be painted whole before it
+    const ids = [...box.keys()];
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const A = box.get(ids[i]), B = box.get(ids[j]);
+      if (A.s[0] >= B.s[2] || B.s[0] >= A.s[2] || A.s[1] >= B.s[3] || B.s[1] >= A.s[3]) continue;
+      for (let k = 0; k < 3; k++) {
+        if (Math.abs(cam.B.V[k]) < 0.05) continue;
+        const tol = 0.6 * Math.min(A.hi[k] - A.lo[k], B.hi[k] - B.lo[k]), aUp = A.lo[k] >= B.hi[k] - tol, bUp = B.lo[k] >= A.hi[k] - tol;
+        if (aUp === bUp) continue;
+        // only layers stacked on each other: touching or a hair apart along k (an exploded view sorts well by depth alone),
+        // and each lying over at least half of the other's smaller span on both other axes (not parts side by side)
+        const lo = aUp ? B : A, up = aUp ? A : B, thin = Math.min(A.hi[k] - A.lo[k], B.hi[k] - B.lo[k]);
+        if (up.lo[k] - lo.hi[k] > 0.5 * thin) continue;
+        if ([0, 1, 2].some(m => m !== k && Math.min(A.hi[m], B.hi[m]) - Math.max(A.lo[m], B.lo[m]) < 0.5 * Math.min(A.hi[m] - A.lo[m], B.hi[m] - B.lo[m]))) continue;
+        const near = (aUp === cam.B.V[k] > 0) ? ids[i] : ids[j], far = near === ids[i] ? ids[j] : ids[i];
+        (before.get(near) || before.set(near, []).get(near)).push(far); any = true; break;
+      }
+    }
+    if (!any) return;
+    // Faces go out far to near as before. When the first face of a part comes up while a part that must lie under it
+    // still has faces to come, those faces are brought forward and painted first (and theirs before them, and so on).
+    // Pulling the under part earlier keeps every other part where the depth order put it.
+    const rest = new Map(); for (const it of items) if (it.k === 0) (rest.get(it.q.i) || rest.set(it.q.i, Object.assign([], { at: 0 })).get(it.q.i)).push(it);
+    const out = [], placed = new Set(), busy = new Set();
+    const flush = id => {
+      if (busy.has(id)) return; busy.add(id); // a loop of parts each over the next: the depth order settles it
+      for (const p of before.get(id) || []) flush(p);
+      const r = rest.get(id); if (r) { for (; r.at < r.length; r.at++) { const it = r[r.at]; if (!placed.has(it)) { placed.add(it); out.push(it) } } }
+      busy.delete(id);
+    };
+    for (const it of items) {
+      if (placed.has(it)) continue;
+      if (it.k === 0) for (const p of before.get(it.q.i) || []) flush(p);
+      placed.add(it); out.push(it);
+    }
+    for (let i = 0; i < out.length; i++) items[i] = out[i];
+  }
   function build(t, { flowsOn = showFlows } = {}) {
     const cam = camAt(t), items = [], meshes = [];
     let H_ = 0; for (const q of parts) H_ = Math.max(H_, q.hl.at(t));
@@ -571,6 +622,7 @@ export function cutawayEngine(spec, opt = {}) {
     }
     items.forEach((it, n) => it.n = n);
     items.sort((a, b) => a.z - b.z || a.n - b.n);
+    if (opt.stack !== false) stackOrder(items, meshes, cam); // stack: false is for the self-test only (the old order)
     items.forEach((it, n) => { it.o = n; if (it.k === 0) { const mm = meshes[it.q.i]; mm.order[it.fi] = n } });
     // outlines: silhouettes heavy, creases light, each drawn right after the nearer face that owns it
     const edges = new Map();
@@ -826,7 +878,20 @@ export function cutawayEngine(spec, opt = {}) {
     const settling = parts.some(q => { const a = q.asm.at(t), v = q.vis.at(t), l = q.lf.at(t); return (a > 0.001 && a < 0.999) || (v > 0.02 && v < 0.98) || (l > 0.02 && l < 0.98) });
     return { boxes, labels: lab, W, H, area, colW, fill, settling, portrait };
   }
-  return { seconds, width: W, height: H, svg, paint, ops, grainSvg, inspect, parts, labels, flows, captions, cues: seq, area, colW, facets: () => parts.reduce((s, q) => s + meshOf(q, 0).F.length, 0) };
+  // what is painted over a part at t: every `px` pixels where one of its faces lies, the part painted on top there
+  // ({ samples, over: { id: count } }); a cover over inner parts must win every sample but its rim
+  function covers(t, id, px = 3) {
+    const fr = build(t), mine = fr.items.filter(it => it.k === 0 && it.q.id === id), over = {}; let samples = 0;
+    for (const it of mine) {
+      const f = it.M.F[it.fi]; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const i of f.v) { const p = it.S[i]; x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]) }
+      for (let y = Math.ceil(y0 / px) * px; y <= y1; y += px) for (let x = Math.ceil(x0 / px) * px; x <= x1; x += px) {
+        let inside = false; for (let a = 0, b = f.v.length - 1; a < f.v.length; b = a++) { const P = it.S[f.v[a]], Q = it.S[f.v[b]]; if ((P[1] > y) !== (Q[1] > y) && x < (Q[0] - P[0]) * (y - P[1]) / (Q[1] - P[1] || 1e-9) + P[0]) inside = !inside }
+        if (!inside) continue; samples++; const top = topAt(fr, x, y); if (top && top.q.id !== id) over[top.q.id] = (over[top.q.id] || 0) + 1;
+      }
+    }
+    return { samples, over };
+  }
+  return { seconds, width: W, height: H, svg, paint, ops, grainSvg, inspect, covers, parts, labels, flows, captions, cues: seq, area, colW, facets: () => parts.reduce((s, q) => s + meshOf(q, 0).F.length, 0) };
 }
 function hull2(pts) {
   const p = pts.map(x => [x[0], x[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 3) return p;

@@ -26,6 +26,8 @@ import { EXAMPLES } from './cutaway-examples.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_FILE = path.join(here, 'cutaway-engine.js');
 const posix = p => p.replace(/\\/g, '/');
+// --size as livefilm reads it, and no wider or taller than 8K (7680): a bigger canvas only runs the browser out of memory
+const sizeCap = s => { const [w, h] = sizeOf(s); if (w > 7680 || h > 7680) fail(`--size must be from 16x16 to 7680x7680, not "${s}"`); return [w, h] };
 
 function readSpec(file) {
   let f = path.resolve(file);
@@ -131,7 +133,7 @@ function make(rest) {
   if (a._.length !== 1) fail('make takes one spec: make <spec.json> --out <folder>');
   if (!a.out) fail('make needs --out <folder>');
   const { spec } = readSpec(a._[0]);
-  const [width, height] = sizeOf(a.size), fps = num(a.fps, '--fps', 1, 120, 24, true), seed = num(a.seed, '--seed', 1, 99999, 1, true);
+  const [width, height] = sizeCap(a.size), fps = num(a.fps, '--fps', 1, 120, 24, true), seed = num(a.seed, '--seed', 1, 99999, 1, true);
   const seconds = num(a.seconds, '--seconds', 1, 600, undefined), theme = oneOf(a.theme, '--theme', Object.keys(THEMES), spec.theme || 'manual');
   if (!THEMES[theme]) fail(`the spec's theme must be ${Object.keys(THEMES).join(', ')}`);
   const out = path.resolve(a.out); fs.mkdirSync(out, { recursive: true });
@@ -153,7 +155,7 @@ function make(rest) {
 function check(rest) {
   const a = parseFlags(rest, ['size', 'seconds', 'step', 'theme']);
   if (a._.length !== 1) fail('check takes one spec or folder: check <spec.json>');
-  const { spec } = readSpec(a._[0]), [width, height] = sizeOf(a.size);
+  const { spec } = readSpec(a._[0]), [width, height] = sizeCap(a.size);
   const r = checkSpec(spec, { width, height, seconds: num(a.seconds, '--seconds', 1, 600, undefined), step: num(a.step, '--step', 0.05, 2, 0.25), theme: oneOf(a.theme, '--theme', Object.keys(THEMES), 'manual') });
   if (r.problems.length) throw new Refuse(report(r).replace(/^check: /, ''));
   return report(r);
@@ -192,6 +194,13 @@ async function selfTest() {
       ok('labels: every dot lands on its own part', r.labels.length >= 6 && r.labels.every(a => !a.hiddenBy));
       const P = cutawayEngine(EXAMPLES.phone, { width: 720, height: 1280 }).inspect(16);
       ok('9:16: the labels sit in a band under the drawing', P.portrait && P.labels.length >= 6 && P.labels.every(a => a.box[1] > P.area.y1));
+      // the assembled phone: the cover glass is painted over everything inside it (the old order let the display's faces
+      // poke through as stripes, 15% of the glass); only the frame's rim may lie over its edge
+      const cg = t => cutawayEngine(EXAMPLES.phone, { width: 1920, height: 1080, stack: t }).covers(4, 'cover-glass'), now = cg(true), was = cg(false);
+      const inner = r => Object.entries(r.over).filter(([k]) => k !== 'frame').reduce((s, [, n]) => s + n, 0) / Math.max(1, r.samples);
+      ok(`paint order: nothing inside the assembled phone shows through its cover glass (${(inner(now) * 100).toFixed(2)} % of it, was ${(inner(was) * 100).toFixed(1)} %)`, now.samples > 5000 && inner(now) < 0.002 && inner(was) > 0.05);
+      ok('spec: "seconds" must be a number from 1 to 600 (-5, 0, "ten" and 1e7 are refused)', [-5, 0, 'ten', 1e7].every(v => specProblems({ parts: [{ id: 'a', shape: 'box', size: [1, 1, 1] }], seconds: v }).some(x => /"seconds" must be a number from 1 to 600/.test(x))) && !specProblems({ parts: [{ id: 'a', shape: 'box', size: [1, 1, 1] }], seconds: 12 }).length);
+      ok('spec: a step "at" or "dur" past 600 s is refused', specProblems({ parts: [{ id: 'a', shape: 'box', size: [1, 1, 1] }], sequence: [{ at: 1e7, do: 'explode' }, { at: 1, do: 'explode', dur: 1e9 }] }).length === 2);
       const tiny = checkSpec({ parts: [{ id: 'a', shape: 'box', size: [10, 10, 10] }], flows: [{ id: 'f', kind: 'air', points: [[0, 0, 0], [400, 0, 0]] }], sequence: [{ at: 0, do: 'flow', flow: 'f' }], seconds: 4 }, { width: 640, height: 360, step: 0.5 });
       ok('check: a machine too small for the frame is reported', tiny.problems.some(p => /fills only \d+% of the drawing area/.test(p.text)));
     }
@@ -220,6 +229,9 @@ async function selfTest() {
     const one = (re, ...x) => { const q = cli(...x); ok('refuses in one line: ' + x.join(' ').slice(0, 60), q.code === 1 && re.test(q.out) && !q.out.includes('\n') && !/\n\s+at /.test(q.out)) };
     one(/^cutaway: unknown flag --colour/, 'make', path.join(tmp, 'phone.json'), '--out', tmp, '--colour', 'red');
     one(/^cutaway: --size must look like/, 'make', path.join(tmp, 'phone.json'), '--out', tmp, '--size', 'big');
+    one(/^cutaway: --size must be from 16x16 to 7680x7680, not "99999x99999"$/, 'make', path.join(tmp, 'phone.json'), '--out', tmp, '--size', '99999x99999');
+    fs.writeFileSync(path.join(tmp, 'neg.json'), JSON.stringify({ parts: [{ id: 'a', shape: 'box', size: [100, 100, 100] }], seconds: -5 }));
+    one(/^cutaway: neg\.json: "seconds" must be a number from 1 to 600, not -5$/, 'check', path.join(tmp, 'neg.json'));
     one(/^cutaway: make needs --out/, 'make', path.join(tmp, 'phone.json'));
     one(/^cutaway: no spec at /, 'check', path.join(tmp, 'nothing.json'));
     fs.writeFileSync(path.join(tmp, 'broken.json'), '{ parts: ');

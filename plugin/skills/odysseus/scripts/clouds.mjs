@@ -14,7 +14,7 @@ import './oops.js'; // plain-English errors
 //        day and hour (--hour 0-23.99, between two rows the two are blended); --sky, --cover, --wind or --sun still win.
 //        --alpha also writes matte.html and cloudsonly.html: clouds only, no sky, for laying the clouds over another film;
 //        make prints the two render commands and the ffmpeg line that joins them into a ProRes 4444 .mov with alpha.
-//   node scripts/clouds.mjs test        self-test (no network; the browser part runs if a browser starts, else it is skipped)
+//   node scripts/clouds.mjs test        self-test (no network; the browser part runs when a browser is installed, and a page that will not open there fails)
 // Deterministic: draw(t) reads time only from t. The wind moves the clouds by wind * t, the shapes boil by t, the camera
 // path and (timelapse) the sun are functions of t, and the ray-march jitter is a fixed per-pixel pattern. No history,
 // no accumulation, no clock: the same t gives the same picture after any jump, and the same seed gives the same sky.
@@ -99,12 +99,31 @@ export function skyForCode(code, cloud) {
   if (cloud < 12) return 'clear';
   return 'cumulus';
 }
-const minutes = s => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(s || '')); return m ? +m[1] * 60 + +m[2] : null };
-// the weather.mjs --json file at one hour: cover, wind, sky and the sun
+// "14:00", "14:00:00" or "2026-06-21T14:00" -> minutes after midnight; anything else -> null
+const minutes = s => { const m = /^(?:\d{4}-\d{2}-\d{2}[T ])?(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(String(s ?? '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null };
+// the weather.mjs --json file at one hour: cover, wind, sky and the sun. Every number is read with Number() and checked, so
+// "40" works and 1e9 or "lots" is refused in one line instead of making a 500 000 000 km/h wind
 export function fromWeather(w, hour) {
-  if (!w || !Array.isArray(w.hours) || !w.hours.length || w.lat == null || w.lon == null || !w.date) fail('--weather needs the file weather.mjs --json writes (place, lat, lon, date and hours)');
+  const need = '--weather needs the file weather.mjs --json writes (place, lat, lon, date and hours)';
+  if (!w || typeof w !== 'object' || Array.isArray(w) || !Array.isArray(w.hours)) fail(need);
+  const lat = Number(w.lat), lon = Number(w.lon);
+  if (w.lat == null || w.lat === '' || !Number.isFinite(lat) || lat < -90 || lat > 90) fail(`--weather: "lat" must be a latitude from -90 to 90, not ${JSON.stringify(w.lat ?? null)}`);
+  if (w.lon == null || w.lon === '' || !Number.isFinite(lon) || lon < -180 || lon > 180) fail(`--weather: "lon" must be a longitude from -180 to 180, not ${JSON.stringify(w.lon ?? null)}`);
+  if (typeof w.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(w.date) || Number.isNaN(Date.parse(w.date + 'T00:00:00Z'))) fail(`--weather: "date" must be a day like 2026-06-21, not ${JSON.stringify(w.date ?? null)}`);
   if (!(hour >= 0 && hour < 24)) fail('--hour must be an hour of the day from 0 to 23.99');
-  const rows = w.hours.map(h => ({ ...h, m: minutes(h.time) })).filter(h => h.m !== null).sort((a, b) => a.m - b.m), at = hour * 60;
+  const field = (h, key, lo, hi, i) => {
+    if (h[key] == null || h[key] === '') return null; const n = Number(h[key]);
+    if (!Number.isFinite(n) || n < lo || n > hi) fail(`--weather: hour ${i + 1}${typeof h.time === 'string' ? ' (' + h.time.slice(0, 20) + ')' : ''}: "${key}" must be a number from ${lo} to ${hi}, not ${JSON.stringify(h[key]).slice(0, 30)}`);
+    return n;
+  };
+  // rows that are not objects or have no clock time are skipped; numbers in the rest are checked
+  const rows = [];
+  w.hours.forEach((h, i) => {
+    if (!h || typeof h !== 'object' || Array.isArray(h)) return; const m = minutes(h.time); if (m === null) return;
+    rows.push({ time: String(h.time).trim().slice(-8).replace(/^[T ]/, ''), m, cloud: field(h, 'cloud', 0, 100, i), wind: field(h, 'wind', 0, 200, i), dir: field(h, 'dir', 0, 360, i), code: field(h, 'code', 0, 99, i), rain: field(h, 'rain', 0, 500, i), weather: typeof h.weather === 'string' ? h.weather : undefined });
+  });
+  if (!rows.length) fail(`--weather: no hour in the file has a clock time like "14:00" (it has ${w.hours.length} row${w.hours.length === 1 ? '' : 's'}); run weather.mjs --json again`);
+  rows.sort((a, b) => a.m - b.m); const at = hour * 60;
   if (at < rows[0].m || at > rows[rows.length - 1].m) fail(`--hour ${hour}: the weather file has ${rows[0].time} to ${rows[rows.length - 1].time}; run weather.mjs again with --hours 0-23`);
   let i = rows.findIndex(r => r.m >= at); const b = rows[i], a = rows[Math.max(0, b.m === at ? i : i - 1)], k = b.m === a.m ? 0 : (at - a.m) / (b.m - a.m);
   const mix = key => a[key] == null ? b[key] : b[key] == null ? a[key] : a[key] + (b[key] - a[key]) * k;
@@ -112,10 +131,10 @@ export function fromWeather(w, hour) {
   // wind directions blend the short way round
   const da = a.dir ?? b.dir ?? 250, db = b.dir ?? da, dd = ((db - da + 540) % 360) - 180, dir = ((da + dd * k) % 360 + 360) % 360;
   const sky = skyForCode(near.code ?? null, cloud);
-  const place = { lat: w.lat, lon: w.lon, date: w.date, tz: w.timezone || 'UTC' };
+  const place = { lat, lon, date: w.date, tz: typeof w.timezone === 'string' && w.timezone ? w.timezone : 'UTC' };
   const sun = sunAt(place, hour);
   return { sky, cover: Math.max(0, Math.min(1, cloud / 100)), wind: [Math.round(wind * 10) / 10, Math.round(dir)], sun, rain: mix('rain') || 0,
-    note: `${w.place || `${w.lat},${w.lon}`} ${w.date} at ${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}: ${near.weather || 'weather code ' + near.code}, cloud ${Math.round(cloud)}%, wind ${Math.round(wind)} km/h from ${Math.round(dir)} degrees, sun ${sun.elevation.toFixed(1)} degrees up`,
+    note: `${w.place || `${w.lat},${w.lon}`} ${w.date} at ${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}: ${near.weather || (near.code != null ? 'weather code ' + near.code : 'no weather given')}, cloud ${Math.round(cloud)}%, wind ${Math.round(wind)} km/h from ${Math.round(dir)} degrees, sun ${sun.elevation.toFixed(1)} degrees up`,
     licence: w.licence || '' };
 }
 
@@ -180,6 +199,9 @@ uniform float uMarchShift; uniform float uTh, uBase, uTop, uCover, uSigma, uErod
 uniform int uType, uSteps, uLight, uGroundOn; uniform sampler3D uShapeTex, uDetailTex;
 layout(location = 0) out vec4 oCloud; layout(location = 1) out vec4 oSky;
 const vec3 BR = vec3(5.8e-3, 13.5e-3, 33.1e-3); const float BM = 21e-3, HR = 8.0, HM = 1.2;
+// ozone: it takes red and green out of the long sunset path, so the sky overhead stays blue at dusk instead of going teal
+// (Hillaire's coefficients; its column is about 1.9 times the Rayleigh one, so it rides on the Rayleigh depth)
+const vec3 BO = vec3(0.65e-3, 1.881e-3, 0.085e-3) * 1.9;
 float remap(float v, float a, float b, float c, float d){ return c + (v - a) * (d - c) / (b - a); }
 // the sky: single scattering along the view ray from the camera to the edge of the air (or the ground)
 vec3 atmo(vec3 o, vec3 d, out float tGround){
@@ -190,11 +212,11 @@ vec3 atmo(vec3 o, vec3 d, out float tGround){
     vec3 p = o + d * ds * (float(i) + 0.5); float h = length(p) - RE, dR = exp(-h/HR)*ds, dM = exp(-h/HM)*ds; oR += dR; oM += dM;
     vec2 ls = sphere(p, uSun, RA); float ll = ls.y / 4.0, lR = 0.0, lM = 0.0; bool lit = sphere(p, uSun, RE).x < 0.0;
     for (int j = 0; j < 4; j++) { float hh = length(p + uSun * ll * (float(j) + 0.5)) - RE; lR += exp(-hh/HR)*ll; lM += exp(-hh/HM)*ll; }
-    if (lit) { vec3 att = exp(-(BR*(oR + lR) + BM*uMie*1.1*(oM + lM))); sR += dR*att; sM += dM*att; }
+    if (lit) { vec3 att = exp(-((BR + BO)*(oR + lR) + BM*uMie*1.1*(oM + lM))); sR += dR*att; sM += dM*att; }
   }
   float mu = dot(d, uSun), pR = 3.0/(16.0*PI)*(1.0 + mu*mu), g2 = 0.76*0.76, pM = 3.0/(8.0*PI)*((1.0 - g2)*(1.0 + mu*mu))/((2.0 + g2)*pow(1.0 + g2 - 2.0*0.76*mu, 1.5));
   vec3 c = uSunI * (sR*BR*pR + sM*BM*uMie*pM);
-  if (tGround > 0.0) c += uGround * exp(-(BR*oR + BM*uMie*oM));
+  if (tGround > 0.0) c += uGround * exp(-((BR + BO)*oR + BM*uMie*oM));
   return c;
 }
 // the cloud density at a point (km): coverage from a slow weather field, a Perlin-Worley shape eroded by Worley detail
@@ -212,6 +234,17 @@ float coverage(vec2 xz, float lod){
   vec4 n = textureLod(uShapeTex, vec3(q / (uShape * 5.3), uEvolve * 0.004 + 0.31), max(lod - 2.1, 0.0));
   vec4 m = textureLod(uShapeTex, vec3(q / (uShape * 1.9) + 0.37, uEvolve * 0.009 + 0.73), max(lod - 0.7, 0.0));
   float v = n.r * 0.6 + m.g * 0.4;
+  // heaps of many sizes: each heap is a cell of this field, so where a slow field (about 60 km across) says so, the field
+  // is read at twice the scale and its cells, the heaps, come out twice as big; the sky does not repeat one size to the
+  // horizon. (Both fields spread alike, so the threshold keeps the same share of sky covered.)
+  if (uType == 0) {
+    float big = smoothstep(0.4, 0.65, textureLod(uShapeTex, vec3(mat2(0.6, 0.8, -0.8, 0.6) * xz / (uShape * 9.7), 0.66), max(lod - 1.0, 0.0)).b);
+    if (big > 0.0) {
+      vec2 q2 = q * 0.5 + vec2(3.7, 1.9);
+      float v2 = textureLod(uShapeTex, vec3(q2 / (uShape * 5.3), uEvolve * 0.004 + 0.31), max(lod - 1.1, 0.0)).r * 0.6 + textureLod(uShapeTex, vec3(q2 / (uShape * 1.9) + 0.37, uEvolve * 0.009 + 0.73), max(lod + 0.3, 0.0)).g * 0.4;
+      v = mix(v, v2, big);
+    }
+  }
   return smoothstep(uTh - 0.04, uTh + 0.2, v) * smoothstep(-0.01, 0.04, uCover);
 }
 // lod: the level for the cloud shapes; clod: the level for the cover field (the pixel's own, also in the light march)
@@ -232,6 +265,8 @@ float density(vec3 p, float h, bool fine, float lod, float clod){
     if (uType != 2) h += (textureLod(uDetailTex, vec3(xz.x, 0.3, xz.y) / (uShape * 0.13) + vec3(0.0, uEvolve * 0.01, 0.0), max(lod - 1.0, 0.0)).r - 0.5) * 0.3 * (1.0 - h);
   }
   if (wc < 0.01) return 0.0;
+  // the thin fringe of the cover field grows only specks (small torn bits that hang alone in the sky): it is let go
+  if (uType == 0) wc *= smoothstep(0.08, 0.32, wc);
   vec3 sp = vec3(xz.x, h * (uTop - uBase) - uEvolve * 0.02, xz.y) / uShape;
   // the fine detail first bends the shape (billows and torn edges, as cloud-lab does), then carves a little
   vec3 dp = vec3(xz.x, h * (uTop - uBase), xz.y) / (uShape * DSC) + vec3(0.0, -uEvolve * 0.11, uEvolve * 0.03);
@@ -255,7 +290,8 @@ float density(vec3 p, float h, bool fine, float lod, float clod){
   }
   // the faint outer fringe is cut and the rest steepened: the silhouette sits on an iso-surface of the eroded 3D noise
   // (crisp billows on near clouds), not on a kilometre-wide fade of the cover field
-  if (uType == 0) c = clamp((c - 0.06) / mix(0.16, 0.6, clamp(lod / 4.0, 0.0, 1.0)), 0.0, 1.0);
+  // (cut at 0.1: lower, the tops of single noise cells that only just reach the cover make small torn specks alone in the sky)
+  if (uType == 0) c = clamp((c - 0.1) / mix(0.16, 0.6, clamp(lod / 4.0, 0.0, 1.0)), 0.0, 1.0);
   return 1.0 - (1.0 - c) * (1.0 - c) * (1.0 - c);
 }
 float alt(vec3 p){ return length(p + vec3(0.0, RE, 0.0)) - RE; }
@@ -314,11 +350,19 @@ void main(){
       if (d > 0.002) empty = 0; else if (dense && ++empty > 8) dense = false;
       if (d > 0.002) {
         float od = lightDepth(p, lod) * uSigma;
-        float sun = ph0 * exp(-od) + 0.5 * ph1 * exp(-od * 0.42) + 0.25 * ph2 * exp(-od * 0.17) + 0.03 * exp(-od * 0.045); // a fourth, long-reaching octave
-        float powder = 1.0 - exp(-od * 1.5);
-        sun *= mix(powder, 1.0, 0.45 + 0.55 * max(mu, 0.0));
-        vec3 amb = mix(uAmbBot, uAmbTop * mix(0.35, 1.0, clamp(h * 1.4, 0.0, 1.0)), clamp(h * 2.5, 0.0, 1.0)) * mix(1.0, exp(-od * 0.12), 0.5);
+        // the octaves of light scattered many times inside the cloud (Wrenninge): they reach deep and keep a thick heap's
+        // shaded side luminous; the fourth reaches furthest but is kept faint (strong, it fills every core with dim sun colour:
+        // at dusk that is the brown of the old look)
+        float sun = ph0 * exp(-od) + 0.6 * ph1 * exp(-od * 0.36) + 0.36 * ph2 * exp(-od * 0.13) + 0.018 * exp(-od * 0.05);
+        // the dark rim of the powder effect, kept gentle (strong, it drew the undersides as solid brown)
+        float powder = 1.0 - exp(-od * 2.2);
+        sun *= mix(powder, 1.0, 0.62 + 0.38 * max(mu, 0.0));
+        // the base is lit by the sky all round it (half the dome, seen from the side) as well as by the ground below: without
+        // the sky's share a low sun leaves every underside a flat muddy brown
+        vec3 amb = mix(uAmbBot + uAmbTop * 0.42, uAmbTop * mix(0.55, 1.0, clamp(h * 1.4, 0.0, 1.0)), clamp(h * 2.5, 0.0, 1.0)) * mix(1.0, exp(-od * 0.12), 0.4);
         amb = max(amb, (uAmbTop * 0.26 + uSunCol * 0.0008) * (uType == 1 || uType == 3 ? exp(-od * 0.05) : 1.0)); // light bounced inside the cloud never lets a core go black
+        // a heap stands in the open sky: its shade gathers skylight from most of the dome (the deck types sit under their own cover)
+        if (uType == 0) amb *= 1.8;
         vec3 S = uSunCol * sun * (1.9 / (4.0 * PI)) + amb;
         float e = d * uSigma, st = exp(-e * step), w = T * (1.0 - st);
         col += S * w; wsum += w; dsum += w * t; T *= st;
@@ -385,7 +429,7 @@ in vec2 aP; void main(){ gl_Position = vec4(aP, 0.0, 1.0); }`;
 
 // the page's own script: sets up WebGL 2, bakes the noise, and draws a frame for any t
 const PAGE_JS = String.raw`
-const ATM = { RE: 6371, RA: 6471, BR: [5.8e-3, 13.5e-3, 33.1e-3], BM: 21e-3, HR: 8, HM: 1.2 };
+const ATM = { RE: 6371, RA: 6471, BR: [5.8e-3, 13.5e-3, 33.1e-3], BO: [0.65e-3 * 1.9, 1.881e-3 * 1.9, 0.085e-3 * 1.9], BM: 21e-3, HR: 8, HM: 1.2 };
 const SUN_I = 22, D2R = Math.PI / 180;
 const cv = document.getElementById('c'); cv.width = CFG.w; cv.height = CFG.h;
 const gl = cv.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, alpha: false, depth: false });
@@ -439,7 +483,7 @@ function transmit(o, d, mie) {
   if (sph(o, d, ATM.RE)[0] > 0) return [0, 0, 0];
   const L = sph(o, d, ATM.RA)[1], n = 24, ds = L / n; let r = 0, m = 0;
   for (let i = 0; i < n; i++) { const h = len(add(o, d, ds * (i + 0.5))) - ATM.RE; r += Math.exp(-h / ATM.HR) * ds; m += Math.exp(-h / ATM.HM) * ds }
-  return ATM.BR.map(b => Math.exp(-(b * r + ATM.BM * mie * 1.1 * m)));
+  return ATM.BR.map((b, k) => Math.exp(-((b + ATM.BO[k]) * r + ATM.BM * mie * 1.1 * m)));
 }
 function skyCPU(o, d, sun, mie) {
   const g = sph(o, d, ATM.RE), L = g[0] > 0 ? g[0] : sph(o, d, ATM.RA)[1], n = 16, ds = L / n; let oR = 0, oM = 0; const sR = [0, 0, 0], sM = [0, 0, 0];
@@ -448,7 +492,7 @@ function skyCPU(o, d, sun, mie) {
     if (sph(p, sun, ATM.RE)[0] > 0) continue;
     const ll = sph(p, sun, ATM.RA)[1] / 6; let lR = 0, lM = 0;
     for (let j = 0; j < 6; j++) { const hh = len(add(p, sun, ll * (j + 0.5))) - ATM.RE; lR += Math.exp(-hh / ATM.HR) * ll; lM += Math.exp(-hh / ATM.HM) * ll }
-    for (let k = 0; k < 3; k++) { const a = Math.exp(-(ATM.BR[k] * (oR + lR) + ATM.BM * mie * 1.1 * (oM + lM))); sR[k] += dR * a; sM[k] += dM * a }
+    for (let k = 0; k < 3; k++) { const a = Math.exp(-((ATM.BR[k] + ATM.BO[k]) * (oR + lR) + ATM.BM * mie * 1.1 * (oM + lM))); sR[k] += dR * a; sM[k] += dM * a }
   }
   const mu = d[0]*sun[0] + d[1]*sun[1] + d[2]*sun[2], pR = 3 / (16 * Math.PI) * (1 + mu*mu), g2 = 0.76 * 0.76, pM = 3 / (8 * Math.PI) * ((1 - g2) * (1 + mu*mu)) / ((2 + g2) * Math.pow(1 + g2 - 2 * 0.76 * mu, 1.5));
   return [0, 1, 2].map(k => SUN_I * (sR[k] * ATM.BR[k] * pR + sM[k] * ATM.BM * mie * pM));
@@ -471,7 +515,10 @@ function state(t) {
   const sunCol = tr.map(v => v * SUN_I * L.sunMul * night * (1 - 0.55 * Math.pow(CFG.cover, 3) * (L.type === 3 ? 1 : 0.4)));
   // the light of the open sky: the clear sky averaged over the upper half, dimmed and greyed by the cover above
   const o = [0, ATM.RE + 0.002, 0], dirs = [[0, 1, 0], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0, 0.7, 0.7], [0, 0.7, -0.7], [0.94, 0.34, 0], [-0.94, 0.34, 0], [0, 0.34, 0.94], [0, 0.34, -0.94]];
-  let amb = [0, 0, 0]; for (const d of dirs) { const c = skyCPU(o, d, sd, mie); amb = amb.map((v, k) => v + c[k] / dirs.length) }
+  // weighted toward the zenith: a cloud's shaded top and sides face the open sky above, not the glowing horizon, so at dusk
+  // its shade is the blue of the sky overhead rather than a dim orange (which read as brown)
+  const wts = [5, 1, 1, 1, 1, 0.4, 0.4, 0.4, 0.4], wsum = wts.reduce((a, b) => a + b, 0);
+  let amb = [0, 0, 0]; dirs.forEach((d, i) => { const c = skyCPU(o, d, sd, mie); amb = amb.map((v, k) => v + c[k] * wts[i] / wsum) });
   const sunLum = lum(sunCol), grey = lum(amb) + sunLum * Math.max(0.05, sd[1]) * 0.05;
   const cov = CFG.cover, fogCol = [grey * 0.92, grey * 0.96, grey * 1.02].map(v => v * L.ambMul * (1 - 0.35 * cov * (L.type === 2 ? 1 : 0.5)));
   const ambTop = amb.map((v, k) => (v * (1 - cov * 0.5) + fogCol[k] * cov * 0.5) * 0.75 * L.ambMul), groundE = sunLum * Math.max(0, sd[1]) * (1 - 0.7 * cov) + lum(amb) * 2;
@@ -688,13 +735,22 @@ async function selfTest() {
     const x = path.join(dir, 'x');
     ok('an unknown sky, camera or flag is refused in one line', one(/unknown sky/, 'make', '--out', x, '--sky', 'nimbus') && one(/unknown camera/, 'make', '--out', x, '--camera', 'drone') && one(/unknown flag --colour/, 'make', '--out', x, '--colour', 'red'));
     ok('a bad --cover, --sun, --wind, --size or --seed is refused in one line', one(/--cover/, 'make', '--out', x, '--cover', '2') && one(/--sun/, 'make', '--out', x, '--sun', 'noonish') && one(/--wind/, 'make', '--out', x, '--wind', 'fast') && one(/--size/, 'make', '--out', x, '--size', 'big') && one(/--seed/, 'make', '--out', x, '--seed', '1.5'));
+    // the weather file's numbers are read with Number() and range-checked; junk rows are skipped; no rows or a bad date is refused
+    const wTry = (wx, h = 12) => { try { return fromWeather(wx, h) } catch (e) { return e.message } }, base = { place: 'X', lat: 51.5, lon: -0.1, date: '2026-06-01', timezone: 'Europe/London' };
+    const strw = wTry({ ...base, hours: [{ time: '12:00', cloud: '40', wind: '15', dir: '210' }, null, 'junk', [1], { time: 'noon' }] });
+    ok('weather: "40" as text reads as 40 %, rows that are not objects or have no clock time are passed over', typeof strw === 'object' && strw.cover === 0.4 && strw.wind.join() === '15,210');
+    ok('weather: cloud 4010, wind 1e9, dir 400, no rows, a bad date and lat "north" are each refused in one line',
+      [[{ ...base, hours: [{ time: '12:00', cloud: 4010 }] }, /"cloud" must be a number from 0 to 100, not 4010/], [{ ...base, hours: [{ time: '12:00', wind: 1e9 }] }, /"wind" must be a number from 0 to 200/],
+        [{ ...base, hours: [{ time: '12:00', dir: 400 }] }, /"dir" must be a number from 0 to 360/], [{ ...base, hours: [{ time: 'bad' }] }, /no hour in the file has a clock time/],
+        [{ ...base, hours: [] }, /no hour in the file has a clock time/], [{ ...base, date: 'someday', hours: [{ time: '12:00' }] }, /"date" must be a day like 2026-06-21, not "someday"/],
+        [{ ...base, lat: 'north', hours: [{ time: '12:00' }] }, /"lat" must be a latitude from -90 to 90/]].every(([wx, re]) => { const m = wTry(wx); return typeof m === 'string' && re.test(m) && !m.includes('\n') }));
     ok('--hour without --weather, --weather without --hour and a missing --out are refused in one line', one(/--hour goes with --weather/, 'make', '--out', x, '--hour', '9') && one(/--weather needs --hour/, 'make', '--out', x, '--weather', wf) && one(/--out/, 'make') && one(/--hour/, 'make', '--out', x, '--weather', wf, '--hour', '3'));
     // (g) in a real browser: seekable, seeded, moving, no banding steps, every sky draws
     const { findBrowser, open, fileUrl } = await import('./browser.mjs');
     if (!findBrowser()) skipped = 'browser check (no browser found)';
     else {
       const bp = path.join(dir, 'b'); make({ out: bp, sky: 'cumulus', seconds: '4', size: '192x108', quality: 'draft', camera: 'drift' });
-      let b; try { b = await open(fileUrl(path.join(bp, 'film.html')), 192, 108) } catch (e) { b = null; if (/shader|WebGL/.test(e.message)) ok(`the page starts (${e.message.split('\n')[0].slice(0, 300)})`, false); else skipped = `browser check (${e.message.split('\n')[0].slice(0, 120)})` }
+      let b; try { b = await open(fileUrl(path.join(bp, 'film.html')), 192, 108) } catch (e) { b = null; ok(`the page opens in the browser that is here (${e.message.split('\n')[0].slice(0, 300)})`, false) } // a browser is here, so a page that does not open is a failure, never a skip
       if (b) try {
         const shot = async t => { await b.run(`Promise.resolve(film.draw(${t})).then(paint)`); return b.shot() };
         const s1 = await shot(2), m = await shot(3.5); await shot(0.2); const s2 = await shot(2);

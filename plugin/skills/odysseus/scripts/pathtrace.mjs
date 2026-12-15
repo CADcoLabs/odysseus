@@ -124,16 +124,36 @@ function parse(rest, allowed) {
   for (let i = 0; i < rest.length; i++) { const k = rest[i]; if (!k.startsWith('--')) { a._.push(k); continue; } const n = k.slice(2); if (!allowed.includes(n)) fail(`unknown flag ${k}; this command takes --${allowed.join(', --')}`); const v = rest[++i]; if (v === undefined || v.startsWith('--')) fail(`${k} needs a value`); a[n] = v; }
   return a;
 }
-function wrap(rest) {
+// the film's own picture size (its biggest canvas or frame), frame rate and length, read from the page in a browser
+async function filmInfo(file) {
+  const { open, findBrowser } = await import('./browser.mjs');
+  if (!findBrowser()) return null;
+  let b; try { b = await open(url(file), 1920, 1080); } catch (e) { fail(`${path.basename(file)} is not a film page the path tracer can wrap (${e.message.split('\n')[0]}); it needs window.film = { seconds, draw(t) }`); }
+  try {
+    return await b.run(`(()=>{let best=[0,0];for(const e of document.querySelectorAll('canvas,iframe')){const r=e.getBoundingClientRect();if(r.width*r.height>best[0]*best[1])best=[Math.round(r.width),Math.round(r.height)]}return {size:best,fps:+window.film.fps||0,seconds:+window.film.seconds||0}})()`);
+  } finally { await b.close(); }
+}
+// how to set FILM_GPU for one command in the shell this runs in: PowerShell on Windows (cmd.exe has its own form), sh elsewhere
+export function gpuCommand(cmd, platform = process.platform) {
+  return platform === 'win32' ? [`PowerShell: $env:FILM_GPU = '1'; ${cmd}`, `cmd.exe:    set FILM_GPU=1 && ${cmd}`] : [`FILM_GPU=1 ${cmd}`];
+}
+async function wrap(rest) {
   const a = parse(rest, ['samples', 'bounces', 'tiles', 'out']), film = a._[0];
   if (!film) fail('usage: node scripts/pathtrace.mjs wrap <film.html> [--samples 64] [--bounces 5] [--out <file>]');
   if (!fs.existsSync(film)) fail('film page not found: ' + path.resolve(film));
-  const o = checkOpts(a), out = path.resolve(a.out || film.replace(/(\.html?)?$/i, '-pathtrace.html'));
+  const o = checkOpts(a), out = path.resolve(a.out || film.replace(/(\.html?)?$/i, '-pathtrace.html')), html = fs.readFileSync(film, 'utf8');
+  // only a film page: the wrapper hangs the tracer on window.film.draw, so a page without it would render untraced frames
+  if (!/window\.film\b|\bfilm\s*=/.test(html)) fail(`${path.basename(film)} is not a film page (it never sets window.film = { seconds, draw(t) }); wrap a page a film tool made`);
+  const info = await filmInfo(path.resolve(film));
   if (path.dirname(out) !== path.dirname(path.resolve(film))) console.log('note: the copy is not beside the film; a film that loads files by relative paths will not find them');
-  fs.writeFileSync(out, addPathtrace(fs.readFileSync(film, 'utf8'), o));
+  fs.writeFileSync(out, addPathtrace(html, o));
   const fwd = p => p.replace(/\\/g, '/');
+  const [w, h] = info && info.size[0] >= 64 && info.size[1] >= 64 ? info.size : [1920, 1080], fps = info && info.fps > 0 ? info.fps : 24;
   console.log(`wrote ${out} (${o.samples} samples, ${o.bounces} bounces, ${o.tiles}x${o.tiles} tiles a sample)`);
-  console.log(`render (on the graphics card): FILM_GPU=1 node "${fwd(path.join(here, 'render.mjs'))}" "${fwd(out)}" "${fwd(out.replace(/\.html?$/i, '.mp4'))}" --fps 24 --shape 1920x1080`);
+  if (info) console.log(`the film: ${w}x${h}, ${fps} fps, ${info.seconds} s, so ${Math.ceil(info.seconds * fps)} frames of ${o.samples} samples each`);
+  else console.log('note: no browser here to read the film\'s size and frame rate; the command below assumes 1920x1080 at 24 fps');
+  const cmd = `node "${fwd(path.join(here, 'render.mjs'))}" "${fwd(out)}" "${fwd(out.replace(/\.html?$/i, '.mp4'))}" --fps ${fps} --shape ${w}x${h}`;
+  console.log('render (on the graphics card):'); for (const l of gpuCommand(cmd)) console.log('  ' + l);
   console.log('try one frame first: node scripts/pathtrace.mjs compare <film.html> --at 2 --samples ' + o.samples);
   return out;
 }
@@ -177,6 +197,9 @@ async function selfTest() {
   // the vendored files: present, small enough to install, imports all resolve inside the folder or to the map
   const files = []; const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); e.isDirectory() ? walk(p) : files.push(p); } }; walk(VENDOR);
   ok(files.length > 100 && files.every(f => fs.statSync(f).size < 200000), 'vendored files are there and each under 200 KB');
+  // NOTICES.md states the count and size of the rest of the folder; they must be what is there
+  { const code = files.filter(f => path.basename(f) !== 'NOTICES.md'), bytes = code.reduce((s, f) => s + fs.statSync(f).size, 0), m = /(\d+) files besides this notice[^)]*\), ([\d ]+) bytes \((\d+) KB/.exec(fs.readFileSync(path.join(VENDOR, 'NOTICES.md'), 'utf8'));
+    ok(m && +m[1] === code.length && +m[3] === Math.round(bytes / 1000), `NOTICES.md states ${m ? m[1] + ' files, ' + m[3] + ' KB' : 'no count'}; the folder holds ${code.length} files, ${Math.round(bytes / 1000)} KB`); }
   const map = pathtraceImports(), bare = new Set();
   for (const f of files.filter(f => f.endsWith('.js'))) for (const m of fs.readFileSync(f, 'utf8').matchAll(/(?:import|export)\s*(?:[^'"]*?\sfrom\s*)?['"]([^'"]+)['"]/g)) {
     const s = m[1]; if (s.startsWith('.')) { const p = path.resolve(path.dirname(f), s); ok(fs.existsSync(p), `${path.relative(VENDOR, f)} imports ${s}, which is missing`); n--; } else bare.add(s);
@@ -191,6 +214,14 @@ async function selfTest() {
   ok(/<\/script><\/body><\/html>$/.test(h) && h.indexOf('__odyPT') > h.indexOf('window.film={'), 'the wrapper comes after the page\'s own scripts');
   ok(addPathtrace('<html><head></head><body></body></html>').includes('"three":"file:'), 'a page without an import map gets three from the skill');
   for (const bad of [{ samples: 0 }, { samples: 1.5 }, { bounces: 99 }, { tiles: 0 }]) { let e = null; try { checkOpts(bad); } catch (x) { e = x; } ok(e && e.plain, 'refuses ' + JSON.stringify(bad)); }
+  // the render line sets FILM_GPU the way the shell it runs in can: PowerShell and cmd.exe on Windows, sh elsewhere
+  const gw = gpuCommand('node r.mjs', 'win32'), gl = gpuCommand('node r.mjs', 'linux');
+  ok(gw.length === 2 && gw[0].includes("$env:FILM_GPU = '1'; node r.mjs") && gw[1].includes('set FILM_GPU=1 && node r.mjs') && gl[0] === 'FILM_GPU=1 node r.mjs', 'the render line suits the shell: ' + gw.concat(gl).join(' | '));
+  // a page that is not a film is refused in one line, before any file is written
+  { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pathtrace-plain-')), f = path.join(dir, 'page.html'); fs.writeFileSync(f, '<!doctype html><html><body><canvas></canvas></body></html>');
+    const q = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'wrap', f], { encoding: 'utf8' }), t = (q.stdout + q.stderr).trim();
+    ok(q.status !== 0 && /is not a film page/.test(t) && !t.includes('\n') && !fs.existsSync(path.join(dir, 'page-pathtrace.html')), 'a page without window.film is refused: ' + t);
+    fs.rmSync(dir, { recursive: true, force: true }); }
   // the browser part: a glass ball and a lit box over a floor, traced with 4 samples
   const { findBrowser } = await import('./browser.mjs'); let skipped = null;
   if (!findBrowser()) skipped = 'no Chrome or Edge';
@@ -210,7 +241,9 @@ function draw(t) { cam.position.set(Math.sin(t) * 4, 2, 4); cam.lookAt(0, 0.4, 0
 window.film = { seconds: 2, fps: 24, ready: Promise.resolve(), draw };
 </script></body></html>`);
     const log = console.log; const lines = []; console.log = (...x) => lines.push(x.join(' '));
-    let res; try { res = await compare([f, '--at', '0.5', '--samples', '4', '--out', path.join(dir, 'cmp')]); } finally { console.log = log; }
+    let res, wrapped; try { res = await compare([f, '--at', '0.5', '--samples', '4', '--out', path.join(dir, 'cmp')]); lines.length = 0; wrapped = await wrap([f, '--samples', '4']); } finally { console.log = log; }
+    // wrap reads the film's own size and frame rate (320x180 at 24 fps here), not a fixed 1920x1080
+    ok(fs.existsSync(wrapped) && lines.some(l => /--fps 24 --shape 320x180/.test(l)) && lines.some(l => /320x180, 24 fps, 2 s/.test(l)), 'wrap reads the film\'s size and frame rate: ' + lines.join(' | '));
     ok(res.pathtrace.info && res.pathtrace.info.samples >= 4, 'the path tracer ran its samples: ' + JSON.stringify(res.pathtrace.info));
     const grey = p => { const r = spawnSync('ffmpeg', ['-v', 'error', '-i', p, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 26 }); return r.stdout; };
     const A = grey(res.raster.file), B = grey(res.pathtrace.file); let d = 0; for (let i = 0; i < A.length; i++) d += Math.abs(A[i] - B[i]); d /= A.length;
@@ -224,7 +257,7 @@ window.film = { seconds: 2, fps: 24, ready: Promise.resolve(), draw };
 if (((a, b) => { try { return fs.realpathSync(path.resolve(a)) === fs.realpathSync(b); } catch { return path.resolve(a) === b; } })(process.argv[1], fileURLToPath(import.meta.url))) {
   const [cmd, ...rest] = process.argv.slice(2);
   (async () => {
-    if (cmd === 'wrap') wrap(rest);
+    if (cmd === 'wrap') await wrap(rest);
     else if (cmd === 'compare') await compare(rest);
     else if (cmd === 'test') await selfTest();
     else fail('commands: wrap <film.html> [--samples 64] [--bounces 5] [--tiles 2] [--out <file>] | compare <film.html> [--at 2] [--samples 64] [--out <folder>] | test');

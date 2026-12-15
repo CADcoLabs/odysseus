@@ -5,8 +5,10 @@
 //   node scripts/rig3d.mjs demo        prints what each helper gives for a small example (a 6 x 4 m room, a 3-point walk)
 //   node scripts/rig3d.mjs test        self-test
 // import { arcTable, arcAt, trapezoid, fitShadow, restPose, shortFov } from './rig3d.mjs'
-//   arcTable(points, perSegment = 48) -> { pts, cum, length }   a centripetal Catmull-Rom curve through 2D or 3D points,
-//        sampled densely, with the distance along it at every sample. arcAt(table, d) -> the point d metres along it.
+//   arcTable(points, perSegment = 48, round = 0.4) -> { pts, cum, length }   a smooth path along 2D or 3D points: straight
+//        between them, each corner rounded on its inside (from `round` before it to `round` after, at most 45 % of either
+//        span), never swinging out past a corner; sampled densely (sample i * perSegment is where point i is passed), with
+//        the distance along it at every sample. arcAt(table, d) -> the point d metres along it.
 //        Sampling by distance, not by the curve parameter, keeps a camera at one speed: the raw parameter runs fast on
 //        long spans and slow on short ones (3dviz-pro-max, "Curves and tubes with a continuous swept frame").
 //   trapezoid(u, ramp) -> the share of the distance covered at time share u (0..1) for a walk that speeds up over the
@@ -29,33 +31,35 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export function arcTable(points, perSegment) {
-  const n = points.length, per = perSegment || 48, dim = points[0] ? points[0].length : 2;
+export function arcTable(points, perSegment, round) {
+  const n = points.length, per = perSegment || 48, R = round === undefined ? 0.4 : round;
   if (n === 0) return { pts: [], cum: [], length: 0 };
   if (n === 1) return { pts: [points[0].slice()], cum: [0], length: 0 };
-  const P = i => points[Math.max(0, Math.min(n - 1, i))];
-  // the end tangents mirror the neighbour, so the curve leaves the first point heading for the second
-  const ext = (a, b) => a.map((v, k) => 2 * v - b[k]);
-  const get = i => i < 0 ? ext(points[0], points[1]) : i >= n ? ext(points[n - 1], points[n - 2]) : P(i);
-  const dist = (a, b) => Math.sqrt(a.reduce((s, v, k) => s + (v - b[k]) * (v - b[k]), 0));
-  const pts = [points[0].slice()];
-  for (let i = 0; i < n - 1; i++) {
-    const p0 = get(i - 1), p1 = get(i), p2 = get(i + 1), p3 = get(i + 2);
-    // centripetal knots (alpha 0.5): no cusps or loops between close points
-    const t0 = 0, t1 = t0 + Math.pow(dist(p0, p1), 0.5) || t0 + 1e-6, t2 = t1 + (Math.pow(dist(p1, p2), 0.5) || 1e-6), t3 = t2 + (Math.pow(dist(p2, p3), 0.5) || 1e-6);
-    for (let s = 1; s <= per; s++) {
-      const t = t1 + (t2 - t1) * s / per, q = new Array(dim);
-      for (let k = 0; k < dim; k++) {
-        const A1 = (t1 - t) / (t1 - t0) * p0[k] + (t - t0) / (t1 - t0) * p1[k];
-        const A2 = (t2 - t) / (t2 - t1) * p1[k] + (t - t1) / (t2 - t1) * p2[k];
-        const A3 = (t3 - t) / (t3 - t2) * p2[k] + (t - t2) / (t3 - t2) * p3[k];
-        const B1 = (t2 - t) / (t2 - t0) * A1 + (t - t0) / (t2 - t0) * A2;
-        const B2 = (t3 - t) / (t3 - t1) * A2 + (t - t1) / (t3 - t1) * A3;
-        q[k] = (t2 - t) / (t2 - t1) * B1 + (t - t1) / (t2 - t1) * B2;
-      }
-      pts.push(q);
-    }
+  const sub = (a, b) => a.map((v, k) => v - b[k]), dot = (a, b) => a.reduce((s, v, k) => s + v * b[k], 0), len = v => Math.sqrt(dot(v, v));
+  const dist = (a, b) => len(sub(a, b)), lerp = (a, b, f) => a.map((v, k) => v + (b[k] - v) * f);
+  // each corner is rounded by a quadratic curve from a point on the span in to a point on the span out, with the corner as its
+  // control point: the curve stays inside the triangle they make, so it never swings out past the corner the way a
+  // Catmull-Rom spline does (22 cm outside a 3 m right angle), and its direction never jumps. Straight runs stay straight.
+  const cut = points.map((p, i) => {
+    if (i === 0 || i === n - 1) return 0;
+    const a = sub(p, points[i - 1]), b = sub(points[i + 1], p), la = len(a), lb = len(b);
+    if (la < 1e-9 || lb < 1e-9 || dot(a, b) / (la * lb) > 0.9998) return 0;
+    return Math.min(0.45 * la, 0.45 * lb, R);
+  });
+  const A = i => lerp(points[i], points[i - 1], cut[i] / dist(points[i], points[i - 1])), B = i => lerp(points[i], points[i + 1], cut[i] / dist(points[i], points[i + 1]));
+  // a dense line along the whole curve, with the distance along it where each point is passed (a corner: its curve's middle)
+  const dense = [points[0].slice()], marks = [0]; let run = 0;
+  const add = q => { run += dist(dense[dense.length - 1], q); dense.push(q) };
+  for (let i = 1; i < n; i++) {
+    if (!cut[i]) { add(points[i].slice()); marks.push(run); continue }
+    const a = A(i), b = B(i), p = points[i]; add(a);
+    for (let s = 1; s <= 64; s++) { const t = s / 64, q = a.map((v, k) => (1 - t) * (1 - t) * v + 2 * (1 - t) * t * p[k] + t * t * b[k]); add(q); if (s === 32) marks.push(run) }
   }
+  const dcum = [0]; for (let i = 1; i < dense.length; i++) dcum.push(dcum[i - 1] + dist(dense[i - 1], dense[i]));
+  const at = d => { let lo = 0, hi = dcum.length - 1; if (d <= 0) return dense[0].slice(); if (d >= dcum[hi]) return dense[hi].slice(); while (hi - lo > 1) { const m = (lo + hi) >> 1; if (dcum[m] <= d) lo = m; else hi = m } return lerp(dense[lo], dense[hi], (d - dcum[lo]) / ((dcum[hi] - dcum[lo]) || 1)) };
+  // per samples for each span, evenly by distance, so sample i * per is where point i is passed
+  const pts = [points[0].slice()];
+  for (let i = 0; i < n - 1; i++) for (let s = 1; s <= per; s++) pts.push(i === n - 2 && s === per ? points[n - 1].slice() : at(marks[i] + (marks[i + 1] - marks[i]) * s / per));
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1], pts[i]));
   return { pts, cum, length: cum[cum.length - 1] };
@@ -145,10 +149,15 @@ function test() {
   ok('a straight two-point curve is as long as the line', Math.abs(L.length - 10) < 1e-6);
   ok('arcAt walks it by distance', arcAt(L, 2.5).every((v, k) => Math.abs(v - [2.5, 0][k]) < 1e-6) && arcAt(L, -1)[0] === 0 && arcAt(L, 99)[0] === 10);
   const C = arcTable([[0, 0, 0], [4, 0, 0], [4, 0.2, 0], [4, 6, 1]]);
-  ok('the curve passes through every point', [[0, 0, 0], [4, 0, 0], [4, 0.2, 0], [4, 6, 1]].every(p => C.pts.some(q => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 1e-6)));
-  let step = [], prev = arcAt(C, 0); for (let i = 1; i <= 100; i++) { const q = arcAt(C, C.length * i / 100); step.push(Math.hypot(q[0] - prev[0], q[1] - prev[1], q[2] - prev[2])); prev = q }
+  ok('the curve passes through both ends and close by every corner (within 5 cm here), sample i x 48 nearest point i', [[0, 0, 0], [4, 0, 0], [4, 0.2, 0], [4, 6, 1]].every((p, i) => { const q = C.pts[i * 48]; return Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < (i === 0 || i === 3 ? 1e-9 : 0.05) }));
+  let step = [], prev = arcAt(C, 0); for (let i = 1; i <= 1000; i++) { const q = arcAt(C, C.length * i / 1000); step.push(Math.hypot(q[0] - prev[0], q[1] - prev[1], q[2] - prev[2])); prev = q }
   ok(`equal times give equal steps on an uneven curve (steps ${Math.min(...step).toFixed(4)} to ${Math.max(...step).toFixed(4)} m)`, Math.max(...step) / Math.min(...step) < 1.05);
   ok('centripetal: no loop at the close pair of points (never runs back past x = 4.05)', C.pts.every(p => p[0] < 4.05));
+  { const corners = [[[0, 0], [3, 0], [3, 3]], [[0, 0], [3, 0], [3, 0.3]], [[0, 0], [0.3, 0], [0.3, 3]], [[0, 0], [3, 0], [3, 3], [0, 3]], [[-2, 0], [0, 0], [3, 0], [3, 3], [3, 5]]];
+    let worst = 0; for (const P of corners) for (const q of arcTable(P).pts) worst = Math.max(worst, q[0] - 3, -q[1], P.length === 4 ? q[1] - 3 : 0);
+    ok(`the curve stays inside a right-angle corner, never out past it (worst ${(worst * 100).toFixed(1)} cm outside)`, worst < 1e-9);
+    const S = arcTable([[0, 0], [2, 0], [2, 2], [4, 2]]), mid = arcAt(S, S.length / 2);
+    ok('it still rounds the corner on the inside (an S bend is a curve, not two right angles)', S.pts.some(q => q[0] < 2 - 0.05 && q[1] > 0.05) && Math.abs(mid[0] - 2) < 0.2); }
   ok('trapezoid starts at 0, ends at 1, keeps going up and is symmetric', trapezoid(0, 0.2) === 0 && Math.abs(trapezoid(1, 0.2) - 1) < 1e-12 && [...Array(99)].every((_, i) => trapezoid((i + 1) / 100, 0.2) > trapezoid(i / 100, 0.2)) && Math.abs(trapezoid(0.3, 0.2) + trapezoid(0.7, 0.2) - 1) < 1e-12);
   ok('trapezoid with no ramp is constant speed, and its speed is continuous at the ramp ends', trapezoid(0.37, 0) === 0.37 && Math.abs((trapezoid(0.2001, 0.2) - trapezoid(0.2, 0.2)) - (trapezoid(0.2, 0.2) - trapezoid(0.1999, 0.2))) < 1e-7);
   const box = []; for (const x of [0, 6]) for (const y of [0, 2.6]) for (const z of [0, -4]) box.push([x, y, z]);

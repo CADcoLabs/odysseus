@@ -176,7 +176,31 @@ export function banding(g, w, h) {
   return +(Math.max(rows, cols) / (w * h) * 100).toFixed(1);
 }
 // pixels that blink: different in the middle frame of three while the first and last agree (z-fighting, noise)
-export function blink(a, b, c) { let k = 0; for (let i = 0; i < a.length; i++) if (Math.abs(b[i] - a[i]) > 40 && Math.abs(b[i] - c[i]) > 40 && Math.abs(a[i] - c[i]) < 12) k++; return +(k / a.length * 100).toFixed(3); }
+// With the frame width w the camera's own motion is taken out first: the shift that best lines the middle frame up with
+// the first, and with the last, is found (up to 40 pixels across, 12 down, on every 4th pixel), and a pixel only counts
+// when its middle value is found nowhere within 3 pixels (plus half the shift) of where it came from in the first frame or goes to in the
+// last. An edge or a thin bar carried a few pixels by a pan brings its value along (that is motion, not blinking); a
+// z-fighting patch shows a surface that is not there in the frames either side.
+function shiftOf(p, q, w, h) {
+  let best = [0, 0], low = Infinity;
+  for (let dy = -12; dy <= 12; dy += 1) for (let dx = -40; dx <= 40; dx += 1) {
+    let s = 0, n = 0;
+    for (let y = 16; y < h - 16; y += 4) { const yy = y - dy; if (yy < 0 || yy >= h) continue; for (let x = 44; x < w - 44; x += 4) { s += Math.abs(q[y * w + x] - p[yy * w + x - dx]); n++ } }
+    if (n && s / n < low) { low = s / n; best = [dx, dy] }
+  }
+  return best;
+}
+export function blink(a, b, c, w = 0) {
+  const h = w ? a.length / w : 0, sa = w ? shiftOf(a, b, w, h) : [0, 0], sc = w ? shiftOf(c, b, w, h) : [0, 0];
+  // parts nearer or farther than most of the frame move more or less than the shift found: the window grows by half the shift
+  const near = (f, x, y, v, s) => { const R = 3 + Math.ceil(Math.max(Math.abs(s[0]), Math.abs(s[1])) / 2); for (let yy = Math.max(0, y - R); yy <= Math.min(h - 1, y + R); yy++) for (let xx = Math.max(0, x - R); xx <= Math.min(w - 1, x + R); xx++) if (Math.abs(f[yy * w + xx] - v) < 12) return true; return false };
+  let k = 0;
+  for (let i = 0; i < a.length; i++) if (Math.abs(b[i] - a[i]) > 40 && Math.abs(b[i] - c[i]) > 40 && Math.abs(a[i] - c[i]) < 12) {
+    if (w) { const x = i % w, y = (i - x) / w; if (near(a, x - sa[0], y - sa[1], b[i], sa) || near(c, x - sc[0], y - sc[1], b[i], sc)) continue }
+    k++;
+  }
+  return +(k / a.length * 100).toFixed(3);
+}
 export function diff(a, b) { let s = 0, big = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); s += d; if (d > 40) big++; } return { mean: +(s / a.length).toFixed(2), big: +(big / a.length * 100).toFixed(2) }; }
 // box-shrink a picture to w2 x h2 (for the depth comparison)
 function shrink(img, w2, h2) {
@@ -315,14 +339,23 @@ const PAGE = `(function(W, URL3){
         rc.set(new T.Vector3(p.x, a.b.max.y - a.s.y * 0.001, p.z), up); rc.far = a.d * 0.25; if (rc.intersectObjects(others, false).length) return;
         out.push({ name: names(a.o), gap: +gap.toPrecision(3), size: +a.d.toPrecision(3), over: names(under.o) }); });
       return { checked: cands.length, size: +size.toPrecision(3), floating: out.slice(0, 8), more: Math.max(0, out.length - 8) }; }); },
-    coplanar: function(){ return three().then(function(){ var m = reg.main(); if (!m) return null; var flat = [];
+    coplanar: function(){ return three().then(function(){ var m = reg.main(); if (!m) return null; var flat = [], rc = new T.Raycaster();
+      // real overlap, not boxes overlapping: some point of a 7 x 7 grid over the shared box lies on both faces (two rooms'
+      // floors meeting at a wall have boxes that touch but no point in common); rays come from both sides (one-sided faces)
+      var both = function(A, B, lo, hi){ var ks = ['x', 'y', 'z'].filter(function(k){ return k !== A.k; }), span = Math.max(A.mx, B.mx);
+        for (var u = 0; u < 7; u++) for (var v = 0; v < 7; v++) { var p = new T.Vector3(); p[ks[0]] = lo[ks[0]] + (hi[ks[0]] - lo[ks[0]]) * (u + 0.5) / 7; p[ks[1]] = lo[ks[1]] + (hi[ks[1]] - lo[ks[1]]) * (v + 0.5) / 7;
+          var on = function(o){ for (var s = -1; s <= 1; s += 2) { var q = p.clone(), d = new T.Vector3(); q[A.k] = A.at - s * span; d[A.k] = s; rc.set(q, d); rc.far = span * 2; var h = rc.intersectObject(o, false)[0]; if (h && Math.abs(h.point[A.k] - A.at) <= span * 1e-3) return true; } return false; };
+          if (on(A.i.o) && on(B.i.o)) return true; }
+        return false; };
       items(m).forEach(function(i){ var mt = i.o.material; if (Array.isArray(mt)) mt = mt[0]; if (!mt || mt.transparent || mt.depthTest === false || mt.depthWrite === false || mt.polygonOffset) return; var mx = Math.max(i.s.x, i.s.y, i.s.z); if (!(mx > 0)) return;
         ['x', 'y', 'z'].forEach(function(k){ if (i.s[k] <= mx * 1e-4) flat.push({ i: i, k: k, at: (i.b.min[k] + i.b.max[k]) / 2, mx: mx }); }); });
       var out = [];
       for (var a = 0; a < flat.length && out.length < 8; a++) for (var b = a + 1; b < flat.length && out.length < 8; b++) { var A = flat[a], B = flat[b]; if (A.k !== B.k || related(A.i.o, B.i.o)) continue;
-        if (Math.abs(A.at - B.at) > Math.max(A.mx, B.mx) * 2e-4) continue; var area = 1, small = 1;
-        ['x', 'y', 'z'].forEach(function(k){ if (k === A.k) return; area *= Math.max(0, Math.min(A.i.b.max[k], B.i.b.max[k]) - Math.max(A.i.b.min[k], B.i.b.min[k])); small *= Math.min(A.i.s[k], B.i.s[k]); });
-        if (area > small * 0.01) out.push({ a: names(A.i.o), b: names(B.i.o), axis: A.k, at: +A.at.toPrecision(4) }); }
+        // the gap allowed scales with the smaller face (a floor a centimetre over a 50 m ground is fine; two tiles at one height are not)
+        if (Math.abs(A.at - B.at) > Math.min(A.mx, B.mx) * 2e-4) continue; var area = 1, small = 1, lo = {}, hi = {};
+        ['x', 'y', 'z'].forEach(function(k){ if (k === A.k) return; lo[k] = Math.max(A.i.b.min[k], B.i.b.min[k]); hi[k] = Math.min(A.i.b.max[k], B.i.b.max[k]); area *= Math.max(0, hi[k] - lo[k]); small *= Math.min(A.i.s[k], B.i.s[k]); });
+        if (!(area > small * 0.01) || !both(A, B, lo, hi)) continue;
+        out.push({ a: names(A.i.o), b: names(B.i.o), axis: A.k, at: +A.at.toPrecision(4) }); }
       return { planes: flat.length, pairs: out }; }); }
   };
   return true;
@@ -389,8 +422,8 @@ async function check(rest) {
     }
     // flicker: three frames in a row at the middle time; seek: the first time drawn again after the others
     const tm = times[Math.floor(times.length / 2)], fr = [];
-    for (let k = 0; k < 3; k++) { await draw(tm + k / fps); fr.push(grey(decode(await b.shot()))); }
-    report.blink = blink(fr[0], fr[1], fr[2]);
+    let fw = 0; for (let k = 0; k < 3; k++) { await draw(tm + k / fps); const im = decode(await b.shot()); fw = im.w; fr.push(grey(im)); }
+    report.blink = blink(fr[0], fr[1], fr[2], fw);
     await draw(times[0]); const again = grey(decode(await b.shot())), first = report.shots.find(s => s.view === 1);
     report.seek = diff(grey(first.img), again);
     report.info = info; report.size = size; report.seconds = seconds; report.fps = fps; report.times = times; report.secondsTaken = Math.round((Date.now() - t0) / 1000);
@@ -467,6 +500,11 @@ async function selfTest() {
   ok(blink(a, bb, c) > 1.5 && blink(a, a, a) === 0, 'blinking pixels are counted, still ones are not');
   const moving = grey(img(320, 180, (x, y) => [(x + 3) * 2 % 256, 0, 0])), moving2 = grey(img(320, 180, (x, y) => [(x + 6) * 2 % 256, 0, 0])), moving0 = grey(img(320, 180, (x) => [x * 2 % 256, 0, 0]));
   ok(blink(moving0, moving, moving2) < T.blinkLook, 'steady motion does not blink');
+  ok(blink(a, bb, c, 320) > 1.5, 'blinking pixels are still counted when nearby pixels are compared');
+  // a thin bright line on a flat grey moving 3 pixels a frame: every pixel it crosses is lit in the middle frame only, the
+  // pattern the old count took for blinking; compared with its neighbours it is motion
+  const line = o => grey(img(320, 180, (x, y) => (Math.abs(x - 100 - (y >> 4) - o) < 1.5 ? [250, 250, 250] : [90, 90, 90])));
+  ok(blink(line(0), line(3), line(6)) > 0.5 && blink(line(0), line(3), line(6), 320) === 0, 'a thin line moving three pixels a frame is motion, not blinking: ' + blink(line(0), line(3), line(6)) + ' % by the old count, ' + blink(line(0), line(3), line(6), 320) + ' % now');
   ok(diff(a, a).mean === 0 && diff(a, bb).big > 1, 'seek difference');
   // depth planes: hazy distance separates, a flat world with the same tone near and far does not
   const dw = 32, dh = 18, depth = Array.from({ length: dw * dh }, (_, i) => 1 + Math.floor(i / dw) * 3);
@@ -490,16 +528,21 @@ async function selfTest() {
 import * as THREE from 'three';
 const W = 480, H = 270, r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(W, H); document.body.appendChild(r.domElement);
 r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true;
-const s = new THREE.Scene(); s.background = new THREE.Color('#9fc0e4'); s.fog = new THREE.FogExp2('#c8d4e0', 0.03);
+// seeded grain on the sky and the ground, as a finished film has (flat fills band)
+let g = 3; const grain = (w, h, f) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d'), d = x.createImageData(w, h); for (let i = 0; i < w * h; i++) { const [r, gg, b] = f(i % w, Math.floor(i / w)), n = ((g = g * 16807 % 2147483647) / 2147483647 - 0.5) * 18; d.data[i * 4] = r + n; d.data[i * 4 + 1] = gg + n; d.data[i * 4 + 2] = b + n; d.data[i * 4 + 3] = 255; } x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const s = new THREE.Scene(); s.background = grain(480, 270, (x, y) => [130 + y * 0.25, 165 + y * 0.2, 220]); s.fog = new THREE.FogExp2('#c8d4e0', 0.03);
 const cam = new THREE.PerspectiveCamera(38, W / H, 0.1, 200);
 s.add(new THREE.HemisphereLight('#a3c3e6', '#6b5a3a', 1.2)); const sun = new THREE.DirectionalLight('#ffd9a3', 2.6); sun.position.set(5, 8, 3); sun.castShadow = true; s.add(sun);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60, 30, 30), new THREE.MeshStandardMaterial({ color: '#6b7a3a' })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = 'ground'; s.add(ground);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(60, 60, 30, 30), new THREE.MeshStandardMaterial({ color: '#ffffff', map: (() => { const t = grain(256, 256, () => [107, 122, 58]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 8); return t; })() })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.name = 'ground'; s.add(ground);
 let k = 1; const rnd = () => (k = k * 16807 % 2147483647) / 2147483647;
 for (let i = 0; i < 40; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4 + rnd() * 2, 0.6), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(0.05 + rnd() * 0.5, 0.5, 0.45) })); b.position.set((rnd() - 0.5) * 30, 0, -rnd() * 30); b.position.y = b.geometry.parameters.height / 2; b.castShadow = true; s.add(b); }
 const hero = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), new THREE.MeshStandardMaterial({ color: '#e07a3a', roughness: 0.4 })); hero.name = 'hero'; hero.castShadow = true; s.add(hero);
 ${broken ? `hero.position.y = 4; const z1 = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: '#ff0000' })); z1.rotation.x = -Math.PI / 2; z1.position.set(4, 0, 2); z1.name = 'decal'; s.add(z1);
 const z2 = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ color: '#0000ff' })); z2.rotation.x = -Math.PI / 2; z2.position.set(4.5, 0, 2.5); z2.name = 'decal2'; s.add(z2);
-let calls = 0;` : 'hero.position.y = 1;'}
+let calls = 0;` : `hero.position.y = 1;
+// two room floors meeting at a wall, a centimetre over the ground: their boxes touch but no point lies on both, and a
+// centimetre is plenty over a 60 m ground (the old check called both pairs z-fighting)
+for (const x of [-4, 0]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshStandardMaterial({ color: '#8a7a66' })); f.rotation.x = -Math.PI / 2; f.position.set(x, 0.01, -12); f.name = 'floor' + x; s.add(f); }`}
 function draw(t) { ${broken ? 'calls++; hero.material.color.setHSL((calls * 0.13) % 1, 0.7, 0.5);' : ''} cam.position.set(Math.sin(t * 0.2) * 9, 3.2, 9 + Math.cos(t * 0.2) * 2); cam.lookAt(0, 1, 0); r.render(s, cam); }
 window.film = { seconds: 4, fps: 24, ready: Promise.resolve(), draw };
 </script></body></html>`;
@@ -511,10 +554,11 @@ window.film = { seconds: 4, fps: 24, ready: Promise.resolve(), draw };
     process.exitCode = 0;
     ok(clean.info && clean.info.meshes >= 40 && clean.info.rev === '170', 'the hook finds the scene: ' + JSON.stringify(clean.info));
     ok(clean.shots.length === 9 && fs.existsSync(clean.sheet), '3 times x 3 views and a sheet');
-    ok(clean.verdict !== 'FAIL' && !clean.look.some(l => /floating|coplanar/.test(l)), 'the clean film has nothing to fix: ' + clean.must.concat(clean.look).join(' | '));
+    ok(clean.verdict === 'PASS' && clean.blink < T.blinkLook, 'the clean film has nothing to fix or look at: ' + clean.must.concat(clean.look).join(' | '));
     ok(clean.shots.filter(s => s.view === 1).every(s => s.planes && s.planes.how === 'depth'), 'depth maps are read from the scene');
     ok(broken.floating.floating.some(f => /hero/.test(f.name)), 'the floating ball is found: ' + JSON.stringify(broken.floating));
     ok(broken.coplanar.pairs.some(p => /decal/.test(p.a + p.b)), 'the coplanar decals are found: ' + JSON.stringify(broken.coplanar));
+    ok(broken.blink > T.blinkLook && !broken.coplanar.pairs.some(p => /hero|Mesh/.test(p.a + p.b)), 'the decals z-fighting under the moving camera still blink (' + broken.blink + ' %), and only flat faces that really overlap are paired');
     ok(broken.verdict === 'FAIL' && broken.must.some(m => /draw\(t\)/.test(m)), 'a film whose picture depends on draw order fails the seek check');
     fs.rmSync(dir, { recursive: true, force: true });
   }
