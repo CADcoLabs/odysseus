@@ -164,15 +164,18 @@ Each brings its own method; this skill can run the road (idea, script, checks, p
 |---|---|---|
 | **claude-animation-skills** (artemnovitckii) | MIT | Eleven reel looks with no footage: low-poly, voxel blocks, 3D cartoon explainer, a Kurzgesagt-like look and more |
 | **claude-animated-shorts** (mromidev) | MIT | Story shorts with 2D characters in a three.js 3D world, rendered with Remotion |
-| **mg-styles-15** (Vincentwei1021) | MIT | Fifteen motion-design styles, each with its prompt and full source to learn from |
+| **mg-styles-15** (Vincentwei1021) | MIT | Fifteen motion-design styles, each with its prompt and full source to learn from; the prompts, template and rubric are bundled at `vendor/mg-styles-15/` |
 | **rossark-motion-skill** (rossark0) | MIT | Any SVG (a logo, an icon, a drawing) brought to life at 60 fps, faces and bodies included |
-| **anidoodle** (alexgreensh) | Apache | Hand-drawn-looking illustration, loops and scored films written as code |
+| **anidoodle** (alexgreensh) | Apache | Hand-drawn-looking illustration, loops and scored films written as code; bundled at `vendor/anidoodle/` |
+| **make-the-film** (JamesDimachkie) | Apache | Not a look: a short working loop for any film written as code, from a two-sentence story to a checked file (`guides/code-film.md`, "The working loop"); bundled at `vendor/make-the-film/` |
+| **unslop** (heydamir) | CC-BY-4.0 | Not films: turns an AI-looking page or app screen (a landing page, a dashboard, a live site from its link) into a designed one, pass by pass, and can make a before-to-after video of it (`guides/no-slop.md`, "Pages and screens"); bundled at `vendor/unslop/` |
+| **Open Design** (nexu-io) | Apache; the app is free and local, its cloud credits are paid and never needed | Not a skill but a design workspace app: from a brief to prototypes, sites, slides, motion and pictures that follow one design system, with the team's comments in the same project. Use it when the maker already works in it; Odysseus hands it the brief and the style |
 | **Remotion Skills** (remotion-dev) | Remotion licence: free for people, non-profits and companies of up to 3 employees; larger companies buy a company licence | Remotion's own rules for agents (`guides/remotion.md` covers the essentials) |
 | **blender-skills** (EL4CTEO) | MIT | Not films on its own: 28 Blender 5 skills (toon, rigging, animation, light, weather, render, asset checks) that make every Blender step here more reliable (`guides/tools/blender.md`) |
 | **Motion Design Skill** (LottieFiles) | MIT | Timing, easing and choreography rules for any motion (the animation principles made practical), with an optional export to MP4, GIF or Lottie |
 | **anatomy** (wheresryan22) | MIT | Interactive isometric cutaways of machines and systems in SVG (optional WebGL and 3D): "how it works" explainer beats, recorded with `render.mjs` |
 | **line-art-animation** | MIT | Ink figures that walk and react (`guides/tools/line-art-animation.md`) |
-| **papercraft** and **Papertrails** (xikhar) | MIT | Pop-up paper worlds made in code (`guides/tools/papercraft.md`) |
+| **papercraft** and **Papertrails** (xikhar) | MIT | Pop-up paper worlds made in code (`guides/tools/papercraft.md`); bundled at `vendor/papercraft/` |
 | **pixelcore** (xikhar) | MIT | Lit pixel art in code: stills, loops, small games, character sheets (`guides/tools/pixelcore.md`) |
 | **playbanana3** (xikhar) | MIT | One picture turned into a small 3D set you can orbit and relight (`guides/tools/playbanana3.md`) |
 | **roblox-in-this-town** | MIT | Narrated Roblox story Shorts filmed in Roblox Studio, know-how only (`guides/tools/roblox-in-this-town.md`) |

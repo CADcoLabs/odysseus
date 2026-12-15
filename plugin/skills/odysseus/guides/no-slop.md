@@ -26,6 +26,17 @@ Unless the chosen style truly calls for it, none of these may appear:
 
 6. **The maker's hand.** Every prompt this skill writes, for a picture, a clip or a script, is a draft until the maker has put in what only they have: a real detail they saw, the feeling or joke in their words, a picture they love and one they hate. `find.mjs --prompt` and `--video` end with these questions; ask them, all at once, before spending anything. Then iterate the way people do: a few versions, the maker picks one and names one thing wrong, change only that.
 
+## Pages and screens
+
+The same default look shows up in every page Odysseus makes: a film's landing page, a link-in-bio page, a sponsor one-pager, an app screen in a demo. Fix it the way a designer redlines a screen, in passes, never all at once:
+
+1. **Find the slop first and list it**: purple gradients, glows, emoji as labels, shouty copy (capitals, exclamation marks, "unlock", "supercharge"), every card the same, uneven spacing.
+2. **Set one direction from the product itself** (what it is, who uses it, the channel's style), before changing a pixel. Not from a trend.
+3. **Then fix pass by pass**: type (sizes with a clear step between them, one or two faces), spacing (one scale, used everywhere), colour (the style's palette, one accent), copy (plain words a person would say), and last the details. Look at the screen after each pass.
+4. **A live site works too**: a full-page screenshot from its link (`scripts/browser.mjs`) is enough to list the slop.
+
+The before and the after, cut together pass by pass, is itself a good short video for a design channel. The method is from unslop (heydamir, CC-BY-4.0), used as ideas with credit; `scripts/slopcheck.mjs` checks a film's own code.
+
 ## The check
 
 On the key frame (step 4) and on the picture sheet (step 6), ask each of these. Any "yes" means fix it before going on.

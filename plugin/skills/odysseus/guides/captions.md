@@ -119,6 +119,7 @@ The safe place is the middle band, a little above centre or a little below the s
 - **One idea per title,** on screen long enough to read twice.
 - **Lower thirds** (name and role): left side, the lower third of the frame, inside the safe area on vertical video.
 - **Numbers and facts** big and simple; say the source on screen when it matters ("Source: WHO, 2024").
+- **Evidence tag on real footage:** every archive or news clip shown as proof carries a small tag with where it is from and when ("CCTV, Dover, 3 March 2019"; "BBC News, 2011"), in a corner inside the safe area, small type in the film's ink on a plain bar, on screen for the whole clip. A clip whose source or date is not known is not shown as evidence. (The idea of a per-shot source and date tag comes from trustfuture/simon-skills, MIT.)
 - **Callouts** point at one thing at a time and leave when the voice moves on.
 - **Animate on purpose:** the text arrives when the voice says it, in the film's own motion (see `guides/no-slop.md`), and leaves cleanly.
 - **Label size in 3D:** capital letters at least 1.8 percent of the frame height at 4K, and still readable on a phone.

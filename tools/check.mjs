@@ -26,7 +26,7 @@ for(const o of S)if(search(S,o.name,N,5).every(h=>h.o.name!==o.name))bad.push(o.
 {const K='plugin/skills/odysseus/',H=[[/[A-Za-z]:[\\/]Users[\\/]/i,'a Windows user folder'],[/gh[pousr]_[A-Za-z0-9]{20,}/,'a GitHub token'],[/\bsk-[A-Za-z0-9_-]{24,}/,'an API key'],[/BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY/,'a private key']];
 for(const f of fs.readdirSync(K,{recursive:true}).map(String).filter(f=>/\.(md|mjs|js|json|html)$/.test(f))){const p=K+f.replace(/\\/g,'/'),t=fs.readFileSync(p,'utf8');
  for(const [rx,l] of H)if(rx.test(t))bad.push(p+': '+l);
- if(p.endsWith('.md'))for(const [,u] of t.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g))if(!/^(https?:|mailto:|<)/.test(u)){const d=p.slice(0,p.lastIndexOf('/')+1),r=decodeURI(u);if(!fs.existsSync(d+r)&&!fs.existsSync('docs/img/'+r))bad.push(p+': broken link '+u)}}}
+ if(p.endsWith('.md')&&!p.startsWith(K+'vendor/'))for(const [,u] of t.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g))if(!/^(https?:|mailto:|<)/.test(u)){const d=p.slice(0,p.lastIndexOf('/')+1),r=decodeURI(u);if(!fs.existsSync(d+r)&&!fs.existsSync('docs/img/'+r))bad.push(p+': broken link '+u)}}}
 console.log(S.filter(o=>notes[o.slug]).length,'styles with their own picture notes,',S.filter(o=>now[o.slug][3]).length,'plans by hand');
 console.log(S.length,'styles,',bad.length,'problems');
 if(bad.length){console.error(bad.slice(0,40).join('\n'));process.exit(1)}

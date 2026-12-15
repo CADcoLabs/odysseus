@@ -13,6 +13,13 @@
 3. **Record, then zoom with intent:** keep zooms on the one thing the voice names; delete the automatic ones that wander.
 4. **Export at the film's shape** (9:16 for Shorts) and lay it into the edit, or post it as it is.
 
+## Phones and terminals
+
+- **An Android phone or emulator:** scrcpy (free, Apache-2.0) mirrors the phone to the computer and records it clean with `scrcpy --record app.mp4` (no notification bar tricks needed: turn on Do Not Disturb first). The Android emulator from Android Studio records with `adb shell screenrecord /sdcard/demo.mp4`. An agent can drive the app with `adb shell input tap x y` and `input text`, so the demo is the same every take. The idea of agent-driven phone footage is from simutil (MIT).
+- **An iPhone simulator** (on a Mac with Xcode): `xcrun simctl io booted recordVideo demo.mov`; a real iPhone records itself from Control Center.
+- **A terminal:** VHS (free, MIT) turns a small script of what to type and when into a clean video or GIF at any size and font, the same every time; asciinema (GPL-3.0) records a real session to replay. Use a large font (20 pt or more), a plain theme and a short prompt. The idea of agent-driven terminal footage is from agent-tty (Apache-2.0).
+- For all three: clear names, emails, keys and notifications out of the screen first; record at the film's shape, or at least at a size the edit can crop to it.
+
 ## Pitfalls
 
 Zooms on every click (seasick); a cursor racing across the screen (slow down and use its smoothing); passwords, email addresses or other people's names in the recording; a busy desktop behind the window.

@@ -84,6 +84,14 @@ From GameFactory-3A (Apache-2.0) and 3dviz-pro-max (MIT).
 
 From cybercity (no licence stated, so ideas and numbers only).
 
+## Path-traced frames
+
+For a hero still or a few seconds where the light must be right (soft bounce inside a room, glass, caustics, true contact shadows), the same scene can be path-traced instead of rasterised: each frame is built up from many light samples until the noise is gone. The free three-gpu-pathtracer (MIT) does it in the browser page from the same three.js scene; render.mjs then waits for the sample count instead of the next animation frame. ThreeRT (MIT) shows the other way, path-tracing a three.js scene with no browser at all.
+
+- Budget: 200 to 2,000 samples a frame; a 1080p frame takes seconds to minutes, so path-trace the hero shots and rasterise the rest. Match the two with the same environment map and exposure.
+- Fix the seed and the sample count per frame, or the noise crawls from frame to frame. A denoiser smooths the last of it; check moving shots for smearing.
+- Blender's Cycles is the same idea with more control (`guides/blender.md`); use it when the scene is already there.
+
 ## Pitfalls
 
 `Math.random` or the clock in a frame (frames differ per render: seed everything, and drive AnimationMixer from `t`); fonts or models still loading in the first frames (wait for every loader before the first capture); a 3D scene with flat default light (one key, a rim, fog); a model at the wrong scale (read its bounding box and scale it to metres before placing it); a model whose licence line was never written down.  For sparks, smoke and trails, see `guides/tools/three-quarks.md`.

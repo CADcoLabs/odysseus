@@ -14,6 +14,8 @@
 //   node scripts/fit.mjs smooth clip.mp4 --fps 60 --why "<what, why, and what was checked>" [--at <second in the film>] [--out clip.smooth.mp4]
 //       the one exception: made-up in-between frames (motion interpolation), only with a stated reason, for a shot that needs them
 //       (smooth slow motion, a low-frame-rate source). Writes <out>.planned.txt, the window the ghost check then accepts.
+//       [--engine auto|rife|ffmpeg] [--model rife-v4.6|rife-anime|<folder>]: RIFE (rife-ncnn-vulkan) when it is installed, else
+//       ffmpeg's minterpolate. Built from: nihui/rife-ncnn-vulkan and hzwer/ECCV2022-RIFE, hzwer/Practical-RIFE (MIT).
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -32,8 +34,25 @@ if (argv[0] === 'smooth') {
   const dur = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', clip], { encoding: 'utf8' }).stdout) || 0;
   const line = `${at.toFixed(2)}-${(at + dur).toFixed(2)} made-up in-between frames (${fps} fps): ${why}`, tmp = path.join(os.tmpdir(), 'ody-smooth-' + process.pid + '.txt');
   fs.writeFileSync(tmp, `${at}-${at + dur} ${why}\n`); try { readPlanned(tmp) } catch (e) { console.error('The reason is not enough: ' + e.message.replace(/\.$/, '') + '. Say what the shot is, why it needs smooth motion, and what was checked'); process.exit(2) } finally { fs.rmSync(tmp, { force: true }) }
-  const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', clip, '-vf', `tpad=stop_mode=clone:stop=3,minterpolate=fps=${fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1,trim=duration=${dur},setpts=PTS-STARTPTS`, '-an', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', out], { encoding: 'utf8' });
-  if (r.status) { console.error('ffmpeg stopped: ' + (r.stderr || '').trim().split('\n').pop()); process.exit(1); }
+  // the engine: RIFE (rife-ncnn-vulkan, MIT, one portable program, any graphics card, far fewer warped edges) when it is here, else ffmpeg's minterpolate
+  const want = opt('engine') || 'auto', rife = [process.env.RIFE, ...(process.env.PATH || '').split(path.delimiter).map(d => path.join(d, 'rife-ncnn-vulkan' + (process.platform === 'win32' ? '.exe' : '')))].find(p => p && fs.existsSync(p));
+  if (want === 'rife' && !rife) { console.error('RIFE is not installed. Get rife-ncnn-vulkan (free, MIT) from github.com/nihui/rife-ncnn-vulkan/releases, unzip it, and put its folder on the PATH or set RIFE to the program. Or run with --engine ffmpeg.'); process.exit(1); }
+  let r;
+  if (rife && want !== 'ffmpeg') {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ody-rife-')), a = path.join(dir, 'in'), b = path.join(dir, 'out'); fs.mkdirSync(a); fs.mkdirSync(b);
+    try {
+      r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', clip, path.join(a, '%08d.png')], { encoding: 'utf8' });
+      const n = Math.max(2, Math.round(dur * fps)), model = opt('model') || 'rife-v4.6'; // rife-v4.6 for filmed and AI clips; rife-anime for drawn ones (Practical-RIFE's anime weights)
+      if (!r.status) r = spawnSync(rife, ['-i', a, '-o', b, '-n', String(n), '-m', path.isAbsolute(model) ? model : path.join(path.dirname(rife), model)], { encoding: 'utf8' });
+      if (!r.status) r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(fps), '-i', path.join(b, '%08d.png'), '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', out], { encoding: 'utf8' });
+    } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) }
+    if (r.status) { console.error('RIFE stopped: ' + (r.stderr || '').trim().split('\n').pop() + '. Try --engine ffmpeg.'); process.exit(1); }
+    console.log('Engine: RIFE (' + (opt('model') || 'rife-v4.6') + ').');
+  } else {
+    r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', clip, '-vf', `tpad=stop_mode=clone:stop=3,minterpolate=fps=${fps}:mi_mode=mci:mc_mode=aobmc:vsbmc=1,trim=duration=${dur},setpts=PTS-STARTPTS`, '-an', '-c:v', 'libx264', '-crf', '16', '-pix_fmt', 'yuv420p', out], { encoding: 'utf8' });
+    if (r.status) { console.error('ffmpeg stopped: ' + (r.stderr || '').trim().split('\n').pop()); process.exit(1); }
+    console.log('Engine: ffmpeg minterpolate' + (want === 'auto' ? ' (RIFE is not installed; it warps edges far less: github.com/nihui/rife-ncnn-vulkan, free, MIT)' : '') + '.');
+  }
   fs.writeFileSync(out + '.planned.txt', line + '\n'); const q = probe(out);
   console.log(`${out}: ${q?.n ?? '?'} frames at ${fps} fps, made-up frames between the real ones.\nPlanned list for the ghost check: --planned ${out}.planned.txt (move the times if the shot sits elsewhere in the film). Watch it at normal speed: if hands, edges or faces warp, use real frames instead (fit.mjs, or film it at a higher rate).`);
   process.exit(0);

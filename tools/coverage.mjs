@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-export const PERMISSIVE = /^(MIT|MIT-0|Apache|BSD|0BSD|ISC|CC0|Unlicense|Zlib)/i;
+export const PERMISSIVE = /^(MIT|MIT-0|Apache|BSD|0BSD|ISC|CC0|CC-BY-[34]\.0$|Unlicense|Zlib)/i;
 const STATUS = ['open', 'built', 'untried', 'skipped'], USE = ['code', 'ideas', 'plugin'], TIERS = ['stop', 'gap', 'old', 'part'];
 
 const headings = new Map();

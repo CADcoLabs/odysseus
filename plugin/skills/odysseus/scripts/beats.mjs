@@ -2,6 +2,8 @@
 // so cuts and big moves can land on the music instead of on round numbers. --sections also marks intro, verse, chorus and drop from each bar's
 // energy and colour, with an energy curve. Needs ffmpeg.
 // node beats.mjs cut song.wav <clips folder> [--every 4] [--out cut.mp4] : cuts the clips on the beats, the most moving clips on the loudest parts.
+// node beats.mjs fit song.wav --cuts 3.2,7.5,11.9 : for a film locked to a voice. Checks the beat grid on the kick drum, then finds where in the song to
+// start so the beats fall on the cuts; prints that start and how far each cut is from its beat. From Barty-Bart/motion-graphics (MIT).
 import './oops.js'; // plain-English errors
 import { spawnSync } from 'child_process'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const args = process.argv.slice(2), opt = k => { const i = args.indexOf('--' + k); return i < 0 ? null : args[i + 1] }, flag = k => args.includes('--' + k);
@@ -62,10 +64,29 @@ function cut() {
   const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', path.join(work, 'list.txt'), '-i', song, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-t', a.seconds.toFixed(3), out], { encoding: 'utf8' }); if (r.status) throw Error('ffmpeg could not join the cut: ' + (r.stderr || '').trim().split('\n').pop());
   console.log(`${pieces.length} cuts every ${every} beats at ${a.bpm} bpm, ${a.seconds.toFixed(1)} s: ${path.resolve(out)}\n${pieces.map(p => `  ${p.t.toFixed(1)} s: ${p.clip.f}`).join('\n')}\nWatch it once: a cut on the beat that lands on the wrong action is still wrong (guides/edit.md)`);
 }
+// where the kick drum really falls against the grid (the grid is found in 23 ms steps): the middle distance, or null with too few kicks
+export function kickShift(file, a) {
+  const r = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1', '-af', 'lowpass=f=120,lowpass=f=120', '-ar', '2000', '-f', 'f32le', '-'], { maxBuffer: 1 << 30 }), n = Math.floor((r.stdout || '').length / 40), env = new Float32Array(n); // 5 ms steps
+  for (let i = 0; i < n; i++) for (let k = 0; k < 10; k++) env[i] = Math.max(env[i], Math.abs(r.stdout.readFloatLE(i * 40 + k * 4)));
+  const top = env.reduce((m, x) => Math.max(m, x), 0), gap = Math.round(0.6 * a.beat / 0.005), d = []; if (top < 0.02) return null;
+  for (let i = 1, last = -gap; i < n - 1; i++) if (env[i] >= top / 2 && env[i] >= env[i - 1] && env[i] > env[i + 1] && i - last >= gap) { last = i; let s = i; while (s > 0 && env[s - 1] > env[i] * 0.3 && i - s < 12) s--; d.push(off(s * 0.005, a)); } // from the kick's start, not its peak
+  d.sort((x, y) => x - y); return d.length >= 8 ? d[d.length >> 1] : null;
+}
+const off = (t, a) => { let x = (t - a.grid[0]) % a.beat; if (x < 0) x += a.beat; return x > a.beat / 2 ? x - a.beat : x }; // signed distance from the nearest beat
+export function fitMusic(file, cuts) {
+  const a = analyse(file), kick = kickShift(file, a), shift = kick != null && Math.abs(kick) < a.beat / 4 ? kick : 0; let best = null;
+  for (let o = 0; o < a.beat; o += 0.005) { const errs = cuts.map(c => off(c + o - shift, a)), sum = errs.reduce((s, e) => s + Math.abs(e), 0); if (!best || sum < best.sum) best = { start: o, sum, errs } }
+  return { bpm: a.bpm, beat: a.beat, seconds: a.seconds, kick, start: +best.start.toFixed(3), errs: best.errs };
+}
 const isMain = !!process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)) === fs.realpathSync(b) } catch { return path.resolve(a) === b } })(process.argv[1], fileURLToPath(import.meta.url));
 if (isMain) {
   try {
     if (args[0] === 'cut') cut();
+    else if (args[0] === 'fit') {
+      const song = args[1], cuts = String(opt('cuts') || '').split(',').map(Number).filter(x => x >= 0 && isFinite(x)); if (!song || !fs.existsSync(song) || !cuts.length || !opt('cuts')) throw Error('node beats.mjs fit song.wav --cuts 3.2,7.5,11.9 (the seconds of the cuts and reveals)');
+      const f = fitMusic(song, cuts); if (f.seconds < Math.max(...cuts) + f.start) throw Error(`the song is ${f.seconds.toFixed(1)} s, shorter than the film`);
+      const on = f.errs.filter(e => Math.abs(e) <= 0.05).length; console.log(`${f.bpm} bpm${f.kick == null ? ', no clear kick drum to check the grid on: listen before trusting it' : `, grid checked on the kick (${Math.round(f.kick * 1000)} ms)`}\nStart the song ${f.start.toFixed(3)} s in (ffmpeg -ss ${f.start.toFixed(3)}), or that plus any whole number of beats (${f.beat} s)\n${cuts.map((c, i) => `  cut ${c} s: ${Math.round(f.errs[i] * 1000)} ms from a beat`).join('\n')}\n${on} of ${cuts.length} cuts land within 50 ms. ${on < cuts.length * 0.7 ? 'This song does not fit these cuts: try another tempo, or move the cuts that can move.' : ''}`.trim());
+    }
     else {
       const file = args.find((x, i) => !x.startsWith('--') && !/^\d+$/.test(x) && !(args[i - 1] || '').match(/^--(hits|json)$/));
       if (!file || !fs.existsSync(file)) { console.error('node beats.mjs track.mp3 [--hits 8] [--json beats.json] [--sections]'); process.exit(1) }

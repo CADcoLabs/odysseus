@@ -6,7 +6,9 @@ const has = c => !spawnSync(c, ['-version'], { stdio: 'ignore' }).error;
 say(+process.versions.node.split('.')[0] >= 18, 'Node ' + process.versions.node, 'needs 18 or newer');
 const ff = say(has('ffmpeg') && has('ffprobe'), 'ffmpeg and ffprobe', 'install ffmpeg (winget install ffmpeg, brew install ffmpeg, apt-get install ffmpeg)');
 let br = false, cv = false; const { canvasLib, INSTALL } = await import('./canvas.mjs');
-try { const dir = temp(), f = path.join(dir, 'a.html'); fs.writeFileSync(f, '<canvas></canvas><script>window.film={seconds:1,draw(){}}</script>'); const b = await open(fileUrl(f), 320, 180); const ok = (await b.shot()).length > 100; await b.close(); fs.rmSync(dir, { recursive: true, force: true }); if (b.engine === 'canvas') cv = ok; else br = say(ok, 'browser ' + findBrowser(), '') } catch (e) { say(false, 'browser', e.message) }
+// a browser's very first start on a cold machine can take longer than its answer limit: one more try before calling it missing
+const probe = async () => { const dir = temp(), f = path.join(dir, 'a.html'); fs.writeFileSync(f, '<canvas></canvas><script>window.film={seconds:1,draw(){}}</script>'); try { const b = await open(fileUrl(f), 320, 180); const ok = (await b.shot()).length > 100; await b.close(); return [b, ok] } finally { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } };
+try { let r; try { r = await probe() } catch (e) { if (!/did not (answer|start)/.test(e.message)) throw e; console.log('...the browser was slow to start, trying once more'); r = await probe() } const [b, ok] = r; if (b.engine === 'canvas') cv = ok; else br = say(ok, 'browser ' + findBrowser(), '') } catch (e) { say(false, 'browser', e.message) }
 // no browser: 2D films drawn with kit.js still render, on a canvas from npm
 if (!br) cv = say(cv || !!canvasLib(), 'no-browser renderer (@napi-rs/canvas): films drawn with kit.js', 'run ' + INSTALL);
 const mp4 = ff && (br || cv);

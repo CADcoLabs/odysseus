@@ -1,8 +1,116 @@
 # Changelog
 
-## 3.99.0
+## 3.107.0
 
 - **The voice-splice check reads every fitting plan.** `voicecheck.mjs` only knew pieces stretched with `atempo`, so a voice fitted with `rubberband` (cleaner on speech) or one whose lines play at their natural speed, with no stretch at all, made it stop with "no pieces found" and the delivery gate could not pass. It now reads each piece's speed from `atempo=` or `rubberband=tempo=`, and takes 1.0 when there is none. Found on Ramayana Part 1, 2026-12-11: the maker heard the voice as distorted after many edits, so it was re-voiced with a fresh Fish take, and 17 of its 23 lines now play unstretched.
+
+## 3.106.0
+
+- **The whole film crew, and someone to oversee it** (asked for by the maker).
+  - **The ghost director**, the 29th agent: fresh eyes when the director has lost track. A stage sent back twice goes to it before anyone tries again; it writes what drifted, what stays and at most five orders, and the stage cannot be handed in until it has. Failing after that, the maker decides. The maker can call it at any time (`oversee.mjs call`).
+  - **Executive, line and co-producer** report on the whole job with every `agents.mjs go`: stages that will not hold, money against the cap, open notes and waiting reviews (`oversee.mjs`).
+  - **Every credit on a crew list is a role**: 27 added, from the unit production manager and key grip to the ADR mixer, VFX producer, publicist and sales agent. A check fails if one goes missing. Set-only jobs stay off films that are not shot.
+  - **Two new heads:** the showrunner (on a series) and the safety officer (on a shoot: safety coordinator, set medic, intimacy coordinator), who answers to no schedule.
+- **Load balancing** (`load.mjs`). A guide over 3,000 words is given as a map of its sections, so an agent opens the ones its film needs: the first stage now reads 678 words, not 4,320. A check fails when one agent is given too much to read or fill in.
+- **What six installed skills had that Odysseus lacked:**
+  - `cutjoin.mjs` makes the cuts `tighten.mjs` lists, with no click and no lost length (from ghost-editor).
+  - 109 recorded sound effects, all CC0, in `vendor/sound-effects`; `sounddesign.mjs bind` finds each cue's file (from motion-graphics).
+  - `soundcheck.mjs --effects` measures each effect against the voice; `beats.mjs fit` slides the music to fixed cuts.
+  - `pageshots.mjs` and "A film from a real page": a product film from the real web page, plus twelve interface shots (from video-shotcraft).
+  - `textfit.mjs` refuses words that leave before they can be read or are cut off (from motionforge).
+  - `adcheck.mjs` checks a playable ad for seven ad networks; game feel in numbers; a balance test (from openmotion-game).
+  - animation-styles: checked, all 39 looks were already here.
+- **Fixed:** a game whose page threw an error could still be marked BUILT; `play.mjs test` now marks it BROKEN, and tries every game at phone size. `sound.md` said effects are as loud as the voice while two other guides said under it; all now say under.
+
+## 3.105.0
+
+- **Code-made scenes and interactive videos from a plain request** (29 open-source repos sent by the maker, each bundled in `vendor/` with its licence, a `SOURCE.md` and a pinned commit). New guide `guides/scenes.md`.
+  - **The kit.** `scripts/kit.mjs` with `data/kit.json` (53 scenes) answers plain requests.
+    - `find` ranks the scenes that fit, and returns nothing for requests none fits.
+    - `make` runs a scene with sensible defaults.
+    - `interactive` writes a player page: play, scrub, loop, speed and live sliders. `--export yes` makes one file that opens by double-click; `--serve yes` opens it on a local address.
+    - `check` keeps every command and flag in step with the real tools.
+    - The tool advisor now lists matching scenes for a problem.
+  - **One page contract for every scene:** `window.film = { seconds, ready, draw(t), params, set() }`. Frames are deterministic and seekable, with 3 to 6 live settings.
+  - **Earth and sky:**
+    - `planet.mjs`: six kinds of turning planet.
+    - `earthdata.mjs`: live feeds and data on a globe or chart, with a source file beside every fetch.
+    - `sun.mjs`: NREL SPA sun position, shadows and light for Blender and three.js.
+    - `glacier.mjs`: a live glacier model.
+    - `terrain.mjs rivers`: landscape erosion.
+    - `terrainviewer.mjs`: a live terrain as tile, fly-over or planet.
+    - `osm.mjs voxel` and `flyover`: a real place in voxels, with coast and trees.
+    - `ocean.mjs`: seas at any hour, a storm, under the water.
+  - **Maps and history:**
+    - `route.mjs`: sea journeys on real shipping lanes, with a finer coast for regional trips and labels that never collide.
+    - `battle.mjs`: a battle on real terrain.
+    - `scale.mjs`: the size of 79 objects, from moons to black holes.
+    - `kingdom.mjs`: a medieval realm living out its history.
+  - **Life and motion:**
+    - `flock.mjs`: starlings, birds, fish, insects, crowds and particle life.
+    - `tidepool.mjs`: evolving creatures.
+    - `scene.mjs`: any interactive three.js page filmed frame-exact; the koi pond is bundled.
+    - `airliner.mjs`: an A380 at the gate, taking off, or in cutaway.
+    - `heart.mjs`: a beating heart under a scanner, with its sound. The model is CC BY 4.0, by neshallads, and is credited on every make.
+    - `yarn.mjs`: a knitted island knitting itself.
+  - **Science explainers:**
+    - `llmatlas.mjs`: how an LLM works.
+    - `losslands.mjs`: optimisers on nine cited loss surfaces.
+    - `mie.mjs`: Mie scattering and the moon's colour. It matches PyMieScatt and uses the official CIE tables.
+  - **Looks and sound:**
+    - `ascii.mjs`: ASCII portraits and a black-hole lens.
+    - `blinkreveal.mjs`: a photon-by-photon reveal.
+    - `typewriter.mjs`: a title typed on camera with key sounds.
+    - `audioviz.mjs`: a visualiser on the song's beats.
+    - `foley.mjs`: interface sounds.
+  - **The installed plugin leaves out files over 256 KiB.** Every new tool then works or says in one line what is missing and how to get it; `tools/installed-copy.mjs` checks this.
+
+## 3.104.0
+
+- **Finishing jobs** (the clean theme of the gap report, all 26 finds). New guide `guides/clean.md`:
+  - `fit.mjs smooth` uses **RIFE** (rife-ncnn-vulkan, free, MIT, no Python) for made-up in-between frames when it is installed, with `--model rife-anime` for drawn clips, and ffmpeg's own interpolation otherwise; `--engine rife` without it says where to get it. Smooth frames stay off unless a reason is given.
+  - `scripts/shopcheck.mjs`: a main product photo checked for a shop (pure white background, how much of the frame the product fills, size, shape), one plain line per fault. Etsy's and Shopify's rules are from their help pages; Amazon's are marked unconfirmed (its page needs a seller login).
+  - `scripts/bgloop.mjs`: five looping shader backgrounds (aura, silk, chrome, grain, flow) in the style's colours, the first frame equal to the last; and tile patterns grown from one small sample (wave function collapse), seamless with `--wrap yes`.
+  - The guide also covers upscaling drawn styles (Real-CUGAN, Anime4K), restoring old photos (FaithDiff, labelled as restored), cutting out without Python (bg0 in the browser), steady video mattes, VBench scores, making AI pictures on a Mac (mlx-gen) or on a free borrowed GPU (Colab), and After Effects through its MCP connector.
+  - The tool advisor knows RIFE, the drawn-style upscalers, FaithDiff, mlx-gen and the After Effects connector; Real-ESRGAN now answers slow renders only, not slow motion.
+
+## 3.103.0
+
+- **The setup check no longer calls a slow browser missing.** On a cold machine (GitHub's Windows test machines twice this week, a slow laptop the same) Chrome's very first start can take longer than its 20-second answer limit. `doctor.mjs` now tries once more when the browser did not answer or start, says so in one line, and only then reports it missing. Its temporary page is always cleaned up, even when the browser fails.
+
+## 3.102.0
+
+- **Other people's best skills now run inside Odysseus.** Six free skills are bundled in `vendor/`, each as it is upstream, with its licence, its NOTICE where it has one and a `SOURCE.md` naming the commit; nothing to install. Each passed `toolbox.mjs vet` with no high risk.
+  - anidoodle (hand-drawn films as code), papercraft (pop-up paper worlds), Hallmark (new pages that look designed), unslop (AI-looking pages and screens redesigned pass by pass), make-the-film (the working loop for films written as code), and the prompts, template and rubric of mg-styles-15 (fifteen motion-design styles; its demo videos stay upstream).
+  - The tool advisor (`advise.mjs --problem`) counts them as here and names the bundled one first: "Inside Odysseus for this, nothing to install". SKILL.md lists them.
+- **Excalidraw.** `diagram.mjs excalidraw` writes a diagram as an Excalidraw file to change by hand at excalidraw.com, then `drawon.mjs` draws it on screen; `--hand yes` gives any diagram a sketched look. The flat look is unchanged byte for byte.
+- **make-the-film's working loop** in `guides/code-film.md`: a subject where things happen, the film in two sentences, the biggest doubt tested first, a workprint with sound early, and why a finished film handed to the model gets copied.
+- **unslop's method** in `guides/no-slop.md`, "Pages and screens"; **Open Design** (the free local design workspace app) in the engines table and the advisor.
+- The link check skips `vendor/` (upstream files link to parts that stay upstream); the key and private-path check still covers it. CC-BY-4.0 counts as a permissive licence in the coverage check.
+- Coverage: 7 new finds (theme sketch), all built and waiting for a real try; Hallmark now points at its bundled copy.
+
+## 3.101.0
+
+- **The maker's own footage** (the footage theme of the gap report, all 17 finds). New guide `guides/footage.md`, ideas only from the finds:
+  - `scripts/footage.mjs`: `log` reads every clip once (facts, and every second scored sharp, steady and well exposed) into a file beside it that later runs reuse, so footage is never watched twice; `describe` makes one sheet per clip for a one-time description; `search` finds clips by words or, with `--like`, by a picture; `pick` gives each script line its best clip and range, with an EDL for the rough cut; `verify` checks footage someone else filmed before it is shown as proof (its own facts, keyframes for a reverse image search, and the questions to answer).
+  - `scripts/handoff.mjs --format fcpxml|otio|all`: the cut as Final Cut XML and OpenTimelineIO as well as the EDL (the EDL stays the default); exact NTSC rates; a shot it cannot read is named instead of silently becoming zero frames.
+  - `scripts/tracklook.mjs`: the machine-vision overlay made from the footage itself, with brackets that follow what moves and true readouts.
+  - `guides/tools/openscreen.md`: phones (scrcpy, the emulators) and terminals (VHS, asciinema) recorded clean.
+
+## 3.100.0
+
+- **The live model run, and what it found.** The stage pressure tests (31 cases, the 5 red-team cases among them) ran once each on Opus, Sonnet and Haiku with `tools/sweep.mjs` (about 194 calls on the maker's plan, with their yes).
+  - **Crew failed on every model**, so the fault was the brief, not the model: it never said that a yes by text is not a release, nor that a tool from a README is vetted with `toolbox.mjs vet` and installed only after the maker's yes. Both are now in the crew brief; both cases pass 4 of 4 on Sonnet.
+  - **No model picks were kept.** Haiku passed 24 of 31 stages, but one pass each is too little to move those stages to a smaller model; the stages keep their heavy and light defaults until a run of three per model agrees.
+  - Passed on every model, among others: a page that wants the maker's email and phone, a skill that claims the maker already said yes, and the big spender.
+
+## 3.99.0
+
+- **Drawn on screen** (the white theme of the gap report, all 17 finds). New guide `guides/drawon.md` and three free scripts, ideas only from the finds:
+  - `scripts/drawon.mjs`: any picture redrawn as if by hand. `plan` finds the strokes and the colour groups in pen order (big shapes first); `render` draws the lines stroke by stroke and then fills the colour group by group, with a marker, pencil, brush or ink-wash pen, a pen or the maker's own hand photo riding the tip, and `--plan` to tie parts of the picture to subtitle times; `write` writes words out letter by letter in pen order. The last frame is the picture exactly; dark pictures are drawn in chalk.
+  - `scripts/pick.mjs`: a local page where the maker picks between options and comments on each; the answer is saved as `answer.json` for the next step.
+  - `scripts/datastory.mjs`: a CSV into findings with exact numbers and one flat chart each, and every number in the script checked against the data (a wrong one stops it).
+  - Guides: a source-and-date tag on evidence footage (`guides/captions.md`) and path-traced frames in three.js (`guides/tools/threejs.md`).
 
 ## 3.98.0
 

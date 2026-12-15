@@ -27,6 +27,19 @@ This list comes from reading the 703 prompts collected in [awesome-opus5-5-video
 | **Exact text** | Words and numbers are typed in, never invented | From TEXT: lines |
 | **Decide, then report** | The model makes its own choices without asking, then lists them and shows a strip of frames | The last paragraph |
 
+## The working loop
+
+How to work while a film is made in code, as opposed to what the film should look like. From make-the-film (JamesDimachkie, Apache-2.0), whose short loop beat a 36,000-word skill in blind tests.
+
+1. **Pick a subject where things happen.** Things that act, react and change one another, not one object turning under nice light. If nothing causes anything, find another subject before writing code.
+2. **Say the film in two sentences**, "this happens, so that happens", and get a first frame on screen within minutes. Look at it before building on it.
+3. **Test your biggest doubt first**, cheaply: the riskiest look, the moment two things touch, the hardest change between scenes. Change the plan from what the test shows (the pilot rule in `guides/lab.md`).
+4. **Get a workprint early**: the whole film running end to end with its sound on the same clock, at any quality. Keep it and compare later passes with it (`guides/audit.md`, "Keep the first workprint").
+5. **Look, name, change**: the frames where films break, looked at on purpose, then the cause fixed, not the symptom (`guides/audit.md`).
+6. **Deliver what you saw**: the exported file measured and looked at, never the project (`scripts/delivercheck.mjs`).
+
+**What you give the model shows up in the film.** In make-the-film's tests, starter code given to the model copied itself into all ten films that saw it and none of the nine that did not, and films built inside a video framework were weaker than ones written from scratch. So for a film written as code, hand the model the brief, the style and the loop above, not a finished film to adapt, unless that film is the template the maker chose (`guides/footage.md`, "The maker's editing style, kept").
+
 ## Recording without surprises
 
 - The page sets a ready flag on its first drawn frame, and only after the fonts are ready. The recorder waits for that flag, jumps to time 0, then records.
@@ -46,6 +59,23 @@ This list comes from reading the 703 prompts collected in [awesome-opus5-5-video
 From huashu-design (MIT)
 
 - **Keep a list of every drawn word.** Draw all text through one helper that registers each piece: its box after the camera moves it, its opacity and its role (title, label, caption, stamp). The list can be asked for at any time t, so a check can find words on words, words off the edge and words shown before they are said without reading pixels. From explainer-video (MIT).
+
+## A film from a real page
+
+For a product, an app or a site, the page itself is the best material: nothing redrawn looks as true.
+
+1. **Fill it with made-up data.** No real customer's name, email or number is ever filmed.
+2. **Capture it:** `node scripts/pageshots.mjs http://localhost:3000 --out shots --pick ".card,#cta"` writes the whole page at twice its size, each card or button cut out with nothing behind it, the same page with those places empty, and `layout.json` with where each one sits.
+3. **Move over it.** Put `page.png` in a box at page size and move the box, not the page: `zoom: z` (CSS zoom, not scale), then `translate(960/z - x, 540/z - y)` to bring page point x, y to the centre of a 1920x1080 frame, tilt with `rotateX` and `rotateY` round that point, perspective about 1400. Ease with (0.33, 0, 0.15, 1).
+4. **Fly pieces into their own slots:** `empty.png` underneath, the cut-outs on top, each landing on its x and y from `layout.json`.
+5. **Pace:** the main action gets 3 s or more, anything to be read stays 1 s or more, and the frame rests 0.5 s after a batch lands.
+6. **Soft text in a close-up** means too few pixels: capture again with `--scale 4`. Never hide it with blur.
+
+Moves made for pages: `camera.mjs --shot list`, group interface (page-skim, deck-deal, type-and-filter, theme-sweep, strip-away and others).
+
+**Can it be read?** `node scripts/textfit.mjs film.html --ignore ".caption"` steps through the film and refuses words that leave before they can be read, run off the frame or are cut by their own box.
+
+From video-shotcraft (Apache-2.0) and motionforge (MIT), in our own words.
 
 ## Tested
 
