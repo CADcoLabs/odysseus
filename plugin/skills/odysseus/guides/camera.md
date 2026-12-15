@@ -41,7 +41,7 @@ If you cannot say why you chose any one of them, choose the plainest: eye level,
 | EWS | A person tiny in a big place | Where we are, loneliness, scale | `extreme-wide-shot`, `establishing-shot` |
 | WS | Whole body and the room | Geography, comedy, action | `wide-shot` |
 | FS | Head to feet | Walk, clothes, posture | `full-shot` |
-| MFS | Knees up | Two people standing, westerns | `medium-full-shot` |
+| MFS | Knees up; the cowboy shot cuts at mid-thigh, holster in frame | Two people standing, westerns, a stand-off | `medium-full-shot` |
 | MS | Waist up | Talk, gestures, explainers with a host | `medium-shot` |
 | MCU | Chest up | Interviews, talking heads | `medium-close-up` |
 | CU | Face | Feeling, the line that matters | `close-up-shot` |
