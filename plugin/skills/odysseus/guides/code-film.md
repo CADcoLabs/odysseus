@@ -8,6 +8,10 @@ node scripts/make.mjs --code script.txt --style <slug> --shape 9:16 --bpm 120 --
 
 This writes one prompt from a board script. Each SEE/HEAR/TEXT block becomes a scene with its own times. With `--bpm`, every scene is rounded to whole bars. Fill in each `[YOU: ...]` and paste the prompt to the model in one go. Then record the page frame by frame (HyperFrames, `guides/tools/hyperframes.md`, or a browser recording), and edit, add sound and finish it like any other shot.
 
+<!-- contents -->
+**Contents:** What the good ones have in common · The working loop · Recording without surprises · A film from a real page · Tested · Kinetic type that moves · Fits with the rest of the road
+<!-- /contents -->
+
 ## What the good ones have in common
 
 This list comes from reading the 703 prompts collected in [awesome-opus5-5-videos](https://github.com/yihui-dev/awesome-opus5-5-videos) (MIT, December 2026):
@@ -55,6 +59,7 @@ How to work while a film is made in code, as opposed to what the film should loo
 - No blank gap over 0.3 s between scenes.
 - Give temp folders the time and process id in their names, and run batch renders one at a time (two at most).
 - Check frame 0 and the last frame of every render.
+- **Every frame from t alone.** Before the full render, `node scripts/purecheck.mjs film.html` plays the film in order, then jumps cold to the same frames and fails when one differs. A page that keeps a counter, moves a list a step per draw or reads the clock looks right played once, and breaks when a render restarts in pieces or one range is fixed. Idea from raea's frame-pure check.
 
 From huashu-design (MIT)
 
