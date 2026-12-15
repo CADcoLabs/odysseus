@@ -81,6 +81,14 @@ From video-shotcraft (Apache-2.0) and motionforge (MIT), in our own words.
 
 A 16 s, 9:16 film about Chekhov's gun (kinetic type, 120 BPM) went from script to a clean frame audit in one sitting: `make.mjs --code` wrote the prompt, the film was one HTML file drawn from render(t), and a Playwright script recorded it frame by frame into an MP4. Three faults the test found are fixed in the writer: [PLANT]/[PAYOFF] marks leaked into the voice lines and padded the timing, thin library styles gave an empty design system (it now adds the palette measured from the style's picture, its signature move and its avoid list), and a figure made only of the material did not read (the readable-figures rule). The delivery gate then caught dead holds (half a second with nothing moving), so the prompt now asks for movement on every beat. Check a strip of frames before the full recording: that is where all three showed.
 
+## Particles
+
+Sparks, smoke, fire, dust, snow, rain, confetti and magic trails come from Proton, bundled in `vendor/proton` (MIT). Copy `proton.web.min.js` and `particles.js` beside film.html. `Particles(build, { width, height, seed, fps })` runs Proton on a fixed step with a seeded random and replays from 0 when a frame is asked out of order, so the same t always gives the same picture: preview, render and a cold seek agree. Draw the particles last, over the frame: `ctx.drawImage(sparks.at(t), 0, 0)`. The usage and a full emitter are at the top of `particles.js`.
+
+- One `Particles` per effect; a burst that starts mid-film is its own `Particles`, asked only while it is on screen, with t counted from its start.
+- Keep the counts honest: a few hundred particles at 60 steps a second replays fast; thousands replayed from 0 on every cold frame are slow. Render in order and only seeks pay the replay.
+- Never Math.random or the clock in the build function outside Proton: the seed only covers what runs inside it.
+
 ## Kinetic type that moves
 
 From scenario-labs/skills (MIT).

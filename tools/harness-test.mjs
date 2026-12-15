@@ -1042,6 +1042,24 @@ spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', \`aevalsrc=\${e}:
   T('team: in make, free renders may run side by side after the pilot; paid shots stay one at a time with the price checked', () => /pilot/i.test(mk.out) && /one at a time/i.test(mk.out) && /spend\.mjs/.test(mk.out));
 }
 { // the playable route: a game brief whose every line is checked by pressing keys in a headless browser, and real play recorded for the trailer
+  // Proton particles (vendor/proton): the same picture for the same t, in order or cold
+  {
+    const { findBrowser: fb, open: ob, fileUrl: fu } = await import(new URL('../plugin/skills/odysseus/scripts/browser.mjs', import.meta.url));
+    if (!fb()) console.log('ok   particles: skipped, no Chrome, Edge or Chromium on this machine');
+    else {
+      const pd = path.join(root, 'particles'); fs.mkdirSync(pd, { recursive: true });
+      for (const f of ['proton.web.min.js', 'particles.js']) fs.copyFileSync(path.join(skill, 'vendor', 'proton', f), path.join(pd, f));
+      fs.writeFileSync(path.join(pd, 'film.html'), `<!DOCTYPE html><meta charset="utf-8"><canvas width="320" height="180"></canvas><script src="proton.web.min.js"></script><script src="particles.js"></script><script>
+const c=document.querySelector('canvas'),x=c.getContext('2d');
+const P=Particles((p,Pr,cv)=>{const e=new Pr.Emitter();e.rate=new Pr.Rate(new Pr.Span(4,8),0.05);e.addInitialize(new Pr.Radius(2,6));e.addInitialize(new Pr.Life(0.6,1.2));e.addInitialize(new Pr.Velocity(new Pr.Span(2,4),new Pr.Span(0,40,true),'polar'));e.addBehaviour(new Pr.Color('#ffd27a','#ff4a1c'));e.addBehaviour(new Pr.Alpha(1,0));e.p.x=160;e.p.y=120;e.emit();p.addEmitter(e);p.addRenderer(new Pr.CanvasRenderer(cv));},{width:320,height:180,seed:7});
+window.film={seconds:3,ready:Promise.resolve(),draw(t){x.fillStyle='#123';x.fillRect(0,0,320,180);x.drawImage(P.at(t),0,0);}};
+window.sig=()=>{const d=x.getImageData(0,0,320,180).data;let h=0,l=0;for(let i=0;i<d.length;i+=4){h=(h*31+d[i])|0;if(d[i]>120)l++}return h+':'+l};
+</script>`);
+      let r = {}; try { const b = await ob(fu(path.join(pd, 'film.html')), 320, 180); r.seq = await b.run('(()=>{for(let f=0;f<=60;f++)film.draw(f/30);return sig()})()'); r.cold = await b.run('(()=>{film.draw(1.5);film.draw(2);return sig()})()'); await b.close(); } catch (e) { r.err = String(e.message || e); }
+      const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+      T('particles: Proton draws the same frame at 2 s in order and after a cold seek, and the sparks are there', () => !r.err && r.seq === r.cold && +String(r.seq).split(':')[1] > 50);
+    }
+  }
   const { findBrowser } = await import(new URL('../plugin/skills/odysseus/scripts/browser.mjs', import.meta.url));
   if (!findBrowser()) console.log('ok   play: skipped, no Chrome, Edge or Chromium on this machine');
   else {
