@@ -45,6 +45,12 @@ From safest to riskiest:
 ## People and voices
 
 - **Anyone you can recognise** in your footage, filmed for your video, signs a release: their name, what they agreed to, where it may be shown, the date. A phone note with their written "yes" is better than nothing; a signed form is better.
+- **The Consent cell** is read by `rights.mjs --check` and by every tool that uses a face or a voice, all in the same way. Write `yes, 2026-12-01`, the day they agreed, or `invented` for a made-up person.
+  - You may add how (signed release, email, by phone, on file), a link, what it covers (face only, this film only) and an end (until 30 June 2027).
+  - "Email", "written" and "release" need a date, or a yes, with them.
+  - A yes that names what it covers covers only that. "yes, face", "yes, photo" or "signed release, face and photo" is no yes for their voice; "yes, voice" is no yes for their face. A plain yes, or one that names both, "all uses" or "everything", covers both.
+  - An unknown word, a condition ("yes if", "once") or an end date it cannot read makes the answer unclear, and that is never a yes. Notes go in another column.
+  - A yes past its end date counts as no.
 - **Crowds in public** are usually fine to film in many countries; a person who is the subject of a shot is not a crowd.
 - **Children:** a parent or guardian signs. YouTube asks whether a video is made for kids; answer it truthfully (`--disclose`).
 - **Cloned voices and faces:** only your own, or a person's who agreed in writing to that use. Never a real person's voice or face made to say what they did not say, even as a joke, unless it is plain parody that no one could take as real, and the platform labels allow it.

@@ -232,7 +232,7 @@ export function signerMotion(f, crop) {
 const stillRuns = (per, least = 6) => { const L = []; let a = -1; per.concat([9]).forEach((v, i) => { if (v < 0.12) { if (a < 0) a = i } else { if (a >= 0 && i - a >= least) L.push([a, i]); a = -1 } }); return L };
 function approvedBy(f) { // a Deaf signer's yes to this signing, on the rights sheet
   if (!f['approved-by']) return null; const a = answerOf(f.project, f['approved-by']);
-  if (a.says !== 'yes' || !a.rows.some(r => r.cells.some(x => x !== r.name && /\bdeaf\b/i.test(x)))) fail(`${f['approved-by']} has no row in ${path.join(f.project, 'rights.md')} that approves this signing: under People and voices write | ${f['approved-by']} | Deaf signer, watched the signing in this film | yes, <date> |. Only write it once they have watched it and said yes`, 2);
+  if (a.says !== 'yes' || !a.rows.some(r => r.cells.some(x => x !== r.name && /\bdeaf\b/i.test(x)))) fail(`${f['approved-by']} has no row in ${path.join(f.project, 'rights.md')} that approves this signing: under People and voices write | ${f['approved-by']} | Deaf signer, watched the signing in this film | yes, 2026-12-01 |. Only write it once they have watched it and said yes`, 2);
   return f['approved-by'];
 }
 const SIGN = ['signer', 'kind', 'who', 'project', 'out', 'size', 'standard', 'side', 'layout', 'captions', 'keep', 'crop', 'key', 'similarity', 'blend', 'matte', 'offset', 'hold', 'looked', 'approved-by', 'draft'];

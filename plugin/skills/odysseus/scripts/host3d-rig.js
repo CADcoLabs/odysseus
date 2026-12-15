@@ -18,7 +18,8 @@ const chain = side => FINGERS.map(f => (f === 'Thumb' ? ['Metacarpal', 'Proximal
 
 // the solver: rest = { bone: Vector3 } in a space where the host faces +z; give it a pose, get each bone's turn from its
 // rest (quaternion in that space, before its parent's turn) and where every joint ends up
-export function makeSolver(THREE, rest) {
+// stiff: limbs like blocks, the elbow bends only where the pose cannot do without it
+export function makeSolver(THREE, rest, stiff = false) {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), has = b => !!rest[b];
   const up = b => { let p = PARENT[b]; while (p && !has(p)) p = PARENT[p]; return p };
   const bones = ORDER.filter(has), n = {}, W = {}, P = {}; for (const b of bones) { n[b] = Q(); W[b] = Q(); P[b] = V() }
@@ -62,24 +63,27 @@ export function makeSolver(THREE, rest) {
   }
   // view: what the lens sees { d: its distance, side: half the width at distance 1 with the margin off, low: the bottom edge }.
   // A gesture that would leave the frame folds: the hand comes in and forward, the fingers turn to the lens, the elbow drops.
+  // A view may also have x0, turn and cam (the host's place, its turn and the camera's place), and lo and hi (its own part of
+  // the picture, -1 to 1). Several views: the hands stay inside all of them, so a cut never moves them.
   function reach(k, p, base, chin, view) {
     const L = arm[k], s = k === 'L' ? 1 : -1, H = hand[k], trunk = up(L.a), Wc = W[spine[spine.length - 1]] || W[trunk] || I, len = L.l0 + L.l1;
     n[L.a].identity(); place(L.a); const S = P[L.a].clone(), dir = v => V(s * v[0], v[1], v[2]).applyQuaternion(Wc);
     const raw = p.arms[k], fold = q => q ? { ...raw, p: [raw.p[0] * (1 - q) - 0.25 * q, raw.p[1] - 0.04 * q, raw.p[2] + 0.3 * q * Math.abs(raw.p[0])], f: [raw.f[0] * (1 - q) - 0.3 * q, raw.f[1], raw.f[2] + 0.8 * q * Math.abs(raw.f[0])], e: [raw.e[0] * (1 - q), raw.e[1] - 0.8 * q, raw.e[2]] } : raw;
     const bent = a => {
     const T = S.clone().add(dir(a.p).multiplyScalar(len)); if (a.chin > 0 && chin && has('head')) { const C = chin.clone().sub(rest.head).applyQuaternion(W.head).add(P.head).add(dir([a.p[0], a.p[1] * 1.1, 0.1]).multiplyScalar(len)); T.lerp(C, a.chin) }
-    const d = T.clone().sub(S); let D = d.length(); const far = len * 0.985, near = Math.abs(L.l0 - L.l1) + len * 0.08; if (D > far) { D = far } if (D < near) D = near; d.normalize(); T.copy(S).addScaledVector(d, D);
+    const d = T.clone().sub(S); let D = d.length(); const far = len * 0.985; if (stiff) { const b = a.b || 0; D += (Math.max(D, far * 0.98) - D) * (1 - b) } const near = Math.abs(L.l0 - L.l1) + len * 0.08; if (D > far) { D = far } if (D < near) D = near; d.normalize(); T.copy(S).addScaledVector(d, D);
     const pole = orth(dir(a.e), d), ca = clamp((L.l0 * L.l0 + D * D - L.l1 * L.l1) / (2 * L.l0 * D), -1, 1), E = S.clone().addScaledVector(d, L.l0 * ca).addScaledVector(pole, L.l0 * Math.sqrt(1 - ca * ca)); return { a, T, E, pole } };
     let g = bent(raw);
     if (view) {
-      const at = (v, pad) => { const low = smooth((view.low - 0.03 - v.y) / 0.1); return (Math.abs(v.x) + pad) / ((view.d - v.z) * view.side * (1 + 2.5 * low)) };
-      const spread = g => { const f = dir(g.a.f).normalize(), w = V().crossVectors(f, orth(dir(g.a.n), f)), h = H.len; let r = Math.max(at(g.E, len * 0.1), at(g.T.clone().addScaledVector(f, h), h * 0.12)); for (const z of [-0.42, 0.42]) r = Math.max(r, at(g.T.clone().addScaledVector(f, h * 0.5).addScaledVector(w, h * z), 0)); return r };
+      const views = (Array.isArray(view) ? view : [view]).map(q => { const lo = q.lo ?? -1, hi = q.hi ?? 1, a = q.turn || 0; return { ...q, x0: (q.x0 || 0) - (q.cam || 0), c: Math.cos(a), s: Math.sin(a), mid: (lo + hi) / 2, half: (hi - lo) / 2 } });
+      const at = (v, pad) => { let r = 0; for (const q of views) { const low = smooth((q.low - 0.03 - v.y) / 0.1), w = (q.d - (v.z * q.c - v.x * q.s)) * q.side; r = Math.max(r, (Math.abs((q.x0 + v.x * q.c + v.z * q.s) / w - q.mid) + pad / w) / (q.half * (1 + 2.5 * low))) } return r };
+      const spread = g => { const f = dir(g.a.f).normalize(), w = V().crossVectors(f, orth(dir(g.a.n), f)), h = H.len; let r = Math.max(at(g.E, len * 0.1), at(g.T.clone().addScaledVector(f, h), h * 0.12)); for (const z of stiff ? [-0.7, 0.7] : [-0.42, 0.42]) r = Math.max(r, at(g.T.clone().addScaledVector(f, h * 0.5).addScaledVector(w, h * z), 0)); return r };
       const r0 = spread(g), knee = 0.82; if (r0 > knee) { const want = knee + (1 - knee) * (1 - Math.exp((knee - r0) / (1 - knee))); let lo = 0, hi = 1; for (let i = 0; i < 16; i++) { const q = (lo + hi) / 2; if (spread(bent(fold(q))) > want) lo = q; else hi = q } g = bent(fold(hi)) } }
     const { a, T, E, pole } = g;
     const u = E.clone().sub(S).normalize(), v = T.clone().sub(E).normalize(), bend = pole.clone().negate(), b1 = orth(bend, u), N = V().crossVectors(u, b1);
     const Wu = basis(u, b1, Q()).multiply(L.r0), Wl = basis(v, V().crossVectors(N, v), Q()).multiply(L.r1), f = dir(a.f).normalize(), pal = orth(dir(a.n), f), Wh = basis(f, pal, Q()).multiply(H.r);
-    { // half of the wrist's twist goes into the forearm, as skin does
-      const r = Wl.clone().invert().multiply(Wh); const t = r.x * L.u1.x + r.y * L.u1.y + r.z * L.u1.z; let g = 2 * Math.atan2(t, r.w); if (g > Math.PI) g -= 2 * Math.PI; if (g < -Math.PI) g += 2 * Math.PI; Wl.multiply(q1.setFromAxisAngle(L.u1, clamp(g, -2, 2) * 0.55)) }
+    { // half of the wrist's twist goes into the forearm, as skin does (a block on a hinge keeps its sides straight)
+      const r = Wl.clone().invert().multiply(Wh); const t = r.x * L.u1.x + r.y * L.u1.y + r.z * L.u1.z; let g = 2 * Math.atan2(t, r.w); if (g > Math.PI) g -= 2 * Math.PI; if (g < -Math.PI) g += 2 * Math.PI; Wl.multiply(q1.setFromAxisAngle(L.u1, clamp(g, -2, 2) * (stiff ? 0 : 0.55))) }
     const set = (b, w) => { const pr = up(b); n[b].copy(W[pr] || I).invert().multiply(w) };
     set(L.a, Wu); if (base && base[L.a]) { q2.copy(n[L.a]); n[L.a].copy(base[L.a]).slerp(q2, a.g || 0) } place(L.a);
     set(L.b, Wl); if (base && base[L.b]) { q2.copy(W[L.a]).invert(); n[L.b].copy(base[L.b]).slerp(Wu.clone().invert().multiply(Wl), a.g || 0) } place(L.b);
@@ -228,10 +232,10 @@ export async function loadHost(THREE, gltf, o = {}) {
     if (vrm ? vrm.look.type !== 'expression' : true) for (const b in eyeQ) { const deg = 180 / Math.PI, L = vrm && vrm.look, out = (b === 'leftEye') === (ex0 > 0), lim = (a, v) => a ? clamp(Math.abs(v) * deg / a[0]) * a[1] / deg * Math.sign(v) : v * 0.8; const yaw = L ? lim(out ? L.out : L.in, ex0) : ex0 * 0.85, pit = L ? lim(ey0 > 0 ? L.up : L.down, ey0) : ey0 * 0.8; qa.setFromEuler(eu.set(-pit, yaw, 0, 'YXZ')); nodes[bones[b]].quaternion.copy(QP[b]).multiply(qa).multiply(Q0[b]) }
   }
   const hh = rest.hips ? rest.hips.y : 0.9;
-  function pose(p, base, view) {
+  function pose(p, base, view, light) { // light: the bones only, for the steps between two pictures
     if (solver) { if (base) for (const s of ['L', 'R']) p.arms[s].g = smooth((p.arms[s].w - 0.6) / 0.4); const r = solver.solve(p, { base, chin, view }); for (const b of solver.bones) { if (b === 'leftEye' || b === 'rightEye' || b === 'jaw') continue; nodes[bones[b]].quaternion.copy(QP[b]).multiply(r.n[b]).multiply(Q0[b]) } if (hipsLocal) nodes[bones.hips].position.copy(v3.copy(rest.hips).add(r.hips).applyMatrix4(hipsInv)) }
     if (!rest.hips) { root.rotation.set(p.spine.rx * 0.5 + (rest.head ? 0 : p.head.rx * 0.4), (p.spine.ry + (rest.head ? 0 : p.head.ry)) * 0.6, (p.spine.rz + (rest.head ? 0 : p.head.rz * 0.5)) * 0.5) }
-    faceTo(p); ties.apply();
+    if (!light) faceTo(p); ties.apply();
   }
   const found = { mode, constraints: ties.count, springs: springs ? springs.count : 0, arms: !!(solver && rest.leftHand), legs: !!(solver && rest.leftFoot) };
   return { root, solver, chin, pose, found, springs, hipsHeight: hh, marks: { top, eye: eyeY, chin: chin.y, hips: rest.hips ? rest.hips.y : top * 0.5, half: Math.max(0.2, (rest.leftUpperArm ? Math.abs(rest.leftUpperArm.x - rest.rightUpperArm.x) / 2 : (box.max.x - box.min.x) / 2)), width: box.max.x - box.min.x, arm: solver ? solver.armLen : 0, headHalf: (top - headY) * 0.55 }, toon: !!vrm };

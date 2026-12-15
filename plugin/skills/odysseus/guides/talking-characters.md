@@ -52,14 +52,22 @@ Give it words. Measured on two English computer voices and four short texts (202
 - **Five ready characters,** Odysseus's own: Odile (ink), Bram (flat), Fennel the fox (cut paper), Wren (grain) and Moss the creature (soft). Each works in all five looks. `puppet.mjs cast` lists them with their poses and feelings.
 - **Your own character, in layers:** a folder of PNG or SVG parts named by what they are (face, eye_l, pupil_l, arm_r, mouth_A). `puppet.mjs rig layers/ --out rig/` says what is missing. This gives the most movement.
 - **One flat drawing:** `puppet.mjs rig drawing.png --out rig/`, facing front, mouth drawn shut. It can talk, blink and tilt; it cannot raise a hand or look sideways. The boxes it guesses for head, eyes and mouth are only a start: open `boxes.svg`, and give `--boxes` when one is off.
-- **Two hosts:** `puppet.mjs talk --left wren --right bram --left-mouth a.json --right-mouth b.json`. The one listening looks, nods and reacts.
+- **Split one drawing into parts:** `puppet.mjs split drawing.png --out layers/` cuts face, hair, eyes, brows, mouth and body by colour, fills the holes behind them and rigs them, so the head turns and the eyes look. It cannot separate arms, glasses or hats, and it lists what still needs repainting in `look/repaint.svg`.
+- **A mascot from an outline:** `puppet.mjs rig outline.svg --eyes eyes.json` gives one closed outline drawn eyes, a mouth, blinks and a springy body. Its head turn is only the face sliding across.
+- **Two hosts:** `puppet.mjs talk --left wren --right bram --left-mouth a.json --right-mouth b.json`. The one listening looks, nods and reacts. `--framing heads` puts two heads in the lower corners with the line as a caption, Japanese included.
+- **A whole episode:** `puppet.mjs episode dialogue.txt --left wren --right bram --out ep/` reads lines like `WREN: ...` and makes both mouths on one clock, the joined voice and the film. It needs a voice file per line, or `--voices computer` (both hosts then share one voice, pitched apart).
+- **A model sheet:** `puppet.mjs sheet --who wren --out sheet.png`: head turns, feelings, mouths and poses. No back view.
+- **Acting by hand:** the `--interactive` page has a timeline to add, move and delete pose, feeling and look cues, then save `performance.json`.
 - **Over another film:** `--background transparent`, then `puppet.mjs alpha film.html --out over.webm` (or `.mov` for an editor).
 
 ## The 3D host
 
 `node scripts/host3d.mjs make --who marlo --mouth mouth.json --voice voice.wav --set studio --framing half --size 1080x1920 --out host/`
 
-- **Marlo and Juno** are Odysseus's own characters, free to use in any film. Sets: studio, stage, room, and flat green to key out.
+- **Four ready hosts,** Odysseus's own, free to use in any film: Marlo and Juno (soft vinyl toys), Cobb and Dot (blocky, with square heads and stiff limbs). Sets: studio, stage, room, and flat green to key out.
+- **Two hosts:** `host3d.mjs talk --left marlo --right cobb --left-mouth a.json --right-mouth b.json --cuts yes` cuts from the wide shot to whoever speaks, each kept on their own side. The other one listens.
+- **Live, for a stream:** `host3d.mjs live --who cobb` opens on this computer only, with a page for OBS on a clear or green background. The mouth follows the microphone; `--track vmc` or `openseeface` takes the face from a tracker that is already running. Not yet tried with a real tracker, OBS or a person at a microphone. Its lips are rougher than in a film.
+- **Time to film** (a busy PC, 1080p, 2026-12-11): 21 s took about a minute with `FILM_GPU=1`, and about 11 minutes without a graphics card.
 - **Your own model:** run `host3d.mjs inspect model.vrm` first. It prints the licence its author wrote into it and warns when that forbids a film.
 - Hands stay inside the frame in every gesture, in vertical too.
 - **Your own face** can drive it: guides/local-ai.md, "Your own face drives a character".

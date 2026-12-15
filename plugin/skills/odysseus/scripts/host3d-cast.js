@@ -104,7 +104,7 @@ export function buildHost(THREE, id) {
     const y0 = HEAD.y + 0.192, f = surf(0, 0.14) + 0.016; lock(0.12, 0.2, 0.06, 0.2, y0 - 0.01, f - 0.062, 0.62, 0.5, -0.1); lock(0.14, 0.21, 0.064, 0.125, y0 + 0.018, f - 0.026, 0.72, 0.26, -0.16); lock(0.15, 0.22, 0.068, 0.02, y0 + 0.028, f - 0.008, 0.86, 0.04, -0.18); lock(0.15, 0.21, 0.068, -0.085, y0 + 0.02, f - 0.012, 0.96, -0.16, -0.16); lock(0.13, 0.18, 0.06, -0.18, y0 - 0.008, f - 0.05, 0.8, -0.45, -0.1);
   }
   const dangles = []; // things that swing: { o, from, k (pull), d (damping), g (how much the head's push counts), max }
-  if (hoodie) dangles.push({ o: pivot, k: 190, d: 9, g: 0.35, max: 0.09 });
+  if (hoodie) dangles.push({ o: pivot, flip: true, k: 190, d: 9, g: 0.35, max: 0.09 });
   else {
     for (const k of [1, -1]) { const o = new THREE.Group(); o.position.set(k * 0.272, HEAD.y + 0.02, 0.085); H.add(o); const m = put(blob(0.085, 0.27, 0.13, 2.4, 14, v => { const u = v.y / 0.135; v.x *= 1 - 0.22 * smooth(-u); v.z *= 1 - 0.25 * smooth(-u); v.x -= k * 0.03 * u * u }), M.hair, o, 0, -0.09, 0); m.rotation.y = -k * 0.15; dangles.push({ o, k: 70, d: 5.5, g: 0.9, max: 0.28, side: k }) }
     const tie = new THREE.Group(); tie.position.set(0.1, HEAD.y + 0.262, -0.1); tie.rotation.z = -0.45; H.add(tie); put(new THREE.TorusGeometry(0.036, 0.014, 10, 24), vinyl(C.shoe, 0.6), tie, 0, 0.012, 0).rotation.x = Math.PI / 2; let par = tie; for (let i = 0; i < 3; i++) { const o = new THREE.Group(); o.position.set(i ? 0.012 : 0, i ? 0.068 - i * 0.018 : 0.016, 0); par.add(o); put(blob([0.115, 0.125, 0.085][i], [0.12, 0.12, 0.12][i], [0.11, 0.115, 0.075][i], 2.3, 12), M.hair, o, [0, 0.008, 0.012][i], [0.045, 0.04, 0.03][i], 0); o.rotation.z = [-0.2, -0.75, -0.85][i]; o.userData.z = o.rotation.z; dangles.push({ o, k: 85 - i * 14, d: 5, g: 0.7, max: 0.3, rest: o.rotation.z }); par = o }
@@ -151,19 +151,23 @@ export function buildHost(THREE, id) {
   // ---------- moving it ----------
   const solver = makeSolver(THREE, rest), tmp = V(0, 0, 0), q = new THREE.Quaternion();
   const chin = V(0, B.head[1] + HEAD.y - HEAD.h / 2 + 0.02, HEAD.d / 2 - 0.06);
-  function pose(p, base, view) {
+  function pose(p, base, view, light) { // light: the bones only, for the steps between two pictures
     if (base) for (const s of ['L', 'R']) p.arms[s].g = smooth((p.arms[s].w - 0.6) / 0.4);
-    const r = solver.solve(p, { base, chin, view }); for (const b of solver.bones) bones[b].quaternion.copy(r.n[b]); bones.hips.position.copy(rest.hips).add(r.hips);
+    const r = solver.solve(p, { base, chin, view }); for (const b of solver.bones) bones[b].quaternion.copy(r.n[b]); bones.hips.position.copy(rest.hips).add(r.hips); if (light) return;
     const k = 1 + 0.012 * p.air; for (const s of softs) { const a = s.g.attributes.position, n = s.g.attributes.normal, P0 = r.P.hips, W0 = r.W.hips, P1 = r.P.chest, W1 = r.W.chest, v0 = V(0, 0, 0), v1 = V(0, 0, 0); for (let i = 0; i < s.w.length; i++) { const w2 = s.w[i], x = s.p[i * 3], y = s.p[i * 3 + 1], z = s.p[i * 3 + 2] * (1 + (k - 1) * w2 * 1.6); v0.set(x, y, z).sub(rest.hips).applyQuaternion(W0).add(P0); v1.set(x * (1 + (k - 1) * w2), y, z).sub(rest.chest).applyQuaternion(W1).add(P1); v0.lerp(v1, w2); a.setXYZ(i, v0.x, v0.y, v0.z); v0.set(s.n[i * 3], s.n[i * 3 + 1], s.n[i * 3 + 2]); v1.copy(v0).applyQuaternion(W1); v0.applyQuaternion(W0).lerp(v1, w2).normalize(); n.setXYZ(i, v0.x, v0.y, v0.z) } a.needsUpdate = n.needsUpdate = true }
     for (const t of tubes) { const L = t.s === 'left', S = t.arm ? ['UpperArm', 'LowerArm', 'Hand'] : ['UpperLeg', 'LowerLeg', 'Foot'], A = r.P[t.s + S[0]].clone(), E = r.P[t.s + S[1]], W = r.P[t.s + S[2]].clone(), N2 = (t.arm ? r.elbows : r.knees)[L ? 'L' : 'R']; if (t.arm) A.addScaledVector(tmp.set(L ? -1 : 1, 0, 0).applyQuaternion(r.W.chest), 0.058).addScaledVector(tmp.set(0, -1, 0).applyQuaternion(r.W.chest), 0.004); else W.y -= 0.012; bend(t.T, A, E, W, N2 ? N2.hinge : V(0, 0, 1), t.arm ? 0.075 : 0.06) }
     const turn = p.hips.ry + p.spine.ry + p.head.ry, nodd = p.hips.rx + p.spine.rx + p.head.rx; drawFace(p, clamp(p.gaze.x - turn, -0.6, 0.6), clamp(p.gaze.y + nodd, -0.45, 0.45));
   }
-  // hair, cords: each is a small pendulum pushed by how its root moves
-  const st = dangles.map(() => ({ x: 0, z: 0, vx: 0, vz: 0, p: V(0, 0, 0), v: V(0, 0, 0) })), pw = V(0, 0, 0);
-  const springs = { count: dangles.length,
-    reset() { root.updateMatrixWorld(true); dangles.forEach((d, i) => { Object.assign(st[i], { x: 0, z: 0, vx: 0, vz: 0 }); d.o.parent.localToWorld(st[i].p.copy(d.o.position)); st[i].v.set(0, 0, 0) }) },
-    move(dt) { root.updateMatrixWorld(true); dangles.forEach((d, i) => { const s = st[i]; d.o.parent.localToWorld(pw.copy(d.o.position)); const vx = (pw.x - s.p.x) / dt, vz = (pw.z - s.p.z) / dt, vy = (pw.y - s.p.y) / dt, ax = (vx - s.v.x) / dt, az = (vz - s.v.z) / dt, ay = (vy - s.v.y) / dt; s.p.copy(pw); s.v.set(vx, vy, vz); const push = d.g * 7; s.vz += (-d.k * s.z - d.d * s.vz - push * clamp(ax, -9, 9) + (d.side || (d.rest !== undefined ? 1 : 0)) * push * 0.35 * clamp(ay, -9, 9)) * dt; s.vx += (-d.k * s.x - d.d * s.vx + push * clamp(az, -9, 9)) * dt; s.x = clamp(s.x + s.vx * dt, -d.max, d.max); s.z = clamp(s.z + s.vz * dt, -d.max, d.max) }) },
-    show() { const e = new THREE.Euler(), hq = q; dangles.forEach((d, i) => { const s = st[i]; d.o.rotation.set(s.x, 0, (d.rest || 0) + (d.o === pivot ? -s.z : s.z)); if (d.body || d.side) { d.o.parent.getWorldQuaternion(hq); e.setFromQuaternion(hq, 'YXZ'); d.o.rotation.x -= e.x * 0.75; d.o.rotation.z -= e.z * 0.75 } }) },
-    save: () => Float64Array.from(st.flatMap(s => [s.x, s.z, s.vx, s.vz, ...s.p.toArray(), ...s.v.toArray()])), load: a => st.forEach((s, i) => { const k = i * 10; s.x = a[k]; s.z = a[k + 1]; s.vx = a[k + 2]; s.vz = a[k + 3]; s.p.fromArray(a, k + 4); s.v.fromArray(a, k + 7) }) };
+  const springs = makeDangles(THREE, root, dangles);
   return { root, solver, chin, pose, springs, hipsHeight: B.hips[1], found: { mode: 'drawn', springs: dangles.length, arms: true, legs: true }, marks: { top: B.head[1] + HEAD.y + HEAD.h / 2 + (hoodie ? 0.115 : 0.1), eye: B.head[1] + HEAD.y + EY, chin: chin.y, hips: B.hips[1], half: 0.3, width: 0.62, arm: solver.armLen, headHalf: 0.29 }, toon: false };
+}
+// hair, cords: each is a small pendulum pushed by how its root moves
+export function makeDangles(THREE, root, dangles) {
+  const V = (x, y, z) => new THREE.Vector3(x, y, z), st = dangles.map(() => ({ x: 0, z: 0, vx: 0, vz: 0, p: V(0, 0, 0), v: V(0, 0, 0) })), pw = V(0, 0, 0);
+  return { count: dangles.length,
+    reset() { for (const s of st) Object.assign(s, { x: 0, z: 0, vx: 0, vz: 0 }); this.show(); root.updateMatrixWorld(true); dangles.forEach((d, i) => { d.o.parent.localToWorld(st[i].p.copy(d.o.position)); st[i].v.set(0, 0, 0) }) },
+    move(dt) { this.show(); root.updateMatrixWorld(true); // one may hang on another: its place comes from the springs, not from the last picture
+      dangles.forEach((d, i) => { const s = st[i]; d.o.parent.localToWorld(pw.copy(d.o.position)); const vx = (pw.x - s.p.x) / dt, vz = (pw.z - s.p.z) / dt, vy = (pw.y - s.p.y) / dt, ax = (vx - s.v.x) / dt, az = (vz - s.v.z) / dt, ay = (vy - s.v.y) / dt; s.p.copy(pw); s.v.set(vx, vy, vz); const push = d.g * 7; s.vz += (-d.k * s.z - d.d * s.vz - push * clamp(ax, -9, 9) + (d.side || (d.rest !== undefined ? 1 : 0)) * push * 0.35 * clamp(ay, -9, 9)) * dt; s.vx += (-d.k * s.x - d.d * s.vx + push * clamp(az, -9, 9)) * dt; s.x = clamp(s.x + s.vx * dt, -d.max, d.max); s.z = clamp(s.z + s.vz * dt, -d.max, d.max) }) },
+    show() { const e = new THREE.Euler(), hq = new THREE.Quaternion(); dangles.forEach((d, i) => { const s = st[i]; d.o.rotation.set(s.x, 0, (d.rest || 0) + (d.flip ? -s.z : s.z)); if (d.body || d.side) { d.o.parent.getWorldQuaternion(hq); e.setFromQuaternion(hq, 'YXZ'); d.o.rotation.x -= e.x * 0.75; d.o.rotation.z -= e.z * 0.75 } }) },
+    save: () => Float64Array.from(st.flatMap(s => [s.x, s.z, s.vx, s.vz, ...s.p.toArray(), ...s.v.toArray()])), load: a => st.forEach((s, i) => { const k = i * 10; s.x = a[k]; s.z = a[k + 1]; s.vx = a[k + 2]; s.vz = a[k + 3]; s.p.fromArray(a, k + 4); s.v.fromArray(a, k + 7) }) };
 }

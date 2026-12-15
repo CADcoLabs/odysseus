@@ -1,7 +1,8 @@
-# Notices for scripts/host3d.mjs and its parts (host3d-brain.js, host3d-rig.js, host3d-cast.js, host3d-stage.js)
+# Notices for scripts/host3d.mjs and its parts (host3d-brain.js, host3d-rig.js, host3d-cast.js, host3d-blocky.js, host3d-stage.js, host3d-live.js, host3d-server.js)
 
 No file of these projects is in this folder. Their code was read and parts were rewritten for this tool, so their notices
-are kept. No character model of anyone is bundled: the two built-in hosts are our own, modelled in code.
+are kept. No character model of anyone is bundled: the four built-in hosts are our own, modelled in code
+(the two blocky ones use no name, logo, proportion or face from any game).
 
 | Project | Version read | Used for | Licence |
 | --- | --- | --- | --- |
@@ -13,7 +14,9 @@ are kept. No character model of anyone is bundled: the two built-in hosts are ou
 | https://github.com/not-elm/bevy_vrm1 | 232f0db | reading VRM 0.x beside 1.0 | MIT (or Apache-2.0), Copyright (c) 2025 elm |
 | https://github.com/hackerlolord/roblox-shorts-skill-suite | 40da0cb | acting rules: stress, reaction, hold | MIT, Copyright (c) 2026 MyLisaAi and contributors |
 
-Ideas only, no code: https://github.com/AzPepoze/godot-vrm, https://github.com/olatunde85/3d-gen.
+Ideas only, no code: https://github.com/AzPepoze/godot-vrm, https://github.com/olatunde85/3d-gen (two who talk in one scene),
+https://github.com/lipku/LiveTalking (a live host for streams), https://github.com/erodozer/open-vt (a tracker that drives an avatar).
+The VMC messages and the OpenSeeFace packet are read by our own code, from their public descriptions.
 
 ## MIT License (the text each of the notices above belongs to)
 

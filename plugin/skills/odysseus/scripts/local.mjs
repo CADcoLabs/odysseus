@@ -16,7 +16,8 @@
 //        new words on the mouth of an existing clip: only the mouth box is replaced, the rest of the picture is the original (measured), the lips
 //        are measured with sync.mjs. $ODYSSEUS_RELIP can hold the command
 //   Both need the person's row in rights.md (a yes, or "invented"), and the voice's owner too: --voice-of, the same person unless said; stock = a computer or library voice.
-//   run, batch and sweep ask the same of any lip model and of any workflow that takes a picture or video together with a sound; --no-person yes says nobody is in it
+//   run, batch and sweep ask the same two questions of any lip model and of any workflow that feeds a picture or video and a sound to a model (a song laid on a finished
+//   film is not one); --no-person yes says nobody is in it
 //   node scripts/local.mjs sd --model <file> --prompt "..." --out still.png [--size 1024x1024] [--steps 20] [--seed 42] [--bin sd-cli.exe]
 // run talks to a ComfyUI that is already open (the app, or main.py); it never installs or downloads anything.
 // The workflow must be the API format: in ComfyUI, Workflow > Export (API). Every run writes local-run.json next to the
@@ -31,7 +32,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { answerOf, consented, rightsRows, SAYS_NO } from './lora.mjs';
+import { answerOf, consented, rightsRows, SAYS_NO, WRITE } from './lora.mjs';
 
 const GB = 1024 ** 3, gb = n => (n / GB).toFixed(1) + ' GB';
 const sh = (c, a, t = 15000) => spawnSync(c, a, { encoding: 'utf8', timeout: t });
@@ -419,7 +420,7 @@ async function swap(o) {
   if (!footageCleared(o.project, clip))
     throw Error(`${path.basename(clip)} is not in the rights sheet (${rights}) as your own or licensed footage. Recasting someone else's video breaks its copyright: add it under Assets with its licence first`);
   if (!o.who) throw Error('Say who is in the footage: --who "<their name>" (their consent must be in rights.md)');
-  if (!consented(o.project, o.who)) throw Error(`No consent for ${o.who} in ${rights}: the person in the footage must agree to being replaced. Add their row under People and voices`);
+  if (!consented(o.project, o.who)) throw Error(`No consent for ${o.who} in ${rights}: the person in the footage must agree to being replaced. Add their row under People and voices with their yes in Consent, like this: ${WRITE}`);
   if (o.as && !consented(o.project, o.as)) throw Error(`${o.as} is a real person: add their consent under People and voices before putting their likeness in the film`);
   const name = o.template || 'swap', t = loadTemplate(name), out = o.out || clip.replace(/(\.\w+)$/, '.swap$1'), work = out + '.shots', fps = Number(o.fps || probeClip(clip).fps || 25);
   const dur = Number(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', clip], { encoding: 'utf8' }).stdout), cuts = shotCuts(clip, Number(o.scene || 0.3));
@@ -586,8 +587,9 @@ function cloneGuard(o, g) {
   const fed = [...o.upload, ...(o.set || [])].filter(u => AUDIO.test(fileOf(u)));
   const refs = fed.filter(u => hasModel(g, VOICE_MODEL) || /^[^.=]+\.[^=]*(voice|speaker|ref|clone|prompt_audio)[^=]*=/i.test(u) || (o.voice && u.endsWith('=' + o.voice)));
   if (!refs.length) return;
-  if (!o.project || !o.who) throw Error('A cloned voice needs the speaker\'s consent: add --project <folder> --who "<their name>", with a row for them under People and voices in rights.md (yes, signed, written or email)');
-  if (!consented(o.project, o.who)) throw Error(`No consent for ${o.who} in ${path.join(o.project, 'rights.md')}: add a row for them under People and voices with their yes before cloning their voice`);
+  const who = o['voice-of'] || o.who;
+  if (!o.project || !who) throw Error(`A cloned voice needs the speaker's consent: add --project <folder> --who "<their name>", with a row for them under People and voices in rights.md whose Consent says: ${WRITE}`);
+  if (!consented(o.project, who)) throw Error(`No consent for ${who} in ${path.join(o.project, 'rights.md')}: a voice cloned from a recording is a real person's. Add a row for them under People and voices whose Consent says: ${WRITE}`);
 }
 // a take against its line: about 2.5 words a second unless --wps says otherwise
 function lengthCheck(o, files) {
@@ -615,39 +617,59 @@ function motionGuard(o, g) {
 }
 // models that make a face speak, by the names their ComfyUI nodes or model files carry. A second net: the first is what a workflow takes (below).
 // Names are split into words first (Frames2Video: frames2 video; WanS2VSampler: wan s2 v sampler), so part of another word never counts
-const LIP_MODEL = /latent ?sync|wav2 ?lip|\b\w*talk(er|ing)?\b|\b(ani|live|fantasy) ?portrait|\becho ?mimic|\bhallo ?\d?\b|lip ?sync|\bkey ?sync|\bsync ?labs|\bhedra\b|avatar ?(forcing|sampler|talk|video)|\b(stable|live|omni|video|long ?cat|kling|hunyuan|hey ?gen) ?(video ?)?avatar|long ?cat\b.*\b(avatar|audio|speech)|\bomni ?human|\bhey ?ge[mn]\b|\bjoy ?vasa|\bvasa\b|\bv ?express\b|\bmemo (?!note|text)\w|\bsonic (sampler|model|loader|run|process|image|diffusion|portrait|pre)|\bfloat (process|models?|advanced|sampler|inference)\b|\bhu ?mo\b/;
+const LIP_MODEL = /latent ?sync|wav2 ?lip|\b(?!\w*stalk)\w*talk(er|ing)?\b|\b(ani|live|fantasy|flash) ?portrait|\bpersona ?live|\bditto|\bgene ?face|\bface ?former|\ber ?ne ?rf\b|\becho ?mimic|\bhallo ?\d?\b|lip ?sync|\bkey ?sync|\bsync ?labs|\bhedra\b|avatar ?(forcing|sampler|talk|video)|\b(stable|live|omni|video|long ?cat|kling|hunyuan|hey ?gen) ?(video ?)?avatar|long ?cat\b.*\b(avatar|audio|speech)|\bomni ?human|\bhey ?ge[mn]\b|\bjoy ?vasa|\bvasa\b|\bv ?express\b|\bmemo (?!note|text)\w|\bsonic (sampler|model|loader|run|process|image|diffusion|portrait|pre)|\bfloat (process|models|advanced|sampler|inference)\b|\bload float model\b|\bhu ?mo\b/;
 // models that make a moving picture from a sound: a person speaking, or only a scene. These --no-person may open
 const SOUND_VIDEO = /\bovi\b|\bmova\b|(audio|sound|speech|voice) ?(image ?)?(to|2) ?video|(?<!phantom |transfer |subject |style )\bs2 ?v\b|\ba2 ?v\b/;
 const wordsOf = s => String(s).replace(/([a-z0-9])(?=[A-Z])|([A-Z])(?=[A-Z][a-z])/g, '$1$2 ').replace(/[^A-Za-z0-9]+/g, ' ').toLowerCase().trim();
-const namesIn = g => Object.values(g || {}).flatMap(n => [n?.class_type || '', ...Object.values(n?.inputs || {}).filter(x => typeof x === 'string' && /\.(safetensors|gguf|ckpt|pth?|bin|onnx|sft)$/i.test(x)).map(x => path.basename(x.replace(/\\/g, '/')).replace(/\.\w+$/, ''))]);
+// node class names and the model files they load; a LoRA's name is the maker's own words (beanstalk_style), so it is not read
+const namesIn = g => Object.values(g || {}).flatMap(n => [n?.class_type || '', ...(/lora/i.test(n?.class_type || '') ? [] : Object.entries(n?.inputs || {}).filter(([k, x]) => !/lora/i.test(k) && typeof x === 'string' && /\.(safetensors|gguf|ckpt|pth?|bin|onnx|sft)$/i.test(x)).map(([, x]) => path.basename(x.replace(/\\/g, '/')).replace(/\.\w+$/, '')))]);
 export const lipModel = g => namesIn(g).find(n => LIP_MODEL.test(wordsOf(n)) || SOUND_VIDEO.test(wordsOf(n)));
-// does a workflow take a picture or a video together with a sound? Read from its loaders, its file names, the template's slots and what this run sends
-const PICTURE = /\.(png|jpe?g|webp|bmp|tiff?)$/i, loads = (g, re) => Object.values(g || {}).some(n => { const w = wordsOf(n?.class_type || ''); return re.test(w) && /\b(load|loader|upload|input|record)\b|loader\b/.test(w) && !/\b(model|vae|encoder|checkpoint|clip|unet|lora)\b/.test(w) });
+// does a workflow give a model a picture or a video together with a sound? The sound is followed along the wires from its loader (or a speech node,
+// or any wire into an input named for sound) through the nodes that only work on sound. A song laid on the finished film by a save node drives no face;
+// a sound that reaches anything else does, and so does one whose wires cannot be read
+const PICTURE = /\.(png|jpe?g|webp|bmp|tiff?)$/i, INSIDE = /\b(model|models|vae|latents?|encoder|checkpoint|unet|lora)\b/;
+const loads = (g, re) => Object.values(g || {}).some(n => { const w = wordsOf(n?.class_type || ''); return re.test(w) && (/\b(load|loader|upload|input|record)\b|loader\b/.test(w) || /\bfrom (url|path|web|disk|base ?64)\b/.test(w)) && !INSIDE.test(w) });
+const SOUND = /\b(audios?|sounds?|voices?|speech|speaker|wavs?|music|song|tts|kokoro|chatterbox|xtts|cosy ?voice)\b/, SEEN = /\b(images?|videos?|frames?|pixels?|faces?|pictures?|photos?|portrait)\b/, JOIN = /^(vhs )?video combine\b|^(combine|create|save|preview) (video|webm|animated)/, HEARD = /^(save|preview|play) (audio|sound)/;
 export function takesFaceAndSound(g, slots = {}, sent = []) {
-  const files = [...sent, ...Object.values(g || {}).flatMap(n => Object.values(n?.inputs || {}).filter(x => typeof x === 'string'))], s = Object.keys(slots);
-  return (loads(g, /\b(audio|sound|voice|speech)/) || s.some(k => /^(audio|voice|speech|sound)$/.test(k)) || files.some(f => AUDIO.test(f) && !VIDEO.test(f)))
-    && (loads(g, /\b(image|images|video|picture|photo)/) || s.some(k => /^(image|video|ref|end|motion|still)$/.test(k)) || files.some(f => PICTURE.test(f) || VIDEO.test(f)));
+  const all = Object.entries(g || {}).map(([id, n]) => [id, wordsOf(n?.class_type || ''), Object.entries(n?.inputs || {})]), word = new Map(all.map(([id, w]) => [id, w])), s = Object.entries(slots);
+  const put = sent.map(u => [(/^([^.=]+)\.[^=]+=/.exec(u) || [])[1], fileOf(u) || u]), written = all.flatMap(([id, , I]) => I.filter(([, x]) => typeof x === 'string').map(([, x]) => [id, x])), files = [...put, ...written], isSound = f => AUDIO.test(f) && !VIDEO.test(f);
+  if (!(loads(g, /\b(image|images|video|picture|photo)/) || s.some(([k]) => /^(image|video|ref|end|motion|still)$/.test(k)) || files.some(([, f]) => PICTURE.test(f) || VIDEO.test(f)))) return false;
+  const wires = all.flatMap(([id, , I]) => I.filter(([, x]) => Array.isArray(x) && word.has(String(x[0]))).map(([k, x]) => ({ from: String(x[0]), to: id, key: wordsOf(k) })));
+  const only = id => /^reroute\b/.test(word.get(id)) || (SOUND.test(word.get(id)) && !wires.some(w => w.to === id && SEEN.test(w.key))); // works on sound and nothing else
+  const start = new Set([...all.filter(([, w]) => SOUND.test(w) && !INSIDE.test(w) && !JOIN.test(w) && !HEARD.test(w)).map(([id]) => id), ...files.filter(([id, f]) => id && isSound(f)).map(([id]) => id), ...s.filter(([k]) => /^(audio|voice|speech|sound)$/.test(k)).map(([, v]) => String(v?.upload || v).split('.')[0]).filter(id => word.has(id))]);
+  const todo = [...start], seen = new Set(), joined = new Set();
+  const reach = id => { const w = word.get(id); if (HEARD.test(w)) return false; if (JOIN.test(w)) { if (!joined.has(id)) { joined.add(id); for (const x of wires.filter(x => x.from === id)) if (!JOIN.test(word.get(x.to))) return true } return false } if (!only(id)) return true; todo.push(id); return false };
+  for (const id of [...start]) if (!only(id) && reach(id)) return true; // a sound file or slot straight into a node that is not a sound node
+  for (const w of wires) if (SOUND.test(w.key) && !INSIDE.test(w.key.replace(/\bencoder output\b/, '')) && !start.has(w.to) && reach(w.to)) return true;
+  while (todo.length) { const id = todo.pop(), on = wires.filter(w => w.from === id); if (seen.has(id) || !only(id)) continue; seen.add(id); if (!on.length) return true; for (const w of on) if (reach(w.to)) return true } // no wire out of it: nobody can tell
+  return files.some(([id, f]) => isSound(f) && !word.has(id));
 }
 const GATED = Symbol('whose face and voice were asked'); // set by talk and relip only, never from the command line
-// the gate in front of every run: who is in it, or the maker's word that nobody is. Returns what the job record keeps
+// the gate in front of every run: who is in it and whose voice it is given, or the maker's word that nobody is. Returns what the job record keeps
 function personIn(o, g, file) {
-  const no = yesOf(o, 'no-person'), tpl = /^template (.*)$/.exec(file)?.[1], slots = tpl && templates().has(tpl) ? loadTemplate(tpl).slots : {}, lip = namesIn(g).find(n => LIP_MODEL.test(wordsOf(n))), named = tpl && /(?<!s)talk|relip/i.test(tpl) ? tpl : null, sound = lipModel(g), both = takesFaceAndSound(g, slots, [...(o.upload || []), ...(o.set || [])].map(fileOf));
+  const no = yesOf(o, 'no-person'), tpl = /^template (.*)$/.exec(file)?.[1], slots = tpl && templates().has(tpl) ? loadTemplate(tpl).slots : {}, lip = namesIn(g).find(n => LIP_MODEL.test(wordsOf(n))), named = tpl && /(?<!s)talk|relip/i.test(tpl) ? tpl : null, sound = lipModel(g), both = takesFaceAndSound(g, slots, [...(o.upload || []), ...(o.set || [])]);
   if (!lip && !named && !sound && !both) return null;
   if (no && (lip || named)) throw Error(`--no-person does not fit here: ${lip || `the template ${named}`} makes a face speak. Name whose face it is with --project <folder> --who "<their name>" (a made-up one has a row that says invented)`);
-  if (no) return 'no person in it, said by the maker (--no-person)';
-  try { return `${o.who}: ${faceGate(o.project, o.who)}` } catch (e) { throw Error(lip || named ? e.message : `${e.message}. This run ${sound ? `uses ${sound}, which moves a picture to a sound` : 'takes a picture or a video together with a sound'}, which is how a face is made to speak; if no person is in it (a song over landscapes), say so with --no-person yes`) }
+  if (no) return { person: 'no person in it, said by the maker (--no-person)' };
+  if (o[GATED]) return { person: `${o.who}: ${faceGate(o.project, o.who)}` }; // talk and relip have asked whose voice it is
+  const textOnly = !both && !lip && !named && /\b(ovi|mova)\b/.test(wordsOf(sound)); let person;
+  try { person = `${o.who}: ${faceGate(o.project, o.who)}` } catch (e) { throw Error(lip || named ? e.message : `${e.message}. This run ${sound ? `uses ${sound}, which moves a picture to a sound` : 'takes a picture or a video together with a sound'}, which is how a face is made to speak; if no person is in it (a song over landscapes), say so with --no-person yes`) }
+  const voice = textOnly ? madeVoice(o) : voiceGate(o); if (!o.quiet) console.log(`voice: ${voice}`); return { person, voice };
 }
 // a person made to speak, or whose voice is used: a real person's yes, or a row that says they are invented. Their weakest row counts
+const SCOPE = /\b(face|photos?|pictures?|likeness|images?|body|voice|sound|everything|all)\b/i, COVERS = { voice: /\b(voice|sound|everything|all)\b/i, face: /\b(face|photos?|pictures?|likeness|images?|body|everything|all)\b/i };
 export function personGate(project, who, what) {
   const need = what === 'voice' ? 'The voice needs its owner' : 'A face made to speak needs its person', flag = what === 'voice' ? '--voice-of' : '--who';
-  if (!project || !who) throw Error(`${need} on the rights sheet: add --project <folder> ${flag} "<their name>", with a row for them under People and voices in rights.md (yes, signed, written or email with a date for a real person; invented for a made-up presenter)`);
+  if (!project || !who) throw Error(`${need} on the rights sheet: add --project <folder> ${flag} "<their name>", with a row for them under People and voices in rights.md (Consent for a real person: ${WRITE}; for a made-up one: invented)`);
   const f = path.join(project, 'rights.md'), a = answerOf(project, who), v = what === 'voice' ? ' (the voice)' : '';
   const other = what === 'voice' ? 'face' : 'voice', only = new RegExp('\\b' + other + ' only\\b|\\bonly (the |her |his |their |my )?' + other + '\\b', 'i');
-  if (a.says === 'yes' && a.rows.some(r => only.test(r.answer))) throw Error(`No consent for ${who}${v}: their row in ${f} says yes to their ${other} only. Their ${what} needs its own yes`);
+  // a yes that names what it covers covers only that: "yes, face" or "yes, photo" is not a yes for the voice. A plain yes, all uses or everything covers both
+  const yes = a.rows.filter(r => r.says === 'yes'), named = yes.filter(r => SCOPE.test(r.answer)), covers = r => !SCOPE.test(r.answer) || COVERS[what].test(r.answer);
+  if (a.says === 'yes' && (a.rows.some(r => only.test(r.answer)) || !yes.some(covers))) throw Error(`No consent for ${who}${v}: their row in ${f} says yes to ${named.length ? 'only what it names (' + named.map(r => r.answer).join('; ') + ')' : 'their ' + other + ' only'}. Their ${what} needs its own yes, like this: yes, face and voice, 2026-12-01`);
   if (a.says === 'yes') return 'real person, consent on the sheet'; if (a.says === 'invented') return 'invented';
   if (a.says === 'no') throw Error(`No consent for ${who}${v}: a row in ${f} says no (${a.row.join(' | ')}). Their ${what} is not used until that row is settled`);
-  if (a.says === 'none') throw Error(`No consent for ${who}${v}: a row in ${f} gives no clear answer in its Consent column (${a.row.join(' | ')}). Write yes, signed, written or email with a date, or invented for a made-up person`);
-  throw Error(`No consent for ${who}${v} in ${f}: add a row with that name in the Who column under People and voices, and in Consent their yes, or "invented" if no real person has this ${what}, before making the face speak`);
+  if (a.says === 'none') throw Error(`No consent for ${who}${v}: a row in ${f} gives no clear answer in its Consent column (${a.row.join(' | ')}). If they said yes, write it like this: ${WRITE}. For a made-up person: invented`);
+  throw Error(`No consent for ${who}${v} in ${f}: add a row with that name in the Who column under People and voices, and in Consent their yes (${WRITE}), or "invented" if no real person has this ${what}, before making the face speak`);
 }
 export const faceGate = (project, who) => personGate(project, who, 'face');
 // whose voice a talking face is given: the same person unless --voice-of says another, or stock for a computer or library voice
@@ -657,11 +679,11 @@ function voiceGate(o) {
 }
 // a voice the model makes up together with a face: on a real person's face that puts words and a voice on them, so their yes must name the voice
 function madeVoice(o) {
-  const a = answerOf(o.project, o.who); if (a.says === 'yes' && !a.rows.some(r => r.says === 'yes' && /\bvoice\b/i.test(r.answer))) throw Error(`${o.who} is a real person, and --says gives their face a made-up voice: their Consent in ${path.join(o.project, 'rights.md')} must say yes to their voice too (for example: yes, face and voice, 2026-12-01). Ask them first, or use their own recording with --voice`);
+  const a = answerOf(o.project, o.who); if (a.says === 'yes' && !a.rows.some(r => r.says === 'yes' && /\bvoice\b/i.test(r.answer))) throw Error(`${o.who} is a real person, and this gives their face a made-up voice: their Consent in ${path.join(o.project, 'rights.md')} must say yes to their voice too (for example: yes, face and voice, 2026-12-01). Ask them first, or use their own recording with --voice`);
   return `made by the model together with the face, not a recording of ${o.who}`;
 }
 async function runGraph(raw, o, file) {
-  const person = personIn(o, raw, file);
+  const asked = personIn(o, raw, file);
   cloneGuard(o, raw); motionGuard(o, raw);
   const graph = apply(raw, o.set, o.seed); // checked before ComfyUI is reached, so a wrong file is named at once
   const srv = await findServer(o.url); if (!srv) throw Error('ComfyUI is not running (looked at $COMFY_URL, port 8188 and port 8000). Open it, then run this again; node scripts/local.mjs check says what is set up.');
@@ -694,7 +716,7 @@ async function runGraph(raw, o, file) {
   }
   const text = Object.values(h.outputs || {}).flatMap(x => Array.isArray(x.text) ? x.text.filter(v => typeof v === 'string') : []);
   const rec = { out: o.out, when: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 1000), server: srv.url, workflow: file.startsWith('template ') ? file : path.resolve(file), changes: o.set, uploads: o.upload, seed: o.seed ?? null, models: usedModels(graph), gpu: gpu()?.name || null, files: files.map(f => path.basename(f)), note: 'Check each model\'s licence before posting: guides/local-ai.md, "Licences".' };
-  if (person) rec.person = person; if (text.length) rec.text = text;
+  Object.assign(rec, asked); if (text.length) rec.text = text;
   fs.writeFileSync(path.join(o.out, 'local-run.json'), JSON.stringify(rec, null, 2));
   if (o.line) lengthCheck(o, rec.files);
   if (!o.quiet) console.log(`wrote ${files.length} file${files.length === 1 ? '' : 's'} to ${path.resolve(o.out)} in ${rec.seconds} s${files.length ? ':\n' + files.map(f => '  ' + path.basename(f)).join('\n') : ' (the workflow saved nothing: add a Save Image or Save Video node)'}\nmodels used: ${rec.models.join(', ') || 'none named'} (licences: guides/local-ai.md)`);

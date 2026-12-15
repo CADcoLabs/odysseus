@@ -17,7 +17,7 @@ export const hill = (t, a, b) => t <= a || t >= b ? 0 : 0.5 - 0.5 * Math.cos(2 *
 // ---------- the mouth ----------
 export const SHAPES = 'ABCDEFGHX';
 //                 jaw   wide  round press teeth tongue bite
-const MOUTH = {
+export const MOUTH = {
   A: [0.00, 0.10, 0.00, 1.0, 0.0, 0.0, 0.0], B: [0.17, 0.55, 0.00, 0.0, 1.0, 0.0, 0.0], C: [0.46, 0.45, 0.00, 0.0, 0.7, 0.2, 0.0],
   D: [0.92, 0.25, 0.00, 0.0, 0.6, 0.5, 0.0], E: [0.50, -0.25, 0.60, 0.0, 0.2, 0.2, 0.0], F: [0.22, -0.60, 1.00, 0.0, 0.0, 0.0, 0.0],
   G: [0.13, 0.20, 0.00, 0.0, 1.0, 0.0, 1.0], H: [0.42, 0.25, 0.00, 0.0, 0.6, 1.0, 0.0], X: [0.00, 0.00, 0.00, 0.0, 0.0, 0.0, 0.0] };
@@ -56,11 +56,12 @@ export function makeMouth(m, fps = 24) {
 
 // ---------- poses ----------
 // hands in lengths of the arm from its own shoulder: x out from the body, y up, z to the lens. f fingers point, n the
-// palm faces, e the elbow falls, c curl of thumb, index, middle, ring, little (0 straight, 1 closed), s shoulder lift
+// palm faces, e the elbow falls, c curl of thumb, index, middle, ring, little (0 straight, 1 closed), s shoulder lift, b how much a
+// stiff-limbed host still bends its elbow for it
 const ARM = {
   hang: { p: [0.17, -0.94, 0.08], f: [-0.04, -1, 0.14], n: [-1, 0, -0.1], e: [0.5, -0.1, -1], c: [0.25, 0.22, 0.28, 0.32, 0.36], s: 0 },
   ready: { p: [-0.2, -0.58, 0.6], f: [-0.8, 0.08, 0.5], n: [-0.45, -0.25, -0.85], e: [0.9, -0.5, -0.4], c: [0.3, 0.25, 0.32, 0.38, 0.42], s: 0.05 },
-  hip: { p: [0.34, -0.62, 0.02], f: [-0.75, -0.5, 0.3], n: [-0.5, 0.1, -0.85], e: [1, 0, -0.55], c: [0.2, 0.3, 0.4, 0.5, 0.5], s: 0.08 },
+  hip: { b: 1, p: [0.34, -0.62, 0.02], f: [-0.75, -0.5, 0.3], n: [-0.5, 0.1, -0.85], e: [1, 0, -0.55], c: [0.2, 0.3, 0.4, 0.5, 0.5], s: 0.08 },
   present: { p: [0.56, -0.34, 0.6], f: [0.62, 0.2, 0.75], n: [0.05, 0.95, 0.3], e: [0.45, -0.85, -0.3], c: [0.05, 0.05, 0.12, 0.2, 0.26], s: 0.05 },
   offer: { p: [0.14, -0.4, 0.76], f: [0.16, 0.22, 1], n: [-0.1, 0.95, 0.05], e: [0.7, -0.75, -0.3], c: [0.08, 0.08, 0.14, 0.2, 0.26], s: 0.05 },
   wide: { p: [0.78, -0.18, 0.46], f: [0.72, 0.5, 0.5], n: [-0.45, 0.3, 0.85], e: [0.5, -0.8, -0.35], c: [0.02, 0.02, 0.06, 0.1, 0.14], s: 0.12 },
@@ -68,15 +69,15 @@ const ARM = {
   point: { p: [0.72, 0.04, 0.5], f: [0.86, 0.34, 0.36], n: [0.1, -0.45, 0.9], e: [0.35, -0.95, -0.2], c: [0.6, 0, 1, 1, 1], s: 0.1 },
   lens: { p: [0.2, -0.16, 0.84], f: [0, 0.16, 1], n: [-0.55, -0.85, 0.1], e: [0.7, -0.75, -0.2], c: [0.6, 0, 1, 1, 1], s: 0.1 },
   palm: { p: [0.3, -0.02, 0.76], f: [0.04, 1, 0.06], n: [-0.06, -0.05, 1], e: [0.7, -0.8, -0.2], c: [0.05, 0, 0, 0.02, 0.05], s: 0.12 },
-  heart: { p: [-0.36, -0.3, 0.56], f: [-0.9, 0.4, 0.05], n: [-0.05, -0.1, -1], e: [1, -0.5, 0.1], c: [0.15, 0.1, 0.12, 0.15, 0.2], s: 0.08 },
-  chin: { p: [0.05, -0.1, 0.02], f: [-0.5, 0.85, 0.12], n: [-0.45, 0, -0.9], e: [0.5, -1, 0.1], c: [0.2, 0.25, 0.95, 1, 1], s: 0.1, at: 'chin' },
+  heart: { b: 0.7, p: [-0.36, -0.3, 0.56], f: [-0.9, 0.4, 0.05], n: [-0.05, -0.1, -1], e: [1, -0.5, 0.1], c: [0.15, 0.1, 0.12, 0.15, 0.2], s: 0.08 },
+  chin: { b: 1, p: [0.05, -0.1, 0.02], f: [-0.5, 0.85, 0.12], n: [-0.45, 0, -0.9], e: [0.5, -1, 0.1], c: [0.2, 0.25, 0.95, 1, 1], s: 0.1, at: 'chin' },
   up: { p: [0.42, 0.26, 0.62], f: [0.04, 1, 0.12], n: [-0.35, 0, 0.94], e: [0.6, -0.9, -0.1], c: [0.7, 0, 1, 1, 1], s: 0.22 },
   down: { p: [0.34, -0.5, 0.72], f: [0.06, -0.55, 0.85], n: [-0.1, -0.85, -0.5], e: [0.9, -0.2, -0.3], c: [0.1, 0.05, 0.1, 0.14, 0.2], s: 0 },
   one: { p: [0.34, 0.04, 0.68], f: [0.02, 1, 0.1], n: [-0.15, 0, 1], e: [0.65, -0.85, -0.2], c: [0.85, 0, 1, 1, 1], s: 0.12 },
   two: { p: [0.34, 0.04, 0.68], f: [0.02, 1, 0.1], n: [-0.15, 0, 1], e: [0.65, -0.85, -0.2], c: [0.85, 0, 0, 1, 1], s: 0.12 },
   three: { p: [0.34, 0.04, 0.68], f: [0.02, 1, 0.1], n: [-0.15, 0, 1], e: [0.65, -0.85, -0.2], c: [0.9, 0, 0, 0, 1], s: 0.12 },
   thumb: { p: [0.16, -0.22, 0.76], f: [-0.25, 0.12, 1], n: [-1, 0, -0.2], e: [0.8, -0.7, -0.2], c: [-0.25, 1, 1, 1, 1], s: 0.08 },
-  fist: { p: [0.2, -0.06, 0.62], f: [-0.05, 0.95, 0.3], n: [-0.9, 0.05, 0.3], e: [0.7, -0.85, -0.1], c: [0.8, 1, 1, 1, 1], s: 0.15 },
+  fist: { b: 0.6, p: [0.2, -0.06, 0.62], f: [-0.05, 0.95, 0.3], n: [-0.9, 0.05, 0.3], e: [0.7, -0.85, -0.1], c: [0.8, 1, 1, 1, 1], s: 0.15 },
   wave: { p: [0.6, 0.34, 0.5], f: [0.1, 1, 0.04], n: [-0.05, 0, 1], e: [0.6, -0.9, -0.1], c: [0.05, 0, 0.02, 0.04, 0.08], s: 0.2 },
   shrug: { p: [0.58, -0.44, 0.52], f: [0.85, 0.22, 0.45], n: [0.05, 0.95, 0.25], e: [0.35, -0.95, -0.1], c: [0.05, 0.08, 0.14, 0.2, 0.25], s: 0.85 },
 };
@@ -184,15 +185,17 @@ const flat = (name, lead) => { const [a, b, body] = POSE[name]; const k = ARM[le
 
 // the pose at second t. Angles in radians; the host faces +z and its own left is +x (the right of the picture).
 export function poseAt(P, t, o = {}) {
-  const en = o.energy === undefined ? 1 : o.energy, talk = P.mouth.at(t), out = { mouth: talk };
+  const en = o.energy === undefined ? 1 : o.energy, sn = o.snap || 1, talk = P.mouth.at(t), out = { mouth: talk };
   // a beat: a small lift, the stroke on the word, then back
-  let nod = 0, tilt = 0, chop = 0, brow = 0;
-  for (let i = 0; i < P.beats.length; i++) { const b = P.beats[i], d = t - b.t; if (d < -0.35 || d > 0.75) continue; const s = i % 2 ? 1 : -1; nod += b.v * (-0.3 * hill(d, -0.3, 0) + hill(d, -0.12, 0.34) - 0.12 * hill(d, 0.2, 0.7)); tilt += s * b.v * hill(d, -0.15, 0.55); chop += b.v * (0.55 * hill(d, -0.3, 0.02) - hill(d, -0.1, 0.3)); if (rnd(P.seed, 8000 + i) < 0.6) brow = Math.max(brow, b.v * hill(d, -0.2, 0.65)) }
+  let nod = 0, tilt = 0, chop = 0, brow = 0, hop = 0, yes = 0, lift = 0;
+  for (const n of P.nods || []) yes += n.v * hill(t - n.t, 0, 0.42);
+  for (const l of P.lifts || []) lift = Math.max(lift, l.v * smooth((t - l.t) / 0.16) * (1 - smooth((t - l.t - l.d) / 0.3)));
+  for (let i = 0; i < P.beats.length; i++) { const b = P.beats[i], d = t - b.t; if (d < -0.35 || d > 0.75) continue; const s = i % 2 ? 1 : -1; nod += b.v * (-0.3 * hill(d, -0.3, 0) + hill(d, -0.12, 0.34) - 0.12 * hill(d, 0.2, 0.7)); tilt += s * b.v * hill(d, -0.15, 0.55); chop += b.v * (0.55 * hill(d, -0.3, 0.02) - hill(d, -0.1, 0.3)); if (b.v > 0.7) hop += b.v * hill(d, -0.06, 0.26); if (rnd(P.seed, 8000 + i) < 0.6) brow = Math.max(brow, b.v * hill(d, -0.2, 0.65)) }
   // arms
   const arms = { L: null, R: null }, M = P.moves;
   for (const side of ['L', 'R']) {
     const s = side === 'L' ? 1 : -1, A = M.map(m => flat(m.pose, m.side === s)), J = M.map((m, i) => ({ t: m.t, k: A[i].k, w: A[i].w, at: A[i].at }));
-    const vec = (key, n, late, w = 12, z = 0.74) => { const v = []; for (let k = 0; k < n; k++) v.push(run(J, t - late, j => j.k[key][k], w, z)); return v };
+    const vec = (key, n, late, w = 12, z = 0.74) => { const v = []; for (let k = 0; k < n; k++) v.push(run(J, t - late, j => j.k[key][k], w * sn, z)); return v };
     const p = vec('p', 3, side === 'L' ? 0.03 : 0); 
     for (let i = 1; i < J.length; i++) { const d = t - J[i].t; if (d < -0.2 || d > 0.6) continue; const a = J[i - 1].k.p, b = J[i].k.p, len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (len < 0.15) continue; const pre = 0.055 * hill(d, -0.16, 0.14), arc = 0.13 * len * hill(d, 0, 0.42); for (let k = 0; k < 3; k++) p[k] -= pre * (b[k] - a[k]); p[2] += arc; p[0] += arc * 0.6; }
     const up = clamp(run(J, t, j => j.w, 12, 0.9)), cur = M.filter(m => m.t <= t).pop() || M[0], since = t - cur.t;
@@ -200,31 +203,34 @@ export function poseAt(P, t, o = {}) {
     if (cur.pose === 'wave' && cur.side === s) p[0] += 0.15 * Math.sin((since - 0.25) * 2 * Math.PI * 2.1) * smooth((since - 0.2) / 0.2) * (1 - smooth((since - 1.35) / 0.4));
     const f = vec('f', 3, 0.05, 11, 0.62), n = vec('n', 3, 0.03, 11, 0.7); if (cur.pose === 'wave' && cur.side === s) f[0] += 0.3 * Math.sin((since - 0.32) * 2 * Math.PI * 2.1) * smooth((since - 0.2) / 0.2) * (1 - smooth((since - 1.35) / 0.4));
     f[1] += -chop * 0.2 * en * up;
-    arms[side] = { p: p.map((v, k) => { const h = ARM.hang.p[k]; return h + (v - h) * (en < 1 ? 0.45 + 0.55 * en : 1 + (en - 1) * 0.12) }), f, n, e: vec('e', 3, 0, 10, 0.9), c: vec('c', 5, 0.07, 14, 0.8), s: run(J, t, j => j.k.s, 10, 0.8) * en, w: up, chin: clamp(run(J, t, j => j.at, 12, 0.9)) };
+    arms[side] = { p: p.map((v, k) => { const h = ARM.hang.p[k]; return h + (v - h) * (en < 1 ? 0.45 + 0.55 * en : 1 + (en - 1) * 0.12) }), f, n, e: vec('e', 3, 0, 10, 0.9), c: vec('c', 5, 0.07, 14, 0.8), s: run(J, t, j => j.k.s, 10, 0.8) * en, b: clamp(run(J, t, j => j.k.b || 0, 12 * sn, 0.9)), w: up, chin: clamp(run(J, t, j => j.at, 12, 0.9)) };
   }
   const lead = P.moves.map(m => ({ t: m.t, b: POSE[m.pose][2], s: m.side })), body = k => run(lead, t - 0.04, m => m.b[k] * (k === 0 || k === 3 ? 1 : m.s), 9, 0.8) * (0.4 + 0.6 * en);
   // weight and breath
   const side = run(P.weight, t, k => k.s, 4.2, 0.95); let air = 0; { const a = P.air; let i = 1; while (i < a.length - 1 && a[i][0] < t) i++; const [t0, v0] = a[i - 1], [t1, v1] = a[i]; air = v0 + (v1 - v0) * smooth((t - t0) / Math.max(0.01, t1 - t0)) }
   const head = [0, 1, 2].map(k => run(P.heads, t, h => h.v[k], 6, 0.85) * (0.3 + 0.7 * en));
   // eyes first (45 ms), the head follows with part of it and the eyes hold their mark while it moves
-  let gx = 0, gy = 0, hx = 0, hy = 0; { const L = P.looks; for (let i = 1; i < L.length; i++) { const d = t - L[i].t; if (d <= 0) break; const k = smooth(d / 0.06), a = L[i - 1], b = L[i]; gx += (b.x - a.x) * k; gy += (b.y - a.y) * k; const s = step(d - 0.05, 8, 0.85); hx += (b.x - a.x) * s; hy += (b.y - a.y) * s } }
+  let gx = P.looks[0].x, gy = P.looks[0].y, hx = gx, hy = gy; { const L = P.looks; for (let i = 1; i < L.length; i++) { const d = t - L[i].t; if (d <= 0) break; const k = smooth(d / 0.06), a = L[i - 1], b = L[i]; gx += (b.x - a.x) * k; gy += (b.y - a.y) * k; const s = step(d - 0.05, 8, 0.85); hx += (b.x - a.x) * s; hy += (b.y - a.y) * s } }
   { const D = P.darts; let i = 1; while (i < D.length - 1 && D[i].t < t) i++; const k = smooth((t - D[i - 1].t) / 0.04), b = D[Math.max(0, i - 2)], a = D[i - 1]; gx += b.x + (a.x - b.x) * k; gy += b.y + (a.y - b.y) * k }
   let shut = 0; for (const b of P.blinks) { const d = t - b; if (d > -0.01 && d < 0.26) shut = Math.max(shut, d < 0.075 ? smooth((d + 0.01) / 0.085) : d < 0.105 ? 1 : 1 - smooth((d - 0.105) / 0.15)) }
   const mood = MOOD.neutral.map((_, k) => run(P.moods, t, m => MOOD[m.e][k], 6, 0.95)), feel = {}; for (let i = 0; i < P.moods.length; i++) { const a = step(t - P.moods[i].t, 6, 0.99), b = P.moods[i + 1] ? step(t - P.moods[i + 1].t, 6, 0.99) : 0; const v = a - b; if (v > 0.001) feel[P.moods[i].e] = (feel[P.moods[i].e] || 0) + v }
   let ask = 0; for (const p of P.phrases) { const w = p.ws[p.ws.length - 1]; if (w && /\?/.test(w.word)) ask = Math.max(ask, smooth((t - (p.b - 0.7)) / 0.3) * (1 - smooth((t - p.b - 0.4) / 0.3))) }
-  Object.assign(out, { arms, air, feel,
+  Object.assign(out, { arms, air, feel, hop: hop * en,
     hips: { x: side * 0.05, y: -0.012 - 0.01 * Math.abs(side) + 0.004 * air, z: 0, rx: 0, ry: body(1) * 0.3, rz: -side * 0.045 },
     spine: { rx: body(0) + 0.012 * nod * en - 0.018 * air, ry: body(1) * 0.7, rz: side * 0.055 + body(2) },
-    head: { rx: head[0] + body(3) + 0.085 * nod * en + mood[7] - 0.55 * hy - 0.05 * ask - body(0) * 0.7, ry: head[1] + body(4) + 0.5 * hx - body(1) * 0.75, rz: head[2] + body(5) + 0.03 * tilt * en - side * 0.012 + 0.07 * ask },
+    head: { rx: head[0] + body(3) + 0.085 * nod * en + 0.15 * yes + mood[7] - 0.55 * hy - 0.05 * ask - body(0) * 0.7, ry: head[1] + body(4) + 0.5 * hx - body(1) * 0.75, rz: head[2] + body(5) + 0.03 * tilt * en - side * 0.012 + 0.07 * ask },
     shoulder: 0.1 * air, gaze: { x: gx, y: gy },
-    face: { smile: mood[0] + 0.1 * ask, browUp: clamp(mood[1] + 0.5 * brow * en + 0.6 * ask, 0, 1.2), browIn: mood[2], browDown: mood[3], wide: mood[4], squint: mood[5], lid: mood[6], blinkL: shut, blinkR: shut },
+    face: { smile: mood[0] + 0.1 * ask, browUp: clamp(mood[1] + 0.5 * brow * en + 0.6 * ask + lift, 0, 1.2), browIn: mood[2], browDown: mood[3], wide: mood[4], squint: mood[5], lid: mood[6], blinkL: shut, blinkR: shut },
   });
   if (P.face) useFace(P, t, out);
   return out;
 }
 // a captured face (ARKit names) on top: its lips, lids, brows and head replace the invented ones, as far as they are there
 function useFace(P, t, out) {
-  const F = P.face, x = clamp(t * F.fps, 0, F.frames.length - 1), i = Math.floor(x), u = x - i, a = F.frames[i], b = F.frames[Math.min(i + 1, F.frames.length - 1)], v = {}; F.names.forEach((n, k) => { v[n] = (+a[k] || 0) + ((+b[k] || 0) - (+a[k] || 0)) * u });
+  const F = P.face, x = clamp(t * F.fps, 0, F.frames.length - 1), i = Math.floor(x), u = x - i, a = F.frames[i], b = F.frames[Math.min(i + 1, F.frames.length - 1)], v = {}; F.names.forEach((n, k) => { v[n] = (+a[k] || 0) + ((+b[k] || 0) - (+a[k] || 0)) * u }); applyFace(out, v);
+}
+// v: values by ARKit name, and headYaw (to the right of the picture), headPitch (down), headRoll in radians
+export function applyFace(out, v) {
   const has = n => v[n] !== undefined, g = n => v[n] || 0, two = n => (g(n + 'Left') + g(n + 'Right')) / 2; out.arkit = v; const f = out.face, m = out.mouth;
   if (has('jawOpen')) Object.assign(m, { jaw: clamp(g('jawOpen') * 1.5), round: clamp(g('mouthPucker') + g('mouthFunnel')), wide: two('mouthStretch') + two('mouthSmile') * 0.4, press: clamp(two('mouthPress') + g('mouthClose') * 2), bite: clamp(g('mouthRollLower')), teeth: 0.7, tongue: g('tongueOut'), shut: 0 });
   if (has('mouthSmileLeft') || has('mouthFrownLeft')) f.smile = two('mouthSmile') * 1.2 - two('mouthFrown');
@@ -233,6 +239,38 @@ function useFace(P, t, out) {
   if (has('headYaw')) { const bd = out.spine; out.head.ry = g('headYaw') - bd.ry; out.head.rx = g('headPitch') - bd.rx; out.head.rz = g('headRoll') - bd.rz }
   if (has('eyeLookInLeft') || has('eyeLookOutLeft')) { out.gaze.x = (headTurn(out)) + 0.5 * ((g('eyeLookOutLeft') - g('eyeLookInLeft')) + (g('eyeLookInRight') - g('eyeLookOutRight'))) / 2; out.gaze.y = -(out.head.rx + out.spine.rx) + 0.4 * (two('eyeLookUp') - two('eyeLookDown')) }
 }
+// ---------- two who talk ----------
+// who speaks when: the phrases of both, joined while nobody else comes in
+export function turnsOf(A, B) {
+  const l = [...A.phrases.map(p => ({ who: 0, a: p.a, b: p.b })), ...B.phrases.map(p => ({ who: 1, a: p.a, b: p.b }))].sort((p, q) => p.a - q.a || p.who - q.who), T = [];
+  for (const p of l) { const z = T[T.length - 1]; if (z && z.who === p.who && p.a - z.b < 1.4) z.b = Math.max(z.b, p.b); else T.push({ ...p }) } return T;
+}
+// P listens to Q: its eyes go to the one who talks, it nods on their stressed words, lifts its brows at a question and takes
+// on a little of their feeling. dir: the partner is to the right (1) or left (-1) of the picture; home: where the lens is for it
+export function converse(P, Q, o) {
+  const { me, turns, dir, home } = o, R = n => rnd(P.seed, 9000 + n), there = { x: dir * 0.82, y: 0.01 }, lens = { x: home, y: 0 }, keep = [], own = t => P.moods.some(m => m.t > 0 && Math.abs(m.t - t) < 1.2);
+  for (let i = 1; i < P.looks.length; i++) { const l = P.looks[i]; if (l.big) { keep.push(l); if (P.looks[i + 1] && !P.looks[i + 1].big) keep.push({ t: P.looks[i + 1].t, ...there }) } }
+  const L = [{ t: -9, ...lens }], add = (t, v) => { if (!keep.some(k => k.big && t > k.t - 0.3 && t < k.t + 1.6)) L.push({ t, ...v }) }; P.nods = []; P.lifts = [];
+  turns.forEach((q, i) => {
+    if (q.who === me) { add(q.a - (i ? 0.12 : 0.35), i ? there : lens); const long = q.b - q.a; if (long > 1.9) { const at = q.a + long * (0.34 + 0.14 * R(i)); if (!i) add(at, there); else { add(at, lens); add(Math.max(at + 0.9, q.b - 0.45), there) } } else if (!i) add(q.b - 0.3, there) }
+    else {
+      add(q.a + (i ? 0.16 + 0.14 * R(20 + i) : 0.35), there); P.lifts.push({ t: q.a + 0.25, d: 0.5, v: 0.28 }); let last = q.a;
+      for (const b of Q.beats) if (b.t > q.a + 0.3 && b.t < q.b && b.v > 0.55 && b.t - last > 0.95 && R(40 + Math.round(b.t * 100)) < 0.8) { P.nods.push({ t: b.t + 0.2, v: 0.55 + 0.45 * b.v * R(60 + i) }); last = b.t }
+      const nx = turns[i + 1]; if (!nx || nx.a - q.b > 0.25 || nx.who === me) P.nods.push({ t: q.b - 0.08, v: 0.8 });
+      for (const w of Q.words) if (/\?/.test(w.word) && w.start >= q.a && w.start <= q.b) P.lifts.push({ t: w.start + 0.05, d: 0.9, v: 0.8 });
+      for (const m of Q.moods) if (m.t > q.a - 0.5 && m.t < q.b && !own(m.t)) { const e = { happy: 'happy', excited: 'happy', sad: 'sad', angry: 'surprised', surprised: 'surprised', thinking: 'thinking' }[m.e]; if (e) { P.moods.push({ t: m.t + 0.4, e }); const back = Math.max(m.t + 1.8, Math.min(q.b, m.t + 3)); if (!own(back)) P.moods.push({ t: back, e: P.moods[0].e }) } }
+    }
+  });
+  P.looks = [...L, ...keep].sort((a, b) => a.t - b.t); P.moods.sort((a, b) => a.t - b.t); return P;
+}
+// cuts on the change of speaker: wide first, the one who speaks alone, wide again for the last word, when both talk and now
+// and then in between. No shot is shorter than 1.3 s
+export function shotsOf(turns, seconds) {
+  const S = [{ t: 0, shot: 'wide' }], put = (t, shot) => { const z = S[S.length - 1]; if (z.shot === shot || t > seconds - 1.2) return; if (t - z.t < 1.3) { if (S.length > 1 && S[S.length - 2].shot !== shot) z.shot = shot; return } S.push({ t, shot }) }; let n = 0;
+  turns.forEach((q, i) => { const p = turns[i - 1]; if (q.b - q.a < 0.8) return; if (p && p.b > q.a + 0.4) return put(q.a, 'wide'); if (i) { n++; put(Math.max(0, q.a - 0.08), n % 4 === 0 ? 'wide' : q.who ? 'right' : 'left') } else if (q.b - q.a > 3.2) put(q.a + 1.7, q.who ? 'right' : 'left') });
+  const end = turns[turns.length - 1]; if (end && end.b - end.a > 4) put(end.b - 1.6, 'wide'); return S;
+}
+
 const headTurn = o => o.head.ry + o.spine.ry + o.hips.ry;
 
 // ---------- reading a VRM (0.x or 1.0), as plain data ----------
