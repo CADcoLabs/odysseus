@@ -27,7 +27,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const ENGINE_FILE = path.join(here, 'cutaway-engine.js');
 const posix = p => p.replace(/\\/g, '/');
 // --size as livefilm reads it, and no wider or taller than 8K (7680): a bigger canvas only runs the browser out of memory
-const sizeCap = s => { const [w, h] = sizeOf(s); if (w > 7680 || h > 7680) fail(`--size must be from 16x16 to 7680x7680, not "${s}"`); return [w, h] };
+const sizeCap = s => { const m = /^(\d+)x(\d+)$/.exec(String(s)); if (m && (+m[1] > 7680 || +m[2] > 7680)) fail(`--size must be from 16x16 to 7680x7680, not "${s}"`); const [w, h] = sizeOf(s); if (w > 7680 || h > 7680) fail(`--size must be from 16x16 to 7680x7680, not "${s}"`); return [w, h] };
 
 function readSpec(file) {
   let f = path.resolve(file);
