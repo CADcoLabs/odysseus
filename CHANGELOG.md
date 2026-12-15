@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.109.0
+
+- **A skill made for the job, found and vetted** (ideas from vercel-labs/skills find-skills, MIT). `toolbox.mjs find "<the job>"` searches the open skills directory (skills.sh) when nothing installed fits, checks each result against its real GitHub repo (stars, licence, last change, a fork or a re-published copy, the never-use list), marks the ones already installed, and names the best with its `vet` and install commands. Nothing is installed without vet and the maker's yes; only the job's words leave the machine.
+- **`see.mjs`: watch a video for free** (ideas from bradautomates/claude-video, MIT, written fresh). Captions first, whisper.cpp only when there are none; frames at every cut plus even fill within a budget (`--detail transcript|light|balanced|full`, `--max`), near-identical frames dropped, `--from`/`--to` and `--at`; frames and words on one page, `see.md`.
+- **AI UGC ads** (`guides/ugc.md`): rules first (facts only, show don't testify, never copy a real person, label AI, price first), then the script, person, face and product sheets, base clip, formats, voice, phone look, transcript checks and one ad into ten.
+- **Journal story Shorts look** in `guides/style-kits.md`: six beats, frame positions, palette, Kokoro voice mix, loudness and export.
+- **Cowboy shot** named in `guides/camera.md` (the MFS row).
+
 ## 3.108.0
 
 - **A finished film in another language, free, on the maker's own machine** (the dub theme: 29 finds, ideas only, no code taken). New `scripts/dub.mjs` and `guides/dub.md`. Until now Odysseus stopped at subtitles or handed the lines to a paid voice tool.
