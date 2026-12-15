@@ -68,7 +68,7 @@ if (o.sheet) {
     '- Check each: `node scripts/translate.mjs --check <file> --from ' + path.basename(src) + '` until it passes.', '',
     '## Put it out', '', '- **YouTube:** upload each file as a subtitle track (YouTube Studio > Subtitles > Add language); translate the title and description there too. A dubbed voice goes in as an extra audio track where the channel has it.',
     '- **Shorts, Reels, TikTok:** subtitles burn in (`captions.mjs words.es.srt caps --video film.mp4`), so each language is its own post, best on its own account for that language.',
-    '- **A dubbed voice:** a connected voice tool reads each cue at its time (quote it first), mixed under the same music and effects (`mix.mjs`). Label an AI voice where the platform asks (`rights.mjs --disclose`).', '',
+    '- **A dubbed voice:** `dub.mjs voice` then `dub.mjs join` do it free on this machine, over the same music and effects (guides/dub.md). Or a connected voice tool reads each cue at its time (quote it first). Label an AI voice where the platform asks (`rights.mjs --disclose`).', '',
     '## Which languages', '', '- The ones the channel\'s viewers already speak (the platform\'s audience numbers), then the biggest audiences for the topic. Start with one; add more when it earns its time.', ''];
   fs.writeFileSync(path.join(path.dirname(path.resolve(src)), 'translate.md'), how.join('\n'));
   console.log(`Wrote ${made.join(', ')} and translate.md.\nTranslate every [TRANSLATE] line (keep the times), then check each: node scripts/translate.mjs --check ${made[0]} --from ${src}`); process.exit(0);
