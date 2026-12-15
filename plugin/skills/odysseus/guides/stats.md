@@ -4,6 +4,10 @@ Read the maker's own numbers straight from YouTube, Instagram and Google Analyti
 
 The no-setup route: when the vidIQ connector is connected, its channel and video analytics tools give most of these numbers without any token. Use the scripts when vidIQ is not connected, when you need a CSV for `measure.mjs --read`, or for Instagram insights and website traffic.
 
+<!-- contents -->
+**Contents:** Tokens · stats youtube · stats public · stats instagram · stats ga4 · upload youtube · upload update · upload queue · upload dm-drafts
+<!-- /contents -->
+
 ## Tokens
 
 Every token lives in an environment variable the maker sets in their own terminal. The scripts never print, store or log a token. Tokens expire (Google OAuth access tokens after about an hour; Meta tokens after an hour, or 60 days for a long-lived one): when a script says "the token was refused or has expired", make a new one. Ask only for the read-only scopes below unless the maker wants to upload.
@@ -14,7 +18,7 @@ Every token lives in an environment variable the maker sets in their own termina
 | `YT_API_KEY` | `stats.mjs public` | none (public data only) | Google Cloud console > APIs & Services > enable YouTube Data API v3 > Credentials > Create API key. Free quota is 10,000 units a day; one channel read costs about 3. |
 | `ODYSSEUS_IG_TOKEN` | `stats.mjs instagram` | `instagram_business_basic` + `instagram_business_manage_insights` (Instagram login), or `instagram_basic` + `instagram_manage_insights` + `pages_read_engagement` (Facebook login) | Meta Graph API Explorer (developers.facebook.com/tools/explorer): pick the app, add the permissions above, Generate Access Token. The account must be a Business or Creator account. With a Facebook-login token set `ODYSSEUS_IG_GRAPH=https://graph.facebook.com/v21.0` and pass `--user <Instagram business account id>`. |
 | `ODYSSEUS_GA_TOKEN` | `stats.mjs ga4` | `https://www.googleapis.com/auth/analytics.readonly` | OAuth Playground with that scope, or `gcloud auth application-default login --scopes=https://www.googleapis.com/auth/analytics.readonly,openid` then `gcloud auth application-default print-access-token`. |
-| `ODYSSEUS_YT_UPLOAD_TOKEN` | `upload.mjs youtube`, `upload.mjs update` | `https://www.googleapis.com/auth/youtube.upload` to upload; editing an existing video (`update`) needs `https://www.googleapis.com/auth/youtube.force-ssl` | OAuth Playground with that scope. Make it only when the maker wants to upload or edit, and let it expire after. `force-ssl` can also delete videos: these scripts never do, but tell the maker what the scope allows before they grant it. |
+| `ODYSSEUS_YT_UPLOAD_TOKEN` | `upload.mjs youtube`, `upload.mjs update` | `https://www.googleapis.com/auth/youtube.upload` to upload; editing an existing video (`update`) needs `https://www.googleapis.com/auth/youtube.force-ssl` | OAuth Playground with that scope. Make it only when the maker wants to upload or edit, and let it expire after. force-ssl can also delete videos: these scripts never do, but tell the maker what the scope allows before they grant it. |
 
 In PowerShell: `$env:ODYSSEUS_YT_TOKEN = "<paste>"`. In bash: `export ODYSSEUS_YT_TOKEN=<paste>`. The token stays in that terminal only.
 

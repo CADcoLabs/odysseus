@@ -4,6 +4,10 @@ Turn a finished video into text that search and AI answers can find, and check w
 
 `scripts/repurpose.mjs` writes drafts (blog, newsletter, Telegram) and does keyword research. `scripts/geo.mjs` checks a site for AI search and checks whether AI answers name the maker. Neither one posts, sends or publishes anything: they write files, and the maker posts.
 
+<!-- contents -->
+**Contents:** Blog post from a video · Newsletter issue · Telegram channel post · Keyword research outside YouTube · Site audit for AI search · Draft an llms.txt · Do AI answers mention the maker · Self-tests
+<!-- /contents -->
+
 ## Blog post from a video
 
 Use it after a video is finished, to get search traffic from people who read rather than watch.
