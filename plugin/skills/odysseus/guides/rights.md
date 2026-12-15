@@ -11,6 +11,10 @@ node scripts/rights.mjs --check rights.md --money yes     # every row has a lice
 node scripts/rights.mjs --disclose --for youtube          # what this platform asks you to label: AI, paid promotion, made for kids
 ```
 
+<!-- contents -->
+**Contents:** The rights sheet · The licence ladder · People and voices · Brands, logos and characters · AI labels · Paid promotion · Safety lines · Three levels · No slop
+<!-- /contents -->
+
 ## The rights sheet
 
 One row for every thing you did not make yourself, and for everything you made with a tool whose terms matter (AI pictures, AI voices, stock).
