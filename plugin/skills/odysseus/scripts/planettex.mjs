@@ -89,8 +89,8 @@ export function paint(kind, { w = 2048, h = 1024, seed = 1, palette = 'jupiter',
         let i = 0, acc = 0; while (i < widths.length - 1 && acc + widths[i] < b) acc += widths[i++];
         const t = (b - acc) / widths[i], next = bandCol[(i + 1) % bandCol.length];
         col = mix(bandCol[i], next, smooth(0.7, 1, t));
-        col = mix(col, [255, 255, 255], clamp(fine * 0.6, 0, 0.25)); col = mix(col, [0, 0, 0], clamp(-fine * 0.5, 0, 0.2));
-        if (tint > 0) col = mix(col, stormCol, tint * 0.85);
+        col = mix(col, [255, 245, 230], clamp(fine * 0.35, 0, 0.12)); col = mix(col, [40, 25, 15], clamp(-fine * 0.3, 0, 0.1));
+        if (tint > 0) col = mix(col, stormCol, tint * clamp(0.7 + warp * 1.5 + fine * 0.6, 0.4, 0.9));
         col = mix(col, mix(col, [0, 0, 0], 0.35), smooth(0.75, 1, Math.abs(pz)) * 0.6); // darker poles
       } else {
         const cl = Math.cos(lat), px = cl * Math.cos(lon), py = cl * Math.sin(lon), pz = Math.sin(lat);
@@ -99,7 +99,7 @@ export function paint(kind, { w = 2048, h = 1024, seed = 1, palette = 'jupiter',
           for (const c of craters) { const d = Math.acos(clamp(px * c.x + py * c.y + pz * c.z, -1, 1)) / c.s; if (d < 1.3) e += d < 1 ? -0.12 * (1 - d * d) : 0.06 * (1.3 - d) / 0.3; }
           col = e < 0.45 ? mix(rk.low, rk.mid, smooth(0.3, 0.45, e)) : mix(rk.mid, rk.high, smooth(0.45, 0.7, e));
           col = mix(col, rk.dust, clamp(N.fbm(px * 4 + 5, py * 4, pz * 4, 3) * 0.8, 0, 0.35));
-          col = mix(col, [245, 245, 250], smooth(0.88, 0.95, Math.abs(pz)));
+          col = mix(col, [245, 245, 250], smooth(0.965, 0.985, Math.abs(pz) + N.fbm(px * 6, py * 6, pz * 6, 3) * 0.02));
         } else {
           col = mix(ik.ice, ik.blue, clamp(N.fbm(px * 3, py * 3, pz * 3, 5) + 0.4));
           let c = 0; for (const k of [3, 6, 12]) c = Math.max(c, 1 - Math.abs(N.n3(px * k + k, py * k, pz * k)) * (25 + k * 3));

@@ -158,7 +158,9 @@ export function telegram(parsed, { video = '' } = {}) {
 
 // web search completions (Google suggest, client=firefox), with the question forms expanded
 export const FORMS = ['how', 'why', 'what', 'can'];
-export const keywordQueries = t => [t, ...FORMS.map(f => `${f} ${t}`), ...FORMS.map(f => `${t} ${f}`)];
+const FILLER = /\b(explained|explainer|summary|story|guide|tutorial|review|in short|full)\b/gi;
+export const coreTopic = t => t.replace(FILLER, ' ').replace(/\s+/g, ' ').trim() || t;
+export const keywordQueries = t => { const c = coreTopic(t); return [...new Set([t, c, ...FORMS.map(f => `${f} ${t}`), ...FORMS.map(f => `${f} ${c}`), `what is ${c}`, `why did ${c}`, `how did ${c}`, ...FORMS.map(f => `${t} ${f}`)])]; };
 export async function suggest(q, lang = 'en') {
   if (FIX) return (FIX.suggest || {})[q] || [];
   const r = await fetch(`https://suggestqueries.google.com/complete/search?client=firefox&hl=${lang}&q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(15000), headers: UA });
@@ -201,7 +203,7 @@ function selfTest() {
   const long = parseScript(Array.from({ length: 60 }, (_, i) => `Beat ${i} says something long enough to matter for the reader here and keeps going on.`.repeat(2)).join('\n\n'));
   const tg = telegram(long, { video: 'https://youtu.be/abcdefghijk' });
   T(tg.post.length <= TG_LIMIT && tg.post.endsWith('https://youtu.be/abcdefghijk') && tg.teaser.length <= 280, 'telegram post fits 4096 and keeps the link: ' + tg.post.length);
-  T(keywordQueries('ramayana').includes('why ramayana') && keywordQueries('ramayana').includes('ramayana can'), 'question forms are expanded');
+  T(keywordQueries('ramayana').includes('why ramayana') && keywordQueries('ramayana').includes('ramayana can') && keywordQueries('ramayana explained').includes('what is ramayana'), 'question forms are expanded, also on the core words');
   FIX = { suggest: { 'ramayana': ['ramayana', 'ramayana movie'], 'how ramayana': ['how ramayana ends'], 'why ramayana': ['why ramayana is important', 'ramayana movie'] } };
   return keywords('ramayana').then(k => {
     T(k.typed.includes('ramayana movie') && k.questions.how[0] === 'how ramayana ends' && k.questions.why.length === 1, 'keywords are grouped and deduped: ' + JSON.stringify(k));

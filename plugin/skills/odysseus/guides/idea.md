@@ -11,7 +11,7 @@ node scripts/ideas.mjs --score ideas.txt --for shorts    # rank your list: clear
 ```
 
 <!-- contents -->
-**Contents:** What a good idea is · Where ideas come from · Outliers · Proven formats · Niche teardown: from what is blowing up to the maker's scripts · Their own words · Angles: many ways into one topic · Options that are really different · Sharpen the idea · Test before you make · Scoring a list · Series · Short-form ideas · No slop in ideas · Check before you move on · Levels
+**Contents:** What a good idea is · Where ideas come from · Demand · Outliers · Proven formats · Niche teardown: from what is blowing up to the maker's scripts · Their own words · Angles: many ways into one topic · Options that are really different · Sharpen the idea · Test before you make · Scoring a list · Series · Short-form ideas · No slop in ideas · Check before you move on · Levels
 <!-- /contents -->
 
 ## What a good idea is

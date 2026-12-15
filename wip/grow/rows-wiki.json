@@ -1,0 +1,12 @@
+[{"n":5,"repo":"assafelovic/gpt-researcher","abilities":[{"name":"gather free sources into the wiki","where":"scripts/wiki.mjs"},{"name":"gather","where":"guides/wiki.md#Gather sources"}]},
+{"n":20,"repo":"atomicstrata/llm-wiki-compiler","abilities":[{"name":"per-channel wiki compiled once, answers with source line","where":"scripts/wiki.mjs"},{"name":"ask","where":"guides/wiki.md#Ask a question"}]},
+{"n":29,"repo":"Jatin-Roopchandani/LORE","abilities":[{"name":"cited questions of a book the maker owns (book/canto/verse locations)","where":"scripts/wiki.mjs"},{"name":"add a book","where":"guides/wiki.md#Add a source"}]},
+{"n":34,"repo":"jztan/pdf-mcp","abilities":[{"name":"page-cited PDF passages via pdftotext, prompt-injection flags","where":"scripts/wiki.mjs"},{"name":"PDF pages","where":"guides/wiki.md#Add a source"}]},
+{"n":36,"repo":"tom1030507/OpenNotebookLM","abilities":[{"name":"BM25 ask across all sources with exact passage","where":"scripts/wiki.mjs"},{"name":"ask","where":"guides/wiki.md#Ask a question"}]},
+{"n":37,"repo":"jkudish/librarium","abilities":[{"name":"fan-out search, paid Brave/Tavily only with key + --yes, calls printed first","where":"scripts/wiki.mjs"},{"name":"paid plug-ins","where":"guides/wiki.md#Gather sources"}]},
+{"n":42,"repo":"HimanshuMohanty-Git24/visvarupa","abilities":[{"name":"verse-cited passages (Kanda/Sarga/1.2.3, || 1.2.3 ||)","where":"scripts/wiki.mjs"},{"name":"verse markers","where":"guides/wiki.md#Add a source"}]},
+{"n":43,"repo":"sametbrr/llm-wiki-manager","abilities":[{"name":"compounding cross-project wiki with --wiki dir","where":"scripts/wiki.mjs"},{"name":"list","where":"guides/wiki.md#List the wiki"}]},
+{"n":58,"repo":"raintree-technology/docpull","abilities":[{"name":"sha256 snapshots and changed-sentence diff","where":"scripts/wiki.mjs"},{"name":"check","where":"guides/wiki.md#Check for changed pages"}]},
+{"n":61,"repo":"axoviq-ai/synthadoc","abilities":[{"name":"cross-project cited wiki, written fresh (AGPL: no code copied)","where":"scripts/wiki.mjs"},{"name":"ask","where":"guides/wiki.md#Ask a question"}]},
+{"n":75,"repo":"Jesseovo/PaperCash","abilities":[{"name":"OpenAlex + CrossRef paper search with DOI, abstract, open PDF link","where":"scripts/wiki.mjs"},{"name":"gather papers","where":"guides/wiki.md#Gather sources"}]},
+{"n":83,"repo":"oscardvs/zoteus","abilities":[{"name":"Zotero BibTeX/CSL-JSON import, attached PDFs read per page with --pdfs","where":"scripts/wiki.mjs"},{"name":"import","where":"guides/wiki.md#Import Zotero references"}]}]

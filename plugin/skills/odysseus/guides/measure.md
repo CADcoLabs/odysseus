@@ -13,7 +13,7 @@ node scripts/measure.mjs --project project-folder
 `examples/measure/` holds a made-up export, a retention line and a log to try the commands on.
 
 <!-- contents -->
-**Contents:** When to look · Which number points to which part · Compare with your own usual · Reading the retention line · One change at a time · The log · What numbers can't tell you · No slop in measuring · Check before the next video · Levels
+**Contents:** When to look · Which number points to which part · Compare with your own usual · When the channel turned · Reading the retention line · One change at a time · The log · What numbers can't tell you · No slop in measuring · Check before the next video · Levels
 <!-- /contents -->
 
 ## When to look
