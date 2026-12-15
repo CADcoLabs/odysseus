@@ -118,12 +118,13 @@ export function puppetMotion() {
   const NAMES = [...Object.keys(CH), 'blink', 'breath', 'jaw', 'say', ...MK, 'cheek', 'h1x', 'h1y', 'h2x', 'h2y', 'h3x', 'h3y', 'b1x', 'b1y', 'wave', 'puff'];
   const IX = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 
-  function emotionOf(n) { n = String(n || 'neutral').toLowerCase(); return EMOTIONS[n] ? n : EALIAS[n] || null }
-  function poseOf(n) { n = String(n || 'rest').toLowerCase(); return POSES[n] ? n : PALIAS[n] || null }
+  const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  function emotionOf(n) { n = String(n || 'neutral').toLowerCase(); return own(EMOTIONS, n) ? n : own(EALIAS, n) ? EALIAS[n] : null }
+  function poseOf(n) { n = String(n || 'rest').toLowerCase(); return own(POSES, n) ? n : own(PALIAS, n) ? PALIAS[n] : null }
   // a cue's time: its own t, or the start of its word (a repeated word: the next one after the cue before)
   function cueTimes(perf, m) {
     let last = -1; const clean = w => String(w).toLowerCase().replace(/[^\p{L}\p{N}']/gu, '');
-    return ((perf && perf.cues) || []).map(c => { let t = c.t; if (t === undefined && c.word !== undefined) { const w = (m.words || []).find(w => clean(w.word) === clean(c.word) && w.start > last); t = w ? w.start : undefined } if (t !== undefined) last = t; return { ...c, t } });
+    return ((perf && perf.cues) || []).filter(c => c && typeof c === 'object').map(c => { let t = c.t; if (t === undefined && c.word !== undefined) { const w = (m.words || []).find(w => clean(w.word) === clean(c.word) && w.start > last); t = w ? w.start : undefined } if (t !== undefined) last = t; return { ...c, t } });
   }
 
   // opts: { mouth, perf, seconds, seed, energy, emotion, side (0 alone; -1 or 1: where the other host sits), other (their mouth.json), arms (both | near: keep gestures to one side), small (gesture size) }

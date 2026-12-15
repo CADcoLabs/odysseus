@@ -42,11 +42,12 @@ export function puppetDraw(M) {
     const path = p.path = pts => { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath() };
     const ring = (pts, dx, dy) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of pts) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y } ctx.beginPath(); ctx.rect(x0 - 90, y0 - 90, x1 - x0 + 180, y1 - y0 + 180); pts.forEach(([x, y], i) => i ? ctx.lineTo(x + dx, y + dy) : ctx.moveTo(x + dx, y + dy)); ctx.closePath() };
     const pat = t => { const q = ctx.createPattern(t, 'repeat'); if (q.setTransform && typeof DOMMatrix !== 'undefined') q.setTransform(new DOMMatrix([1 / scale, 0, 0, 1 / scale, p.anchor[0], p.anchor[1]])); return q };
-    p.clip = (pts, fn) => { ctx.save(); path(pts); ctx.clip(); fn(); ctx.restore() };
-    p.raw = (pts, col) => { if (p.probe) { p.probe.push(pts); return } path(pts); ctx.fillStyle = col; ctx.fill() };
-    p.grain = (pts, col, dens = 0.3) => { path(pts); ctx.fillStyle = pat(tile(mk, col, dens)); ctx.fill() };
+    p.clip = (pts, fn) => { if (p.mute) return; ctx.save(); path(pts); ctx.clip(); fn(); ctx.restore() };
+    p.raw = (pts, col) => { if (p.mute) return; if (p.probe) { p.probe.push(pts); return } path(pts); ctx.fillStyle = col; ctx.fill() };
+    p.grain = (pts, col, dens = 0.3) => { if (p.mute) return; path(pts); ctx.fillStyle = pat(tile(mk, col, dens)); ctx.fill() };
     // o.sh: shade colour (false: none); o.d: shade size, o.flat: no outline, shadow or texture (small parts); o.lw: line weight
     p.fill = (pts, col, o = {}) => {
+      if (p.mute) return;
       if (p.probe) { p.probe.push(pts); return } // only measuring
       const d = o.d === undefined ? 16 : o.d, [vx, vy] = o.dir || [1, 1.1], sh = o.sh === undefined ? mix(col, pal.shade || '#2a1840', 0.24) : o.sh;
       if (look === 'paper' && !o.flat) { ctx.save(); ctx.shadowColor = 'rgba(30,14,6,.42)'; ctx.shadowBlur = (o.lift || 9) * scale; ctx.shadowOffsetX = 3 * scale; ctx.shadowOffsetY = (o.lift || 9) * 0.6 * scale; p.raw(pts, col); ctx.restore() } else p.raw(pts, col);
@@ -67,7 +68,7 @@ export function puppetDraw(M) {
     };
     // a brush line through open points; ends: 'both' thin at both ends, 'in' thin start, 'out' thin end, 'none'
     p.ink = (pts, w, col, ends = 'both') => {
-      if (p.probe) return;
+      if (p.probe || p.mute) return;
       if (pts.length > 2 && pts.length < 9) pts = spline(pts.map(q => ({ x: q[0], y: q[1] })), false); const n = pts.length; if (n < 2) return; const A = [], B = []; let len = 0; const ls = pts.map((q, i) => i ? (len += Math.hypot(q[0] - pts[i - 1][0], q[1] - pts[i - 1][1])) : 0); if (len < 0.5) return;
       for (let i = 0; i < n; i++) { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, u = ls[i] / len, k = ends === 'none' ? 1 : ends === 'both' ? 0.16 + 0.84 * Math.pow(Math.sin(PI * clamp(u)), 0.6) : ends === 'in' ? 0.12 + 0.88 * Math.pow(u, 0.6) : 0.12 + 0.88 * Math.pow(1 - u, 0.6), h = w * k / 2; A.push([pts[i][0] + dy / l * h, pts[i][1] - dx / l * h]); B.push([pts[i][0] - dy / l * h, pts[i][1] + dx / l * h]) }
       path(A.concat(B.reverse())); ctx.fillStyle = col || p.line; ctx.fill();
@@ -103,7 +104,7 @@ export function puppetDraw(M) {
     K.l = (shape, fn, z) => (typeof shape === 'string' ? S(shape, false) : shape).map(([x, y]) => fn(x, y, z));
     // loose ends: a map whose points trail the head more the further they are from the root
     K.loose = (fn, n, y0, len, k = 1, pw = 1.5) => (x, y, z) => { const u = clamp((y - y0) / len, 0, 1.4), q = fn(x, y, z), e = Math.pow(u, pw) * k; return [q[0] + s[n + 'x'] * e, q[1] + s[n + 'y'] * e * 0.6] };
-    K.onHead = () => { p.anchor = h(0, 0, 0.5) }; K.onBody = () => { p.anchor = b(0, 400) };
+    K.onHead = () => { p.anchor = h(0, 0, 0.5); p.mute = false }; K.onBody = () => { p.anchor = b(0, 400); p.mute = !!o.heads }; // o.heads: only the head is drawn
 
     // ---------- eyes ----------
     K.eye = (side, E) => {
@@ -204,6 +205,7 @@ export function puppetDraw(M) {
     };
     // ---------- arms ----------
     K.arm = (side, A) => {
+      if (o.heads) return;
       const T = side < 0 ? 'L' : 'R', sh0 = b(side * C.shoulder[0], C.shoulder[1]), L = A.up + A.fore, on = clamp(s['on' + T], 0, 1.1), reach = A.reach || 1;
       const rest = A.rest || {}, R0 = b(side * (C.shoulder[0] + (rest.x === undefined ? 60 : rest.x)), C.shoulder[1] + (rest.y === undefined ? L * 0.96 : rest.y));
       let num = [sh0[0] + side * s['ax' + T] * L * reach, sh0[1] - s['ay' + T] * L * reach]; 
@@ -413,7 +415,7 @@ export function puppetDraw(M) {
       // mushrooms
       const sh = (x, y, n, sc, ro) => { const sw = s.h2x * 0.5, mp = (u, v) => { const k = clamp(-v / 80, 0, 1.2), X = (u * Math.cos(ro) - v * Math.sin(ro)) * sc, Y = (u * Math.sin(ro) + v * Math.cos(ro)) * sc, q = h(x + X, y + Y, -0.05); return [q[0] + sw * k, q[1]] }; p.fill(m('-13,14 -10,-30 -13,-62 13,-62 11,-30 15,14', mp), '#f7ead2', { sh: '#d3b493', d: 7 }); p.fill(m('-56,-52 -50,-84 -20,-110 18,-110 50,-84 56,-52 0,-42', mp), coral, { sh: '#b8413f', d: 11 }); for (const [u, v, r] of [[-26, -78, 9], [6, -94, 10], [30, -70, 8], [-4, -64, 6]]) p.raw(m(K.oval(u, v, r, r * 0.8), mp), '#fff0dc') };
       sh(-66, -208, 'a', 1.1, -0.22); sh(-6, -222, 'b', 0.72, 0.16);
-      const bodyS = '0,-226 96,-212 168,-150 200,-56 206,50 232,180 288,330 322,520 336,760 344,1250 -344,1250 -336,760 -322,520 -288,330 -232,180 -206,50 -200,-56 -168,-150 -96,-212', body = m(bodyS, sk); K.torso = K.outline = body; p.fill(body, teal, { sh: dk, d: 46 });
+      const bodyS = K.o.heads ? '0,-226 96,-212 168,-150 200,-56 206,40 196,120 158,186 92,226 0,238 -92,226 -158,186 -196,120 -206,40 -200,-56 -168,-150 -96,-212' : '0,-226 96,-212 168,-150 200,-56 206,50 232,180 288,330 322,520 336,760 344,1250 -344,1250 -336,760 -322,520 -288,330 -232,180 -206,50 -200,-56 -168,-150 -96,-212', body = m(bodyS, sk); K.torso = K.outline = body; p.fill(body, teal, { sh: dk, d: 46 });
       p.clip(body, () => { p.raw(m('0,262 120,300 190,430 214,640 214,1250 -214,1250 -214,640 -190,430 -120,300', b), belly); p.fill(m('0,252 120,296 190,430 214,640 214,1250 -214,1250 -214,640 -190,430 -120,296', b), belly, { sh: '#a9c27e', d: 22, lw: 4 }); for (const y of [400, 500, 610, 730, 860]) p.ink(l([[-150, y], [0, y + 20], [150, y]], b), 5, '#bfd08c', 'both');
         for (const [x, y, r] of [[-150, -120, 20], [-176, -70, 12], [-112, -168, 11], [152, 150, 18], [184, 196, 12], [-198, 120, 14], [-244, 300, 22], [262, 360, 20], [250, 430, 11], [-272, 420, 12]]) p.raw(m(K.oval(x, y, r, r * 0.86), sk, 0.4), K.rgba(dk, 0.55)) });
       const fr = [[118, -202], [128, -232], [144, -196], [164, -216], [162, -176]]; for (const sd of [1]) p.ink(m([[112, -198], [132, -226], [156, -232]], h, 0), 10, teal, 'out'), p.ink(m([[128, -190], [156, -208], [182, -206]], h, 0), 9, teal, 'out');

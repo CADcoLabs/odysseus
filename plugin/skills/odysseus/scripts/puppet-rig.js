@@ -6,7 +6,7 @@ import './oops.js'; // plain-English errors
 // up, and the gap shows a drawn inside (dark, teeth, tongue). The lids are painted in the colour of the skin around
 // each eye and come down with a lash line. The head tilts and turns a little about the neck; loose edges trail.
 // Our own code; the idea of soft influence regions around a mouth line and eye shapes is credited in puppet.mjs.
-export function puppetRig(M, D) {
+export function puppetRig(M, D, mascot) {
   const { clamp, lerp } = M, sm = k => { k = clamp(k); return k * k * (3 - 2 * k) };
   const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(Error('a picture of the rig could not be read')); i.src = src });
   // a tiny mesh drawer: one program, textures kept by name
@@ -23,6 +23,7 @@ export function puppetRig(M, D) {
   const bend = (P, n, s, w, pw = 1.5) => [s[n + 'x'] * w ** pw, s[n + 'y'] * w ** pw * 0.6];
 
   async function load(rig, W, H) {
+    if (rig.kind === 'outline') return Object.assign(await mascot.load(rig, W, H), { gl: mesher(W, H), inside });
     const R = { rig, W, H, gl: mesher(W, H) };
     if (rig.kind === 'drawing') {
       const [iw, ih] = rig.size, img = await image(rig.src), px = pixels(img, iw, ih), at = (x, y) => { const i = (clamp(Math.round(y * px.k), 0, px.h - 1) * px.w + clamp(Math.round(x * px.k), 0, px.w - 1)) * 4; return [px.d[i], px.d[i + 1], px.d[i + 2], px.d[i + 3]] };
@@ -115,6 +116,7 @@ export function puppetRig(M, D) {
     const quad = (id, p, fn, alpha = 1, seg) => { const [x, y, w, h] = p.box, pad = 2, nx = seg || 14, ny = seg || 14, V = new Float32Array((nx + 1) * (ny + 1) * 4), I = []; let k = 0; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const X = x - pad + (w + pad * 2) * i / nx, Y = y - pad + (h + pad * 2) * j / ny, q = fn(X, Y); V[k++] = q[0] * R.k + R.ox; V[k++] = q[1] * R.k + R.oy; V[k++] = X / R.iw; V[k++] = Y / R.ih } for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; I.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1) } R.gl.draw(id, p.img, V, new Uint16Array(I), alpha) };
     const flush = () => { ctx.drawImage(R.gl.c, 0, 0); R.gl.clear() }; R.gl.clear();
     for (const name of ORDER) {
+      if (R.heads && /^(tail|neck|body|arm|hand)/.test(name)) continue;
       if (name === 'mouth') {
         const want = (LIKE[shape] || LIKE.X).map(k => 'mouth_' + k).find(k => P[k]) || (P.mouth && 'mouth');
         if (want) { // the picture for this shape, squeezed and stretched by the live measures so one eases into the next
@@ -126,7 +128,7 @@ export function puppetRig(M, D) {
         continue;
       }
       const p = P[name]; if (!p) continue; const sd = name.endsWith('_l') ? 'L' : name.endsWith('_r') ? 'R' : '', z = p.depth === undefined ? DEPTH[name] : p.depth, [bx, by, bw, bh] = p.box;
-      if (/^(eye|pupil|lid)_/.test(name)) { const eb = (P['eye_' + name.slice(-1)] || p).box, up = clamp(s.lid, 0, 1.15) * (1 - s.blink), ly = eb[1] + eb[3] * 0.66, cl = P['lid_' + name.slice(-1)]; if (name.startsWith('lid')) { if (up < 0.35) quad(name, p, (x, y) => head(x, y, z)); continue } if (cl && up < 0.35) continue; const sy = cl ? lerp(0.45, 1, clamp(up)) : lerp(0.07, 1, clamp(up)), g = name.startsWith('pupil') ? [s.gx * eb[2] * 0.14, s.gy * eb[3] * 0.12] : [0, 0]; quad(name, p, (x, y) => head(x + g[0], ly + (y + g[1] - ly) * sy, z)); continue }
+      if (/^(eye|pupil|lid)_/.test(name)) { const eb = (P['eye_' + name.slice(-1)] || p).box, up = clamp(s.lid, 0, 1.15) * (1 - s.blink), ly = eb[1] + eb[3] * 0.66, cl = P['lid_' + name.slice(-1)]; if (name.startsWith('lid')) { if (up < 0.35) quad(name, p, (x, y) => head(x, y, z)); continue } if (cl && up < 0.35) continue; const sy = cl ? lerp(0.45, 1, clamp(up)) : lerp(0.07, 1, clamp(up)), gz = R.rig.gaze || 0, g = name.startsWith('pupil') ? [s.gx * eb[2] * 0.14, s.gy * eb[3] * 0.12] : gz && !P['pupil_' + name.slice(-1)] ? [s.gx * eb[2] * gz, s.gy * eb[3] * gz * 0.6] : [0, 0]; quad(name, p, (x, y) => head(x + g[0], ly + (y + g[1] - ly) * sy, z)); continue }
       if (name.startsWith('brow')) { const c = bx + bw / 2, dir = sd === 'L' ? 1 : -1, r = s['raise' + sd], mean = s.inner * 0.28 * dir; quad(name, p, (x, y) => { const a = x - c; return head(x, y - r * fh * 0.05 - Math.abs(s.inner) * 0 - a * mean, z) }); continue }
       if (/^(hair_front|hair_back|hat|ear_l|ear_r|beard|glasses|nose|cheek|face)$/.test(name)) { const loose = { hair_back: 1.1, hair_front: 0.7, ear_l: 0.5, ear_r: 0.5, beard: 0.5 }[name] || 0, lag = name === 'hair_back' ? 'h1' : 'h2'; quad(name, p, (x, y) => { const q = head(x, y, z, name); if (!loose) return q; const k = clamp((y - (by + bh * 0.25)) / (bh * 0.75 || 1)) ** 1.6 * loose; return [q[0] + s[lag + 'x'] * U * k, q[1] + s[lag + 'y'] * U * 0.5 * k] }, 1, name === 'face' ? 20 : 16); continue }
       if (name === 'neck') { quad(name, p, (x, y) => { const a = body(x, y), b = head(x, y, 0), k = sm(1 - (y - by) / (bh || 1)); return [lerp(a[0], b[0], k), lerp(a[1], b[1], k)] }); continue }
@@ -136,6 +138,6 @@ export function puppetRig(M, D) {
     }
     flush();
   }
-  const draw = (ctx, R, s, shape) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); R.rig.kind === 'drawing' ? drawDrawing(ctx, R, s) : drawLayers(ctx, R, s, shape); ctx.restore() };
+  const draw = (ctx, R, s, shape) => { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); R.kind === 'outline' ? mascot.draw(ctx, R, s) : R.rig.kind === 'drawing' ? drawDrawing(ctx, R, s) : drawLayers(ctx, R, s, shape); ctx.restore() };
   return { load, draw, armRoom };
 }
