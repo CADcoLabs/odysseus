@@ -4,6 +4,10 @@ How a body moves, action by action, for any way of making it: a pixel sprite she
 
 **Contents:** The rules for every action · Speed and frame counts · Walk · Run · Idle · Jump · Fall and land · Punch · Kick · Weapon swing · Hit reaction · Knockdown and get up · Block and dodge · Crouch and sneak · Climb · Turn · Talk and gesture · Quadrupeds, robots and fantasy bodies · Sprite sheets · Video models · The check
 
+<!-- contents -->
+**Contents:** The rules for every action · Speed and frame counts · Walk · Run · Idle · Jump · Fall and land · Punch · Kick · Weapon swing · Hit reaction · Knockdown and get up · Block and dodge · Crouch and sneak · Climb · Turn · Talk and gesture · Quadrupeds, robots and fantasy bodies · Sprite sheets · Video models · The check
+<!-- /contents -->
+
 ## The rules for every action
 
 1. **The character reference is the truth.** Identity, proportions, silhouette, hair, clothes, accessories and colours stay as the character sheet shows them (`guides/characters.md`) in every frame. A frame that changes the costume is a bad frame, however good the pose.
