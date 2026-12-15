@@ -2700,6 +2700,8 @@ fs.writeFileSync(process.argv[2], wav16(testVoice([[0.4, '_'], [0.09, 'm'], [0.2
   refuse('puppet: null cues are refused in one line', /^puppet: --performance: cue 1 is null[^\n]*\n?$/, PU, 'make', '--who', 'moss', '--mouth', mouth, '--out', p('x'), '--performance', J('null.json', { cues: [null] }));
   refuse('puppet: a character named constructor is refused in one line', /^puppet: --who: "constructor" is not a ready character[^\n]*\n?$/, PU, 'make', '--who', 'constructor', '--mouth', mouth, '--out', p('x'));
   refuse('puppet: null boxes are refused in one line', /^puppet: --boxes: the boxes must be[^\n]*\n?$/, PU, 'rig', p('flat.svg'), '--out', p('x'), '--boxes', J('null boxes.json', 'null'));
+  run('puppet talk: the same character on both sides gets a note', /note: both are Moss/, PU, 'talk', '--left', 'moss', '--right', 'moss', '--left-mouth', mouth, '--right-mouth', later, '--out', p('twins'));
+  refuse('puppet: a size past 8192 a side is refused in one line', /^puppet: --size is at most 8192 on each side[^\n]*\n?$/, PU, 'make', '--who', 'moss', '--mouth', mouth, '--size', '99999x99999', '--out', p('x'));
 }
 fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
