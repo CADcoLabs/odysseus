@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.108.0
+## 3.109.0
 
 - **The advisor no longer offers Real-ESRGAN to speed up renders** (it was tried and rejected: slower than rendering, painted faces waxy); it is offered for enlarging a small picture, as `guides/clean.md` already said.
 - **Cut-outs in one command** (`cutout.mjs`): rembg with the model picked for a person, a drawing or a thing, a check sheet on dark and light, and a fail when the edge keeps the old background's colour.
@@ -11,6 +11,18 @@
   - **The frame check** (`purecheck.mjs`): plays a code film in order, then jumps cold to the same frames, and fails when one differs. A page that keeps state between frames breaks when a render restarts in pieces.
   - **Story logic marks** in `script.mjs --check --story`: nobody acts on what they cannot know yet (`[LEARNS]`/`[USES]`), no claim before its proof (`[CLAIM]`/`[PROOF]`), the cause comes before its effect (`[EVENT]`/`[BECAUSE]`), and every beat changes something (`[TURN]`). Each runs only when the script uses its marks.
   - **raea as an optional engine** (`guides/tools/raea.md`, `guides/engines.md`): when to pick it, its licence, and that Windows and Linux builds are still rough. Never installed by Odysseus.
+
+## 3.108.0
+
+- **A finished film in another language, free, on the maker's own machine** (the dub theme: 29 finds, ideas only, no code taken). New `scripts/dub.mjs` and `guides/dub.md`. Until now Odysseus stopped at subtitles or handed the lines to a paid voice tool.
+  - **`voice`** says each translated line with any local voice model (`ODYSSEUS_VOICE_CMD`) or the computer's own voice for that language, and writes a review page with every take. Only changed lines are voiced again; `--only` and `--takes` redo one line, `pick` goes back to an earlier take.
+  - **Several speakers, and copied voices**, from one `voices.json`. A voice is never copied from a sample without that person's yes on file.
+  - **`join`** fits each line to the original's time (it may use the pause after it, 15% faster at most, never cut off), lays it over the film's own music and effects, and puts it on the film at -14 LUFS without touching the picture. The bed is the maker's own mix, or the film with its old voice lifted out by Demucs, or the original kept quietly underneath. `--keep yes` keeps the original sound as a second track.
+  - **`cover`** hides burned-in captions only while they are there, from an `ocr.mjs` reading, so the new language's captions can take their place.
+  - **`batch`** runs a list of films and languages; one bad row does not stop the rest.
+- **`ocr.mjs --overlap` fixed.** Run on real clips for the first time, the check added in 3.93.0 never caught two labels colliding, and it could refuse tight line spacing that was fine. Colliding words come back garbled or missing, not as overlapping boxes, so it now looks for a line that stops reading when another meets it.
+- **`ocr.mjs` no longer refuses good words read without their space** ("bronzearrives"), and checks a saved reading again without the model.
+- **Fixed on macOS:** `dub.mjs` did nothing when its folder was reached through a link (the Mac temp folder); it now compares real paths, like the other scripts.
 
 ## 3.107.0
 
