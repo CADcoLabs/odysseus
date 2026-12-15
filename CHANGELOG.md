@@ -1,11 +1,23 @@
 # Changelog
 
-## 3.113.0
+## 3.114.0
 
-- **Hand any cut to a real editor (the editors theme, all 104 finds).** `handoff.mjs --format mlt` writes a Shotcut timeline (shots on V1, the mix on A1, full paths); `--format opencut` gives OpenCut a numbered media folder and `cut.txt`. New guide `guides/tools/editors.md`: which editor and how the cut gets there, CapCut drafts through capcut-cli (download and uploads only with the maker's yes), Resolve live control, Premiere, After Effects, Photoshop, Illustrator, Photopea and Final Cut as optional plug-ins with guards, free still editors, notes, agent traces, and one-line routes for the finds that belong to other stages. Ideas from OpenCut (MIT), shotcut-mcp, capcut-cli and many others, credited in the guide.
+- **Hand any cut to a real editor (the editors theme, all 112 finds).** `handoff.mjs --format mlt` writes a Shotcut timeline (shots on V1, the mix on A1, full paths); `--format opencut` gives OpenCut a numbered media folder and `cut.txt`. New guide `guides/tools/editors.md`: which editor and how the cut gets there, CapCut drafts through capcut-cli (download and uploads only with the maker's yes), Resolve live control, Premiere, After Effects, Photoshop, Illustrator, Photopea and Final Cut as optional plug-ins with guards, free still editors, notes, agent traces, and one-line routes for the finds that belong to other stages. Reframing, punch-ins and angles point at `multicam.mjs`; notes pinned to frames at `notes.mjs`. Ideas from OpenCut (MIT), shotcut-mcp, capcut-cli and many others, credited in the guide.
 - **Trim and join without losing quality.** `lossless.mjs trim` copies instead of re-encoding; a cut that is not on a keyframe is said plainly, with the keyframes either side (`--snap after` for the later one); `join` refuses clips that differ and names the difference; keyframes count from the file's own start time, so camcorder .ts and .mts files cut where asked. Ideas from mifi/lossless-cut (GPL-2.0, our own code).
 - **A vlog from raw clips with no script.** `footage.mjs vlog <folder> --seconds 45` takes the steadiest, sharpest seconds of each logged clip in shooting order and leaves the weakest out to fit, with `--edl`. Idea from znyupup/ai-video-editing-skill (MIT).
 - Four new routes in `ways.mjs --ask` (Shotcut, CapCut, the maker's own app, vlog) that leave everyday phrases alone. The harness counts coverage rows from the file instead of a fixed number.
+
+## 3.113.0
+
+- **Characters that talk** (45 finds from the gap report). New guide `guides/talking-characters.md`: pick the face, then one road from the voice to the film. Ask in plain words ("make my cartoon character talk") and `ways.mjs --ask` or `kit.mjs find` names the tool.
+  - **`mouth.mjs`:** mouth shapes, loudness and word times from any voice, free and offline, with Rhubarb when it is installed and without it when it is not. `blender` writes the mouth and blink keys for a character's shape keys. `sounds` lists every sound with its time. On two English computer voices it was right 84% of the time with word times and 62% from the sound alone, less on new texts (`tools/mouth-accuracy.mjs` measures it); no other language has been measured.
+  - **`puppet.mjs`:** a drawn character that talks. Five original characters in five looks, your own layers, or one flat drawing (`split` cuts it into moving parts, `rig --eyes` turns an outline into a mascot); two hosts in conversation, or two heads with captions; `episode` makes a two-host film from a written dialogue; `sheet` draws a model sheet; a cue timeline for acting by hand; a see-through export to lay over a film.
+  - **`host3d.mjs`:** a 3D host. Four original characters (two soft, two blocky), or your own VRM or GLB, with gestures that stay in frame. `talk` films two hosts with cuts to the speaker; `live` is a host for streams, driven by the microphone or a face tracker. `inspect` reads the licence inside a model; `blender` writes a Rigify rig for a VRM.
+  - **`local.mjs relip`:** new words on the mouth of an existing clip. Only the mouth changes, and the rest of the picture is measured.
+  - **`presenter.mjs`:** a library of a presenter's clips, a presenter placed over a film, and a sign-language window that follows broadcast guidance. Machine-made signing is refused as final without a Deaf signer's approval.
+  - **`facecap.mjs`:** a recorded face (Live Link Face, MediaPipe, OpenSeeFace, VMC) drives a character.
+- **Changed: `local.mjs talk` now asks whose face it is.** It needs `--project` and `--who`, with that person's consent on the rights sheet ("invented" for a made-up one). `run`, `batch`, `sweep` and any graph that drives a face from a picture and a sound ask too, and they also ask whose voice it is (`--voice-of`). Only a plain yes, or one with a date, counts; a yes that names only the face or a photo does not cover the voice, and an end date that has passed is a no.
+- Not yet tried for real: a lip model, a filmed signer, a phone face recording, live mode with a real tracker, OBS or a microphone, macOS and Linux by hand.
 
 ## 3.112.0
 

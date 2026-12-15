@@ -106,7 +106,7 @@ export function make(list) {
   const s = r.opts;
   return [`wrote ${file} (stage ${s.stage}, ${w}x${h}, ${s.seconds} s at ${o.fps || 24} fps, ${s.precision}, temp ${s.temp}, seed ${s.seed}${live ? ', interactive: own clock and controls' : ''})`,
     `text: "${s.text}"`,
-    `render: node ${posix(path.relative(process.cwd(), here) || '.')}/render.mjs "${posix(file)}" "${posix(path.join(a.out, 'llmatlas.mp4'))}" --fps ${o.fps || 24} --shape ${w}x${h}`].join('\n');
+    `render: node "${posix(path.relative(process.cwd(), here) || '.')}/render.mjs" "${posix(file)}" "${posix(path.join(a.out, 'llmatlas.mp4'))}" --fps ${o.fps || 24} --shape ${w}x${h}`].join('\n');
 }
 
 async function selfTest() {
