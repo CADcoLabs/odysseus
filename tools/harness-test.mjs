@@ -86,7 +86,7 @@ run('scroll plan: time words left out of the searches', /searches: +blender anim
   refuse('supers --check: one every half second is too dense', /one every 0\.\d s/, S('multicam.mjs'), 'supers', '--check', 'mc dense.json', '--words', 'mc pills.json');
   run('lookbook check: 15 cuts on the 120 BPM grid sum to exactly 10.00 s', /15 hard cuts[\s\S]*10\.00 s in all/, S('lookbook.mjs'), 'check');
   refuse('lookbook fits: a carried bag does not fit', /does not fit/, S('lookbook.mjs'), 'fits', 'mini', 'crossbody', 'bag');
-  for (const [q, id] of [['make my talking head look multicam', 'multicam'], ['add kinetic text', 'supers'], ['collage reel from my video', 'collage'], ['lookbook ad from this product photo', 'lookbook'], ['trim the start off without losing quality', 'lossless'], ['let me edit it by hand in OpenCut', 'opencut']]) run(`routing: "${q}" reaches ${id}`, new RegExp(`\\[${id}\\]`), S('ways.mjs'), '--ask', q);
+  for (const [q, id] of [['make my talking head look multicam', 'multicam'], ['add kinetic text', 'supers'], ['collage reel from my video', 'collage'], ['lookbook ad from this product photo', 'lookbook'], ['trim the start off without losing quality', 'lossless'], ['let me edit it by hand in OpenCut', 'opencut'], ['open the cut in Shotcut', 'shotcut'], ['make it a CapCut draft', 'capcut'], ['I finish in Premiere', 'appplugin'], ['a vlog from my raw clips', 'vlog']]) run(`routing: "${q}" reaches ${id}`, new RegExp(`\\[${id}\\]`), S('ways.mjs'), '--ask', q);
 }
 run('loops: due in the maker\'s timezone, breaker, cadence floor, clean stop, held credit and post steps, finish', /loops self-test: ok/, S('loops.mjs'), '--test');
 { // standing loops from the command line: offered not made, refused when too fast or not a skill script, a clean stop, a printed (never installed) schedule
@@ -1591,6 +1591,11 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
   T('handoff: opencut copies the newest shot of each, numbered in timeline order, with the mix', () => fs.readdirSync(oc).filter(f => f !== 'cut.txt').sort().join() === '01_shot01_v02.mp4,02_shot02_v01.mp4,03_shot03_v01.mov,mix.wav');
   T('handoff: opencut cut.txt gives each start time end to end and the total', () => /00:00:00:00 .*01_shot01_v02\.mp4/.test(sheet) && /00:00:02:00 .*02_shot02_v01/.test(sheet) && /00:00:04:00 .*03_shot03_v01/.test(sheet) && /Total 6\.00 s/.test(sheet) && /mix\.wav on a sound track/.test(sheet));
   T('handoff: opencut writes no timeline files', () => !['cut.edl', 'cut.fcpxml', 'cut.otio'].some(f => fs.existsSync(path.join(ed, f))));
+  fs.rmSync(ed, { recursive: true, force: true });
+  run('handoff: --format mlt writes cut.mlt for Shotcut', /cut\.mlt[\s\S]*Shotcut/, H, proj, '--format', 'mlt', '--secs', '2', '--fps', '25');
+  let ml = ''; try { ml = fs.readFileSync(path.join(ed, 'cut.mlt'), 'utf8') } catch {}
+  T('handoff: mlt is well-formed, at the frame rate, with the three newest shots on V1 in order', () => wellFormed(ml) && /frame_rate_num="25" frame_rate_den="1"/.test(ml) && [...ml.matchAll(/<property name="resource">[^<]*?(shot\d+_v\d+)\./g)].map(m => m[1]).slice(0, 3).join() === 'shot01_v02,shot02_v01,shot03_v01' && (ml.match(/<entry producer="shot/g) || []).length === 3);
+  T('handoff: mlt puts the mix on A1 for the whole cut (3 shots of 2 s at 25 fps: frames 0 to 149)', () => /shotcut:audio">1<[\s\S]*<entry producer="mix" in="0" out="149"\/>/.test(ml) && /&amp;/.test(ml));
 
   // tracklook: pure functions on synthetic frames
   const TL = S('tracklook.mjs');
@@ -1618,6 +1623,15 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
     spawnSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=24', '-t', '1', '-pix_fmt', 'yuv420p', path.join(root, 'big.mp4')]);
     refuse('lossless: clips of different sizes are refused with the difference named', /size: 320x240 against 640x360/, LS, 'join', src, path.join(root, 'big.mp4'));
     refuse('lossless: an end before the start is refused in one line', /must be a time after/, LS, 'trim', src, '--from', '4', '--to', '2');
+    // footage vlog: three clips shot on three days, named against their order, cut to fit 6 s at 3 s each
+    const vd = path.join(root, 'raw clips'); fs.mkdirSync(vd, { recursive: true });
+    for (const [n, day] of [['c', '01'], ['b', '02'], ['a', '03']]) spawnSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=24', '-t', '5', '-pix_fmt', 'yuv420p', '-metadata', `creation_time=2026-12-${day}T10:00:00Z`, path.join(vd, n + '.mp4')]);
+    run('footage vlog: log the raw clips', /3 clips/, S('footage.mjs'), 'log', vd);
+    run('footage vlog: two of three clips fit 6 s, the third named as left out', /2 clips in shooting order, 6\.0 s[\s\S]*1 weaker clip left out/, S('footage.mjs'), 'vlog', vd, '--seconds', '6', '--each', '3', '--edl', path.join(vd, 'cut.edl'));
+    let vp = []; try { vp = JSON.parse(fs.readFileSync(path.join(vd, 'picks.json'), 'utf8')) } catch {}
+    T('footage vlog: picks are 3 s each in shooting order (by creation time, not by name)', () => vp.length === 2 && vp.every(p => Math.abs(p.to - p.from - 3) < 0.01) && ['c.mp4', 'b.mp4', 'a.mp4'].filter(n => vp.some(p => p.file === n)).join() === vp.map(p => p.file).join());
+    T('footage vlog: the EDL is written', () => /FROM CLIP NAME/.test(fs.readFileSync(path.join(vd, 'cut.edl'), 'utf8')));
+    refuse('footage vlog: --each longer than --seconds is refused in one line', /no longer than --seconds/, S('footage.mjs'), 'vlog', vd, '--seconds', '2', '--each', '3');
   }
   if (!spawnSync(ff, ['-version']).error) {
     const clip = path.join(root, 'box.mp4'), out = path.join(root, 'box tracked.mp4');

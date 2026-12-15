@@ -4,10 +4,11 @@
 //   edl     edit/cut.edl     CMX 3600: DaVinci Resolve, Premiere Pro and most editors (the default)
 //   fcpxml  edit/cut.fcpxml  FCPXML 1.10: Final Cut Pro (File > Import > XML) and DaVinci Resolve (File > Import > Timeline)
 //   otio    edit/cut.otio    OpenTimelineIO: Resolve, Kdenlive, Premiere (with the OTIO plugin) and anything otio converts to
+//   mlt     edit/cut.mlt     MLT XML: opens in Shotcut as an editable timeline (shots on V1, the mix on A1); Kdenlive takes the otio
 //   all     all three
 //   opencut edit/opencut/    OpenCut (opencut.app, MIT), which opens no timeline file: the shots copied in as 01_shot01.mp4 and so on, the
 //                            mix, and cut.txt with each start time, so the maker drops them on the timeline in name order
-//   node scripts/handoff.mjs <project> [--format edl|fcpxml|otio|all|opencut] [--from make] [--fps 24] [--sound sound/mix.wav] [--secs 4]
+//   node scripts/handoff.mjs <project> [--format edl|fcpxml|otio|mlt|all|opencut] [--from make] [--fps 24] [--sound sound/mix.wav] [--secs 4]
 //     takes the shots in <project>/<from> in name order (shot01_v02.mp4: the newest version of each shot); --fps takes 23.976,
 //     29.97 and 59.94 as the exact NTSC rates; a shot ffprobe cannot read counts as --secs long (4 s) and is named in the output
 //   node scripts/handoff.mjs test
@@ -73,6 +74,34 @@ export function fcpxml(title, clips, r, sound) {
   return L.join('\n');
 }
 
+// MLT XML for Shotcut: one producer per file, the shots end to end on a video playlist, the mix on a sound playlist under them
+const xq = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+export function mlt(title, clips, r, sound) {
+  const w = clips.find(c => c.width)?.width || 1920, h = clips.find(c => c.height)?.height || 1080, total = clips.reduce((a, c) => a + c.frames, 0);
+  const prod = (id, file, frames) => `  <producer id="${id}" in="0" out="${Math.max(0, frames - 1)}">\n    <property name="resource">${xq(file)}</property>\n    <property name="length">${frames}</property>\n  </producer>`;
+  const P = clips.map((c, i) => prod('shot' + i, c.file, c.frames));
+  if (sound) P.push(prod('mix', sound.file, total));
+  return `<?xml version="1.0" encoding="utf-8"?>
+<mlt LC_NUMERIC="C" version="7.0.0" title="${xq(title)}">
+  <profile description="${w}x${h}" width="${w}" height="${h}" progressive="1" sample_aspect_num="1" sample_aspect_den="1" display_aspect_num="${w}" display_aspect_den="${h}" frame_rate_num="${r.num}" frame_rate_den="${r.den}" colorspace="709"/>
+${P.join('\n')}
+  <playlist id="playlist0">
+    <property name="shotcut:name">V1</property>
+${clips.map((c, i) => `    <entry producer="shot${i}" in="0" out="${Math.max(0, c.frames - 1)}"/>`).join('\n')}
+  </playlist>
+  <playlist id="playlist1">
+    <property name="shotcut:name">A1</property>
+    <property name="shotcut:audio">1</property>
+${sound ? `    <entry producer="mix" in="0" out="${Math.max(0, total - 1)}"/>` : `    <blank length="${total}"/>`}
+  </playlist>
+  <tractor id="tractor0" title="${xq(title)}" in="0" out="${Math.max(0, total - 1)}">
+    <property name="shotcut">1</property>
+    <track producer="playlist0"/>
+    <track producer="playlist1" hide="video"/>
+  </tractor>
+</mlt>
+`;
+}
 // OpenCut: a numbered media folder and a cut sheet (start time, length, file) in timeline order
 export function cutsheet(title, clips, fps, sound) {
   let at = 0; const pad = String(clips.length).length < 2 ? 2 : String(clips.length).length;
@@ -105,11 +134,13 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
     ok(/offset="2s"/.test(x) && /<sequence [^>]*duration="3s"/.test(x) && /lane="-1"/.test(x) && /T &amp; U/.test(x), 'FCPXML spine');
     const t = JSON.parse(otio('T', cl, rate(24), null));
     ok(t.OTIO_SCHEMA === 'Timeline.1' && t.tracks.children[0].children[1].source_range.duration.value === 24, 'OTIO timeline');
+    const m = mlt('A & B', cl, rate(24), { name: 'mix.wav', file: 'mix.wav' });
+    ok(/frame_rate_num="24"/.test(m) && (m.match(/<entry producer="shot/g) || []).length === 2 && /<entry producer="mix" in="0" out="71"\/>/.test(m) && /A &amp; B/.test(m), 'MLT timeline');
     console.log('handoff self-test: ok'); process.exit(0);
   }
   const d = pos[0]; if (!d || !fs.existsSync(path.join(d, 'project.json'))) { console.error(USE); process.exit(1); }
   const format = (o.format || 'edl').toLowerCase(), want = format === 'all' ? ['edl', 'fcpxml', 'otio'] : [format];
-  if (!want.every(f => ['edl', 'fcpxml', 'otio', 'opencut'].includes(f))) { console.error(`No format "${o.format}": use edl, fcpxml, otio, all or opencut (CapCut's draft format is private, so it is not offered)`); process.exit(1); }
+  if (!want.every(f => ['edl', 'fcpxml', 'otio', 'mlt', 'opencut'].includes(f))) { console.error(`No format "${o.format}": use edl, fcpxml, otio, mlt, all or opencut (CapCut's draft format is private, so it is not offered)`); process.exit(1); }
   const r = rate(o.fps || 24); if (!r) { console.error(`--fps ${o.fps} is not a frame rate: use 24, 25, 30, 23.976 or 30000/1001`); process.exit(1); }
   const fps = r.num / r.den, dflt = +(o.secs || 4);
   if (!(dflt > 0)) { console.error('--secs is the length in seconds of a shot ffprobe cannot read, so it must be above 0'); process.exit(1); }
@@ -128,12 +159,12 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
       clips.forEach((c, i) => fs.copyFileSync(c.file, path.join(dir, sh.names[i]))); if (sound && fs.existsSync(sound.file)) fs.copyFileSync(sound.file, path.join(dir, sound.name));
       fs.writeFileSync(path.join(dir, 'cut.txt'), sh.text); wrote.push(dir); continue; }
     const out = path.join(d, 'edit', 'cut.' + f);
-    fs.writeFileSync(out, f === 'edl' ? edl(title, clips, Math.round(fps), sound && sound.name) : f === 'fcpxml' ? fcpxml(title, clips, r, sound) : otio(title, clips, r, sound));
+    fs.writeFileSync(out, f === 'edl' ? edl(title, clips, Math.round(fps), sound && sound.name) : f === 'mlt' ? mlt(title, clips, r, sound) : f === 'fcpxml' ? fcpxml(title, clips, r, sound) : otio(title, clips, r, sound));
     wrote.push(out);
   }
   const total = clips.reduce((a, c) => a + c.frames, 0);
   console.log(`wrote ${wrote.join(', ')}: ${clips.length} shots, ${(total / fps).toFixed(1)} s at ${+fps.toFixed(3)} fps${sound ? ', with the mix' : ''}`);
   if (guessed.length) console.log(`ffprobe could not read ${guessed.join(', ')}: counted as ${dflt} s each (set --secs, or check the files)`);
   if (want.includes('opencut')) console.log('In OpenCut (opencut.app): new project, import everything in edit/opencut, drop the shots on the timeline in name order, the mix under them; cut.txt has each start time');
-  else console.log(`In the editor, import the shot files from ${src}${sound ? ' and the mix' : ''} first, then the cut (Resolve: File > Import > Timeline; Premiere: File > Import; Final Cut: File > Import > XML)`);
+  else console.log(`In the editor, import the shot files from ${src}${sound ? ' and the mix' : ''} first, then the cut (Resolve: File > Import > Timeline; Premiere: File > Import; Final Cut: File > Import > XML; Shotcut: File > Open the cut.mlt)`);
 }
