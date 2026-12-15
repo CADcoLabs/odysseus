@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.107.0
+
+- **Three ideas from raea** (shinyobjectz/raea, FSL licence: ideas only, nothing copied).
+  - **The frame check** (`purecheck.mjs`): plays a code film in order, then jumps cold to the same frames, and fails when one differs. A page that keeps state between frames breaks when a render restarts in pieces.
+  - **Story logic marks** in `script.mjs --check --story`: nobody acts on what they cannot know yet (`[LEARNS]`/`[USES]`), no claim before its proof (`[CLAIM]`/`[PROOF]`), the cause comes before its effect (`[EVENT]`/`[BECAUSE]`), and every beat changes something (`[TURN]`). Each runs only when the script uses its marks.
+  - **raea as an optional engine** (`guides/tools/raea.md`, `guides/engines.md`): when to pick it, its licence, and that Windows and Linux builds are still rough. Never installed by Odysseus.
+
 ## 3.106.0
 
 - **The whole film crew, and someone to oversee it** (asked for by the maker).

@@ -55,6 +55,7 @@ How to work while a film is made in code, as opposed to what the film should loo
 - No blank gap over 0.3 s between scenes.
 - Give temp folders the time and process id in their names, and run batch renders one at a time (two at most).
 - Check frame 0 and the last frame of every render.
+- **Every frame from t alone.** Before the full render, `node scripts/purecheck.mjs film.html` plays the film in order, then jumps cold to the same frames and fails when one differs. A page that keeps a counter, moves a list a step per draw or reads the clock looks right played once, and breaks when a render restarts in pieces or one range is fixed. Idea from raea's frame-pure check.
 
 From huashu-design (MIT)
 

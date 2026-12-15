@@ -1625,6 +1625,15 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
     T('diagram hand: the flat default is unchanged byte for byte', crypto.createHash('sha1').update(fl).digest('hex') === '4750c3f5b1e352bbe0ad8a408e44105a50f53271'); }
   run('diagram test: its own self test passes', /passed/, S('diagram.mjs'), 'test');
 }
+{ // the ideas from raea: a code film drawn from t alone, and the story logic marks
+  const Q = path.join(root, 'raea'); fs.mkdirSync(Q, { recursive: true }); const T = (n, f) => { let ok = false; try { ok = !!f() } catch (e) { console.log(String(e.message)) } if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + n) };
+  T('purecheck: a pure film passes and a film that keeps state is refused', () => spawnSync(process.execPath, [S('purecheck.mjs'), 'test'], { encoding: 'utf8' }).stdout.includes('ok'));
+  const sc = (name, text) => { fs.writeFileSync(path.join(Q, name), text); return spawnSync(process.execPath, [S('script.mjs'), '--check', path.join(Q, name), '--story'], { encoding: 'utf8' }); };
+  const bad1 = sc('bad.txt', 'HEAR: She opens the safe. [USES: mia / the code] [TURN: shut > open]\nHEAR: Best lock ever. [CLAIM: best]\n\nHEAR: The alarm rings. [BECAUSE: trip]\n\nHEAR: He trips. [EVENT: trip] [TURN: calm > loud]\nHEAR: She reads the code. [LEARNS: mia / the code]\n');
+  T('story logic: acting before learning, a claim before proof, a late cause and a flat beat each fail', () => bad1.status === 2 && ['Acts on what they cannot know', 'Claimed before it is shown', 'cause comes after', 'changes nothing'].every(k => bad1.stdout.includes(k)));
+  const good1 = sc('good.txt', 'HEAR: She reads the code. [LEARNS: mia / the code] [PROOF: best] [TURN: stuck > hopeful]\nHEAR: He trips. [EVENT: trip]\n\nHEAR: Best lock ever, and it rings. [CLAIM: best] [BECAUSE: trip] [TURN: calm > loud]\nHEAR: She opens the safe. [USES: mia / the code]\n');
+  T('story logic: a script in the right order passes', () => good1.stdout.includes('Story logic holds') && !/Acts on|Claimed before|cause comes|changes nothing/.test(good1.stdout));
+}
 { // what the six installed skills added: the cleared library, effects against the voice, music slid to the cuts, a cut list made
   const X = path.join(root, 'six'); fs.mkdirSync(X, { recursive: true }); const x = f => path.join(X, f), ff = (...a) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...a]), T = (n, f) => { let ok = false; try { ok = !!f() } catch (e) { console.log(String(e.message)) } if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + n) };
   const lib = path.join(skill, 'vendor', 'sound-effects'), C = JSON.parse(fs.readFileSync(path.join(lib, 'catalog.json'), 'utf8')).assets;
