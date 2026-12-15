@@ -43,4 +43,6 @@
 
 **Shot-by-shot reverse engineering** (3.107.0, scripts/rea.mjs, vendor/rea-video): rea-video by JuneYaooo (github.com/JuneYaooo/rea-video, Apache License 2.0, Copyright 2026 JuneYaooo), bundled unchanged under vendor/rea-video with its LICENSE and NOTICE; the commit is in vendor/rea-video/SOURCE.md. Licence checked on 2026-12-15. Its VIDEO.md format is the open format at github.com/videomd/videomd.
 
+**Cut-outs** (3.107.0, scripts/cutout.mjs) run rembg by Daniel Gatis (github.com/danielgatis/rembg, MIT) when the maker has installed it; nothing of it is bundled. **EffectCraft** (guides/tools/effectcraft.md) is described from its own agent guide and skill (github.com/storytold/effectcraft, Apache-2.0 or MIT), in our own words. **taste-skill** (github.com/leonxlnx/taste-skill, MIT) is named in the advisor only.
+
 **Something wrong, or yours?** Open an issue naming the style and it will be fixed or removed.
