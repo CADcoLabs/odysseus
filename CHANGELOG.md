@@ -12,6 +12,10 @@
 - **Changed: `local.mjs talk` now asks whose face it is.** It needs `--project` and `--who`, with that person's consent on the rights sheet ("invented" for a made-up one). `run`, `batch`, `sweep` and any graph that drives a face from a picture and a sound ask too, and they also ask whose voice it is (`--voice-of`). Only a plain yes, or one with a date, counts; a yes that names only the face or a photo does not cover the voice, and an end date that has passed is a no.
 - Not yet tried for real: a lip model, a filmed signer, a phone face recording, live mode with a real tracker, OBS or a microphone, macOS and Linux by hand.
 
+## 3.112.0
+
+- **Hint text you can read.** The grey hint in the site's search and form boxes (`tools/site.css`, `docs/site.css`) was too faint on the cream page; it is now #6f5d49, above the 4.5:1 reading minimum. The search box hint on the Megamind graph page now has its own lighter grey instead of the browser's default, which was too faint on the black field.
+
 ## 3.111.0
 
 - **Real motion blur for code films.** `render.mjs --blur N` draws each frame N times across the shutter and blends them (`--shutter`, degrees, 180 by default, at most 360), the way a film camera smears fast motion. A block at 600 px/s measures about 95 px wide at 180° and 111 px at 360°, against 80 px sharp. `--blur` with `--hold` is refused (a held drawing has no motion), and `estimate.mjs --blur N` multiplies the time per frame. Ideas from ft-motion, flowith-agents-film and html-explainer.
