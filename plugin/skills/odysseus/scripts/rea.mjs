@@ -32,7 +32,8 @@ const RUN = 'import sys; sys.path.insert(0, sys.argv[1]); sys.argv = ["rea-video
 export function missing(py) {
   const r = spawnSync(py, ['-I', '-c', `import importlib.util as u, json, sys; print(json.dumps([m for m in ${JSON.stringify(Object.keys(NEED))} if not u.find_spec(m)]), sys.version_info[:2] >= (3, 10))`], { encoding: 'utf8' });
   if (r.error || r.status) return { py: false };
-  const [list, ok] = r.stdout.trim().split(' '); return { py: ok === 'True', mods: JSON.parse(list) };
+  const s = r.stdout.trim(), i = s.lastIndexOf(' '); // the list itself has spaces when several packages are missing
+  return { py: s.slice(i + 1) === 'True', mods: JSON.parse(s.slice(0, i)) };
 }
 const rea = (py, args, o = {}) => spawnSync(py, ['-I', '-c', RUN, VENDOR, ...args], { encoding: 'utf8', maxBuffer: 1 << 26, env: { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', ...o.env }, cwd: o.cwd, stdio: o.stdio });
 
