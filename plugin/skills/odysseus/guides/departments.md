@@ -1,6 +1,10 @@
-# The departments: everyone behind the 28 agents, in both modes
+# The departments: everyone behind the 29 agents, in both modes
 
-A film's credits run to thousands of names because every one of them stops a fault the others would not see: the boom operator hears the fridge, the script supervisor sees the hammer that changed hands, the focus puller sees the soft eye. Odysseus has 27 agents, but each agent is a department head, and the department is the whole team. `scripts/departments.json` lists every role under every agent, what it does and which sin it exists to catch. The agent carries all of them.
+A film's credits run to thousands of names because every one of them stops a fault the others would not see: the boom operator hears the fridge, the script supervisor sees the hammer that changed hands, the focus puller sees the soft eye. Odysseus has 29 agents, but each agent is a department head, and the department is the whole team. `scripts/departments.json` lists every role under every agent, what it does and which sin it exists to catch. The agent carries all of them.
+
+<!-- contents -->
+**Contents:** How an agent carries its department · Three levels, and nothing moves until the tree is closed · Every award has a head · Every credit on a crew list · Two modes, one crew · Evidence on every Done line · The 28th agent: the early-screening critic · The producers and the ghost director · Load balancing · Why the sheet, and not a longer checklist · Adding a role
+<!-- /contents -->
 
 ## How an agent carries its department
 
@@ -31,12 +35,14 @@ node scripts/agents.mjs tree <stage or craft> <folder>         what is still ope
 
 ## Every award has a head
 
-The 28 agents, plus craft agents that work inside a host stage. A craft agent is listed only when the film needs it, judged from the script, the cast and the pins (a song only when there is one). A craft that does not apply closes its tasks with "not needed: why".
+The 29 agents, plus craft agents that work inside a host stage. A craft agent is listed only when the film needs it, judged from the script, the cast and the pins (a song only when there is one). A craft that does not apply closes its tasks with "not needed: why".
 
 | Award | Head | Where |
 |---|---|---|
 | Best Picture; category rules (animated, documentary, international, live action, short or feature) | producer (purpose), with a category-rules role | purpose |
 | Best Director; the cinematic designer (the overall feel) | **director** (craft) | inside board |
+| Outstanding Series | **showrunner** (craft), only on a series: the vision across every episode, the season plan | inside script |
+| The safety of everyone on set, before any award | **safety** officer (craft), on every real shoot: safety coordinator, set medic, intimacy coordinator, children and animals | inside schedule |
 | Best Actor, Actress, Supporting Actor, Supporting Actress; Best Ensemble (SAG) | **performance** director (craft), with lead, supporting, ensemble, voice and animation-acting roles | inside make |
 | Best Original and Adapted Screenplay | writer (script), with an adaptation writer | script |
 | Best Casting | casting director (crew) | crew |
@@ -58,6 +64,14 @@ The 28 agents, plus craft agents that work inside a host stage. A craft agent is
 | Jean Hersholt Humanitarian Award | rights clearer: consent, people first | rights |
 | Irving G. Thalberg Award | archivist: a body of work, kept | archive |
 | The Academy's yes | watchdog, and the critic's second opinion | every stage |
+
+## Every credit on a crew list
+
+Every job on a film's crew list is a role here, under its usual name or in the brackets beside it (`agents.mjs list` prints them all). The check `tools/evals.mjs` fails if one goes missing.
+
+- **On set only.** The jobs of a real shoot (production sound mixer, boom operator, grips, electricians, clapper loader, DIT, drone operator, construction, transport, catering, assistants) sit in the film-set stages: finance, crew, locations, schedule, deliver. A drawn or AI film never opens those sheets.
+- **Short sheets for support jobs.** A support role has two tasks, the work and its review, not five.
+- **Two that became heads.** The showrunner, because on a series nobody else answers for more than one film. The safety officer, because safety cannot report to the people it may have to stop: a risk with no answer is a scene that is not filmed, whatever the day costs.
 
 ## Two modes, one crew
 
@@ -84,6 +98,33 @@ A Done line is a claim, and the watchdog refuses a claim with nothing behind it.
 ## The 28th agent: the early-screening critic
 
 After the studio executive and before the maker sits the critic. It has read nothing of the project but the brief the watchdog writes (`watchdog/<stage>-second.md`): the film, a frame sheet, and the questions a working critic answers for the viewer, with stars and timecodes. Its department is two roles, the critic and the audience stand-in, and it never fixes the work. `critic.mjs run` hands the brief to another model (Codex or Claude on this machine), so the second opinion is provably another pair of eyes; on a machine with neither it goes to a person. In light mode the critic is on sabbatical with the rest; in full mode no cut, finish or package reaches the maker without its signed verdict.
+
+## The producers and the ghost director
+
+Three producers watch the job, not one stage of it. `node scripts/oversee.mjs <project>` prints a line from each, and every `agents.mjs go` runs it:
+
+- **Executive producer** (purpose): the whole job. Which stages hold, which do not, which were forced through, and who has to step in.
+- **Line producer** (plan on every project; finance on a shoot): the money and time. Spend against the cap, a missing cap, a cap nearly used.
+- **Co-producer** (purpose): the hand-overs. Open notes and hand-ins still waiting for their review.
+
+**The ghost director** is the 29th agent, and most films never meet it. Every time a stage is sent back, by the watchdog or the maker, it is written down with the reason. The second time on the same stage, the director has lost the thread or is not getting the best out of it, so the next try goes to fresh eyes first:
+
+1. `agents.mjs go` says the ghost director steps in, and the stage cannot be handed in until it has. The maker can call it at any time: `oversee.mjs call <stage> <project> "why"`.
+2. `agents.mjs brief ghost <stage> <project>` gives it the vision, every send-back note and the work. It fills `ghost/<stage>.md`: what drifted, what stays, at most five orders, and how to tell it is fixed. It never does the work and never starts the film again.
+3. `oversee.mjs close <stage> <project>` refuses a blank line or a sixth order, then puts the orders in the stage's own brief. The stage's agent carries them out and the watchdog reviews the result as always.
+4. Sent back twice more after that: the maker decides, in plain words, whether to change the plan, drop it or go on (`oversee.mjs decide`). Nothing goes round a fifth time unseen.
+
+A check that fails on its own does not count as a send-back: the ghost is for work that passes its checks and still is not good enough.
+
+The **second unit director** (camera) is a different job: it makes the scenes the director hands over by name (action, inserts, cutaways, places), matched to the main unit.
+
+## Load balancing
+
+Odysseus holds more than any one agent can read. `node scripts/load.mjs` shows what each agent carries, and `tools/evals.mjs` fails when one is over a line:
+
+- **Reading.** A guide over 3,000 words is never read whole: `agents.mjs brief` gives a map of its sections with their line numbers, and the agent opens the ones this film needs, always including the checks. No section is over 3,000 words.
+- **Filling in.** No department sheet is over 40 lines. A new role that would push one over goes to a craft of its own, or gets two tasks.
+- **The core.** `SKILL.md` stays under 8,500 words, because every chat loads it. Detail goes in `parts/` and `guides/`.
 
 ## Why the sheet, and not a longer checklist
 

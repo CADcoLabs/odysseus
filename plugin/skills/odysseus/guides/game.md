@@ -5,7 +5,7 @@ Claude builds the models in Blender through the Blender connector (`guides/blend
 For everything around the models (picking the genre from data, the story bible, set-ups and payoffs across a whole game, the fun test, a browser-first engine, and the release road to web, phones and Steam), read `guides/game-design.md` first.
 
 <!-- contents -->
-**Contents:** Pick the engine first · The order: play first, pretty later · Budgets (triangles) · The parts a game model needs · Export settings · Check a model in Blender before export · A level that reads before it is dressed · A generated or downloaded model: check before it goes in · The genre decides what to stress · Surface starting numbers for a code-built kit · Credit · Flat-card side scroller in Blender · Game art in a film · Make the game: a playable page, checked by playing it
+**Contents:** Pick the engine first · The order: play first, pretty later · Budgets (triangles) · The parts a game model needs · Export settings · Check a model in Blender before export · A level that reads before it is dressed · A generated or downloaded model: check before it goes in · The genre decides what to stress · Surface starting numbers for a code-built kit · Credit · Flat-card side scroller in Blender · Game art in a film · Make the game: a playable page, checked by playing it · A playable ad
 <!-- /contents -->
 
 ## Pick the engine first
@@ -179,3 +179,16 @@ For a small game that goes with a film (a playable teaser, a web game for a chan
 5. **Trailer from real play.** `node scripts/play.mjs record <project> --keys "ArrowRight x60, Space, ArrowRight x30"` records real play to `game/play.mp4` for the trailer's edit. Never cut a game trailer from mock-ups.
 
 Built from: [Donchitos/Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT): a game brief whose lines are checked off by playing the build.
+
+## A playable ad
+
+An ad that is a small game: the viewer plays for half a minute, then one button opens the store. Build it as above (`play.mjs` checks it plays), then check the file for each network it goes to: `node scripts/adcheck.mjs ad.html --network applovin`. `adcheck.mjs list` prints every network's size, file and button rule, and says which were read on the network's own page.
+
+The design lines below are the openmotion-game skill's own (Apache-2.0), not a network's rule; test them.
+
+- **Length:** 30 to 60 s, three levels of 6 to 20 s.
+- **Start in the game.** No title card. A hand shows the first move within 0.6 s, with two to five words, and comes back after 3 s of nothing. The first touch counts and works.
+- **The arc:** level 1 cannot be lost in its first 8 s; level 2 is nearly lost; level 3 adds one new rule.
+- **The end card** comes by itself within 3 s of the result, ignores taps for its first 0.6 s, and only its button opens the store. "Play again" never does. "So close" only when it was.
+- **Silent until the first touch.** Both top corners stay empty: the network draws its close button there.
+- **Honest:** the ad shows the real game. An ad for a game that does not exist is not made.

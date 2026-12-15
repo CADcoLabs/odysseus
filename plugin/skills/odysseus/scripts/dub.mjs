@@ -19,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const KNOWN = { voice: 'out voices only takes from lang', pick: '', join: 'clips bed split over keep out lang', cover: 'box ocr band how colour out', batch: '', test: '' };
 function opts(list, cmd) {
@@ -215,7 +215,8 @@ function test() {
   console.log('dub self-test: ok'); return 0;
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+// started directly (real paths: on macOS the temp folder is a link, so the two spellings differ)
+if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)) === fs.realpathSync(b) } catch { return path.resolve(a) === b } })(process.argv[1], fileURLToPath(import.meta.url))) {
   const [cmd, ...rest] = process.argv.slice(2), run = { voice, pick, join, cover, batch, test }[cmd];
   if (!run) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter(l => l.startsWith('//   node')).map(l => l.slice(5)).join('\n')); process.exit(cmd ? 1 : 0) }
   process.exitCode = run(opts(rest, cmd));

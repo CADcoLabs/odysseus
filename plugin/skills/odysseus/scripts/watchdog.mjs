@@ -14,6 +14,7 @@
 // Every review also runs the promise check (what project.json and the brief chose is what was made: "promised X, made Y" goes back),
 // and feeds Megamind: the yes commits the stage's tray into memory (guides/megamind.md).
 // A cut or an export also needs the second opinion (watchdog/<stage>-second.md: SECOND VERDICT: agree, signed, quoting a timestamp or a line).
+import { sentBack } from './oversee.mjs';
 import './oops.js'; // plain-English errors
 import fs from 'node:fs';
 import path from 'node:path';
@@ -232,7 +233,7 @@ if (cmd === 'verdict') {
   const st = JSON.parse(run('project.mjs', ['stage', k, d]).stdout || '{}'), fresh = latestChange(d, (st.stage || {}).files || []);
   if (o.back) {
     if (o.back === true) { console.error('Say what is wrong: --back "0:42 the cut lands two frames late; the hook promises X and the picture shows Y"'); process.exit(1); }
-    save(d, q => { q.watchdog = { ...(q.watchdog || {}), [k]: { ...(w || {}), verdict: 'sent back', notes: String(o.back), decided: Date.now() } }; q.redo = { ...(q.redo || {}), [k]: 'The watchdog sent it back: ' + o.back }; const i = KEYS().indexOf(k); for (const x of KEYS().slice(i)) for (const f of ['approved', 'done', 'auto', 'handedIn', 'pendingWatchdog']) if (q[f]) delete q[f][x]; });
+    save(d, q => { q.watchdog = { ...(q.watchdog || {}), [k]: { ...(w || {}), verdict: 'sent back', notes: String(o.back), decided: Date.now() } }; q.redo = { ...(q.redo || {}), [k]: 'The watchdog sent it back: ' + o.back }; sentBack(q, k, 'watchdog', o.back); const i = KEYS().indexOf(k); for (const x of KEYS().slice(i)) for (const f of ['approved', 'done', 'auto', 'handedIn', 'pendingWatchdog']) if (q[f]) delete q[f][x]; });
     const f = path.join(d, 'watchdog', k + '.md'); if (fs.existsSync(f)) fs.appendFileSync(f, `\nVERDICT: sent back (${new Date().toISOString().slice(0, 10)})\n${o.back}\n`);
     // the watchdog's reasons are already reviewed: each line is a fault at this stage, stored at once; the tray stays pending
     mega((B, db) => { for (const l of String(o.back).split(/\n|;\s+/).map(x => x.trim()).filter(Boolean)) B.fault(db, { project: path.basename(d), stage: k, text: l, check: 'watchdog', rel: 'sent_back', source: 'watchdog.mjs verdict --back' }); });

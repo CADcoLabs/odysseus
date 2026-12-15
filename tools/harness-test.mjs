@@ -279,7 +279,7 @@ if ((() => { try { createRequire(path.join(os.homedir(), '.odysseus', 'x.js'))('
   { const bf = path.join(d, 'brief.md'), F = { Who: 'night drivers', Where: 'shorts', 'After watching they will': 'check their tyres', 'Length and shape': '60 s, 9:16', 'What we already have': 'my voice' }; let t = fs.readFileSync(bf, 'utf8'); for (const [k, v] of Object.entries(F)) t = t.replace(new RegExp('\\*\\*' + k + ':\\*\\*[^\\n]*'), '**' + k + ':** ' + v); fs.writeFileSync(bf, t); }
   refuse('the maker cannot approve before the watchdog', /watchdog has not approved/, S('agents.mjs'), 'gate', 'purpose', d, '--approve');
   refuse('a blank department sheet is refused', /department sheet/, S('agents.mjs'), 'gate', 'purpose', d);
-  run('department sheet', /4 roles/, S('agents.mjs'), 'department', 'purpose', d);
+  run('department sheet', /6 roles/, S('agents.mjs'), 'department', 'purpose', d);
   { const f = path.join(d, 'departments', 'purpose.md'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^(\s*)Done: $/gm, '$1Done: checked against brief.md')); }
   run('hand-in goes to the watchdog', /Handed to the watchdog/, S('agents.mjs'), 'gate', 'purpose', d);
   fs.appendFileSync(path.join(d, 'watchdog', 'purpose.md'), '\n## Notes\nWho: specific. Length: honest.\n');
@@ -600,7 +600,7 @@ refuse('missing film to review is refused in plain words', /not found|no file|ca
   const C = decodeURIComponent(new URL('./coverage.mjs', import.meta.url).pathname).replace(/^\/(\w:)/, '$1'), cf = path.join(root, 'coverage test.json'), seed = JSON.parse(fs.readFileSync(new URL('../data/coverage.json', import.meta.url), 'utf8'));
   const put = f => { const r = structuredClone(seed); f(r.rows); fs.writeFileSync(cf, JSON.stringify(r)); };
   const row = (o) => ({ repo: 'test/row', stars: 1, licence: 'MIT', tier: 'gap', theme: 'test', missing: 'x', status: 'built', abilities: [{ name: 'x', where: 'scripts/find.mjs' }], use: 'code', ...o });
-  put(() => {}); run('coverage: the seed is valid and every find is counted', /2458 finds: \d+ open/, C, '--file', cf, '--skill', skill);
+  put(() => {}); run('coverage: the seed is valid and every find is counted', /2462 finds: \d+ open/, C, '--file', cf, '--skill', skill);
   refuse('coverage: summit mode fails while finds are open', /open/, C, '--file', cf, '--skill', skill, '--summit');
   put(r => r.push(row({ abilities: [{ name: 'x', where: 'scripts/nope.mjs' }] }))); refuse('coverage: a built find pointing at a missing file fails', /nope\.mjs/, C, '--file', cf, '--skill', skill);
   put(r => r.push(row({ abilities: [{ name: 'x', where: 'guides/models.md#No Such Heading' }] }))); refuse('coverage: a built find pointing at a missing guide heading fails', /No Such Heading/, C, '--file', cf, '--skill', skill);
@@ -1624,6 +1624,21 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
     const crypto = createRequire(import.meta.url)('crypto');
     T('diagram hand: the flat default is unchanged byte for byte', crypto.createHash('sha1').update(fl).digest('hex') === '4750c3f5b1e352bbe0ad8a408e44105a50f53271'); }
   run('diagram test: its own self test passes', /passed/, S('diagram.mjs'), 'test');
+}
+{ // what the six installed skills added: the cleared library, effects against the voice, music slid to the cuts, a cut list made
+  const X = path.join(root, 'six'); fs.mkdirSync(X, { recursive: true }); const x = f => path.join(X, f), ff = (...a) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...a]), T = (n, f) => { let ok = false; try { ok = !!f() } catch (e) { console.log(String(e.message)) } if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + n) };
+  const lib = path.join(skill, 'vendor', 'sound-effects'), C = JSON.parse(fs.readFileSync(path.join(lib, 'catalog.json'), 'utf8')).assets;
+  T('sounds: every library file is there, CC0, and named with its source', () => C.length > 100 && C.every(a => a.license.id === 'CC0-1.0' && /^https/.test(a.license.source) && fs.statSync(path.join(lib, a.path)).size > 500) && /Commit: [0-9a-f]{40}/.test(fs.readFileSync(path.join(lib, 'SOURCE.md'), 'utf8')));
+  fs.writeFileSync(x('spots.json'), JSON.stringify({ spots: [{ t: 1, kind: 'hard', name: 'whoosh' }, { t: 2, kind: 'hard', name: 'riser' }, { t: 3, kind: 'hard', name: 'bagpipes' }] }));
+  run('sounds: cues find their cleared file, and an unknown one is never filled', /2 cue\(s\) bound, 1 with no match/, S('sounddesign.mjs'), 'bind', x('spots.json'), '--library', lib);
+  ff('-f', 'lavfi', '-i', 'sine=f=220:d=6', '-af', 'volume=-12dB', x('vo.wav')); ff('-f', 'lavfi', '-i', "aevalsrc='0.03*sin(2*PI*900*t)*lt(mod(t,2),0.2)':d=6", x('fx.wav')); ff('-f', 'lavfi', '-i', "aevalsrc='0.9*sin(2*PI*900*t)*lt(mod(t,2),0.2)':d=6", x('loud.wav'));
+  run('effects under the voice pass', /3 effects[\s\S]*0 to fix/, S('soundcheck.mjs'), '--effects', x('fx.wav'), '--against', x('vo.wav'));
+  refuse('an effect over the voice is refused', /over the voice: turn it down/, S('soundcheck.mjs'), '--effects', x('loud.wav'), '--against', x('vo.wav'));
+  ff('-f', 'lavfi', '-i', "aevalsrc='0.8*sin(2*PI*60*t)*exp(-30*mod(t,0.5))':d=30", x('kick.wav')); // 120 bpm, a kick on every half second
+  run('fit: the song starts where its beats fall on the cuts', /Start the song 0\.(19|20|21|69|70|71)\d* s in[\s\S]*3 of 3 cuts land/, S('beats.mjs'), 'fit', x('kick.wav'), '--cuts', '2.3,5.8,9.3');
+  ff('-f', 'lavfi', '-i', 'testsrc=s=320x180:r=30:d=6', '-f', 'lavfi', '-i', 'sine=f=220:d=6', '-shortest', '-pix_fmt', 'yuv420p', x('talk.mp4')); fs.writeFileSync(x('cuts.json'), JSON.stringify({ cuts: [{ from: 1, to: 2, kind: 'filler' }, { from: 4, to: 4.5, kind: 'filler' }] }));
+  run('cutjoin: the listed cuts are made', /2 joins, 6\.0 s to 4\.5 s/, S('cutjoin.mjs'), x('talk.mp4'), '--cuts', x('cuts.json'), '--out', x('tight.mp4'));
+  T('cutjoin: picture and sound come out the same length', () => { const d = s => Number(spawnSync('ffprobe', ['-v', 'error', '-select_streams', s, '-show_entries', 'stream=duration', '-of', 'csv=p=0', x('tight.mp4')], { encoding: 'utf8' }).stdout); return Math.abs(d('v:0') - 4.5) < 0.04 && Math.abs(d('a:0') - 4.5) < 0.05 });
 }
 { // bundled skills: each runs inside Odysseus from vendor/<name>/, keeps its licence and source, and the advisor names it first for its problem
   const V = path.join(skill, 'vendor'), T = (name, ok) => { if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + name) };

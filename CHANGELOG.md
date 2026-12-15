@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.106.0
+## 3.107.0
 
 - **A finished film in another language, free, on the maker's own machine** (the dub theme: 29 finds, ideas only, no code taken). New `scripts/dub.mjs` and `guides/dub.md`. Until now Odysseus stopped at subtitles or handed the lines to a paid voice tool.
   - **`voice`** says each translated line with any local voice model (`ODYSSEUS_VOICE_CMD`) or the computer's own voice for that language, and writes a review page with every take. Only changed lines are voiced again; `--only` and `--takes` redo one line, `pick` goes back to an earlier take.
@@ -10,6 +10,25 @@
   - **`batch`** runs a list of films and languages; one bad row does not stop the rest.
 - **`ocr.mjs --overlap` fixed.** Run on real clips for the first time, the check added in 3.93.0 never caught two labels colliding, and it could refuse tight line spacing that was fine. Colliding words come back garbled or missing, not as overlapping boxes, so it now looks for a line that stops reading when another meets it.
 - **`ocr.mjs` no longer refuses good words read without their space** ("bronzearrives"), and checks a saved reading again without the model.
+- **Fixed on macOS:** `dub.mjs` did nothing when its folder was reached through a link (the Mac temp folder); it now compares real paths, like the other scripts.
+
+## 3.106.0
+
+- **The whole film crew, and someone to oversee it** (asked for by the maker).
+  - **The ghost director**, the 29th agent: fresh eyes when the director has lost track. A stage sent back twice goes to it before anyone tries again; it writes what drifted, what stays and at most five orders, and the stage cannot be handed in until it has. Failing after that, the maker decides. The maker can call it at any time (`oversee.mjs call`).
+  - **Executive, line and co-producer** report on the whole job with every `agents.mjs go`: stages that will not hold, money against the cap, open notes and waiting reviews (`oversee.mjs`).
+  - **Every credit on a crew list is a role**: 27 added, from the unit production manager and key grip to the ADR mixer, VFX producer, publicist and sales agent. A check fails if one goes missing. Set-only jobs stay off films that are not shot.
+  - **Two new heads:** the showrunner (on a series) and the safety officer (on a shoot: safety coordinator, set medic, intimacy coordinator), who answers to no schedule.
+- **Load balancing** (`load.mjs`). A guide over 3,000 words is given as a map of its sections, so an agent opens the ones its film needs: the first stage now reads 678 words, not 4,320. A check fails when one agent is given too much to read or fill in.
+- **What six installed skills had that Odysseus lacked:**
+  - `cutjoin.mjs` makes the cuts `tighten.mjs` lists, with no click and no lost length (from ghost-editor).
+  - 109 recorded sound effects, all CC0, in `vendor/sound-effects`; `sounddesign.mjs bind` finds each cue's file (from motion-graphics).
+  - `soundcheck.mjs --effects` measures each effect against the voice; `beats.mjs fit` slides the music to fixed cuts.
+  - `pageshots.mjs` and "A film from a real page": a product film from the real web page, plus twelve interface shots (from video-shotcraft).
+  - `textfit.mjs` refuses words that leave before they can be read or are cut off (from motionforge).
+  - `adcheck.mjs` checks a playable ad for seven ad networks; game feel in numbers; a balance test (from openmotion-game).
+  - animation-styles: checked, all 39 looks were already here.
+- **Fixed:** a game whose page threw an error could still be marked BUILT; `play.mjs test` now marks it BROKEN, and tries every game at phone size. `sound.md` said effects are as loud as the voice while two other guides said under it; all now say under.
 
 ## 3.105.0
 

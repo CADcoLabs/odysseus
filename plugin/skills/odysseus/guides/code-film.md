@@ -60,6 +60,23 @@ From huashu-design (MIT)
 
 - **Keep a list of every drawn word.** Draw all text through one helper that registers each piece: its box after the camera moves it, its opacity and its role (title, label, caption, stamp). The list can be asked for at any time t, so a check can find words on words, words off the edge and words shown before they are said without reading pixels. From explainer-video (MIT).
 
+## A film from a real page
+
+For a product, an app or a site, the page itself is the best material: nothing redrawn looks as true.
+
+1. **Fill it with made-up data.** No real customer's name, email or number is ever filmed.
+2. **Capture it:** `node scripts/pageshots.mjs http://localhost:3000 --out shots --pick ".card,#cta"` writes the whole page at twice its size, each card or button cut out with nothing behind it, the same page with those places empty, and `layout.json` with where each one sits.
+3. **Move over it.** Put `page.png` in a box at page size and move the box, not the page: `zoom: z` (CSS zoom, not scale), then `translate(960/z - x, 540/z - y)` to bring page point x, y to the centre of a 1920x1080 frame, tilt with `rotateX` and `rotateY` round that point, perspective about 1400. Ease with (0.33, 0, 0.15, 1).
+4. **Fly pieces into their own slots:** `empty.png` underneath, the cut-outs on top, each landing on its x and y from `layout.json`.
+5. **Pace:** the main action gets 3 s or more, anything to be read stays 1 s or more, and the frame rests 0.5 s after a batch lands.
+6. **Soft text in a close-up** means too few pixels: capture again with `--scale 4`. Never hide it with blur.
+
+Moves made for pages: `camera.mjs --shot list`, group interface (page-skim, deck-deal, type-and-filter, theme-sweep, strip-away and others).
+
+**Can it be read?** `node scripts/textfit.mjs film.html --ignore ".caption"` steps through the film and refuses words that leave before they can be read, run off the frame or are cut by their own box.
+
+From video-shotcraft (Apache-2.0) and motionforge (MIT), in our own words.
+
 ## Tested
 
 A 16 s, 9:16 film about Chekhov's gun (kinetic type, 120 BPM) went from script to a clean frame audit in one sitting: `make.mjs --code` wrote the prompt, the film was one HTML file drawn from render(t), and a Playwright script recorded it frame by frame into an MP4. Three faults the test found are fixed in the writer: [PLANT]/[PAYOFF] marks leaked into the voice lines and padded the timing, thin library styles gave an empty design system (it now adds the palette measured from the style's picture, its signature move and its avoid list), and a figure made only of the material did not read (the readable-figures rule). The delivery gate then caught dead holds (half a second with nothing moving), so the prompt now asks for movement on every beat. Check a strip of frames before the full recording: that is where all three showed.

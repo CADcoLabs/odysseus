@@ -109,7 +109,7 @@ One illogical second (a switch that turns into a chair, cars sliding through eac
 
 **Two mechanical checks on the finished cut:**
 - Text stays in the safe zone for the platform (`captions.mjs --check`, and on Reels at 1080 x 1920 nothing readable right of x 853 below y 1152, under the like and share column).
-- If the voice was tightened, cut only inside silences as hard cuts, never crossfades (they shorten the audio and drift every later caption), then check each caption still lands on its word.
+- If the voice was tightened, cut only inside silences as hard cuts, never ordinary crossfades (they shorten the audio and drift every later caption; `cutjoin.mjs` overlaps without losing any length), then check each caption still lands on its word.
 
 ## 8. Hand it over
 

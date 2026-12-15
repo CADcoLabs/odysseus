@@ -68,6 +68,13 @@ Pick three library styles with `find.mjs`: one for models and world, one for lig
 - **Engine:** `guides/game.md` defaults to Godot. For a game that must open in a browser and on phones from day one (web portals, no install), use **Three.js** (Vite and TypeScript, no heavy framework): small download, runs everywhere, and wraps later into phone apps (Capacitor) and a desktop store build.
 - **Build order, with a pick:** (A) fun test in plain shapes, then lock the look, then one level finished all the way, then the rest as updates (the pick); (B) art first, which looks impressive early but spends money before the rules are known to be fun and hides phone speed problems; (C) everything in plain shapes, then all the art, which proves the design but ships nothing for weeks.
 - Keep the game rules apart from the drawing code, so the rules can be tested automatically (damage, experience, wave timing).
+- **Feel, in numbers** (starting points, from the openmotion-game skill, Apache-2.0, parts from Higgsfield, MIT; the fun test decides):
+  - **Forgiving controls:** a jump still works 80 to 120 ms after leaving the edge, and a jump pressed up to 100 ms early is remembered. Holding longer jumps higher. The box that gets hurt is a little smaller than the drawing. After a hit, at least 0.4 s of safety.
+  - **Hits:** freeze only the two who touched, 45 to 70 ms for a normal hit and 80 to 120 ms for a heavy one, while the world, the camera and the buttons keep running. (A film freezes the whole frame; a game that does it feels broken.) The hit shows within 50 ms of the button. Shake grows with the hit and is capped (`guides/camera.md`).
+  - **Clean input:** let go of every key when the window loses focus, or the hero runs on alone. A new direction cancels the opposite one.
+  - **Restart within 2 s** of losing in a quick game, and no death the player could not avoid in the first 10 s.
+  - **Walking legs that do not flicker:** never decide "walking" from how far the hero moved between two drawn frames; blend between clips over about 0.16 s.
+- **Balance, before art.** Run the rules with no picture, three times with a fixed random seed: a good player must win, a weak one must struggle, one who does nothing must lose (a cosy or open game skips the last). Then 20 to 50 seeds. A puzzle is made backwards from its solution, so it can always be solved. Never change the pass line to make a test pass.
 
 ## 6. The fun test (free, before any art)
 
