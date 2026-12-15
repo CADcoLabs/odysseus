@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.109.0
+## 3.110.0
 
 - **The advisor no longer offers Real-ESRGAN to speed up renders** (it was tried and rejected: slower than rendering, painted faces waxy); it is offered for enlarging a small picture, as `guides/clean.md` already said.
 - **Cut-outs in one command** (`cutout.mjs`): rembg with the model picked for a person, a drawing or a thing, a check sheet on dark and light, and a fail when the edge keeps the old background's colour.
@@ -11,6 +11,14 @@
   - **The frame check** (`purecheck.mjs`): plays a code film in order, then jumps cold to the same frames, and fails when one differs. A page that keeps state between frames breaks when a render restarts in pieces.
   - **Story logic marks** in `script.mjs --check --story`: nobody acts on what they cannot know yet (`[LEARNS]`/`[USES]`), no claim before its proof (`[CLAIM]`/`[PROOF]`), the cause comes before its effect (`[EVENT]`/`[BECAUSE]`), and every beat changes something (`[TURN]`). Each runs only when the script uses its marks.
   - **raea as an optional engine** (`guides/tools/raea.md`, `guides/engines.md`): when to pick it, its licence, and that Windows and Linux builds are still rough. Never installed by Odysseus.
+
+## 3.109.0
+
+- **A skill made for the job, found and vetted** (ideas from vercel-labs/skills find-skills, MIT). `toolbox.mjs find "<the job>"` searches the open skills directory (skills.sh) when nothing installed fits, checks each result against its real GitHub repo (stars, licence, last change, a fork or a re-published copy, the never-use list), marks the ones already installed, and names the best with its `vet` and install commands. Nothing is installed without vet and the maker's yes; only the job's words leave the machine.
+- **`see.mjs`: watch a video for free** (ideas from bradautomates/claude-video, MIT, written fresh). Captions first, whisper.cpp only when there are none; frames at every cut plus even fill within a budget (`--detail transcript|light|balanced|full`, `--max`), near-identical frames dropped, `--from`/`--to` and `--at`; frames and words on one page, `see.md`.
+- **AI UGC ads** (`guides/ugc.md`): rules first (facts only, show don't testify, never copy a real person, label AI, price first), then the script, person, face and product sheets, base clip, formats, voice, phone look, transcript checks and one ad into ten.
+- **Journal story Shorts look** in `guides/style-kits.md`: six beats, frame positions, palette, Kokoro voice mix, loudness and export.
+- **Cowboy shot** named in `guides/camera.md` (the MFS row).
 
 ## 3.108.0
 
