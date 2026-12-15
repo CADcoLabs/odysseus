@@ -9,6 +9,9 @@
 //     than 10 LU below it for over 2 s.
 //   Always: integrated loudness within 1 LU of the platform target, true peak at or under its limit, no sample at full scale,
 //     no digital silence (under -60 dBFS for over 0.25 s: add room tone or air), sound hits (effects, accents) at least 4 per 10 s.
+//   node scripts/soundcheck.mjs --effects effects.wav --against voice.wav      each effect's peak against this voice, before the mix:
+//     refused at over 1.5 dB above the voice (it shouts) or over 22 dB below it (nobody hears it). Aim: clicks and foley 14 under,
+//     whooshes 12 under, impacts 8 under, one joke hit 3 under. Levels from kurbaitaev/ghost-editor (MIT).
 // Exit 2 on any failure, a file with no sound track included (--silent-ok: silent on purpose, exit 0). Exit 1: no file. Needs ffmpeg.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,6 +19,16 @@ import fs from 'node:fs';
 const argv = process.argv.slice(2);
 const file = argv.find(a => !a.startsWith('--') && argv[argv.indexOf(a) - 1] !== '--words' && argv[argv.indexOf(a) - 1] !== '--for' && argv[argv.indexOf(a) - 1] !== '--json');
 const opt = k => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : undefined; };
+if (opt('effects')) {
+  const fx = opt('effects'), vo = opt('against'); if (!vo || !fs.existsSync(fx) || !fs.existsSync(vo)) { console.error('node scripts/soundcheck.mjs --effects effects.wav --against voice.wav (the effects track alone, and the voice alone)'); process.exit(1); }
+  const peaks = f => { const r = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', '-'], { maxBuffer: 1 << 30 }); const n = r.stdout.length >> 2, out = []; for (let i = 0; i + 800 <= n; i += 800) { let m = 0; for (let k = 0; k < 800; k++) m = Math.max(m, Math.abs(r.stdout.readFloatLE((i + k) * 4))); out.push(20 * Math.log10(m + 1e-6)); } return out; }; // 50 ms steps
+  const v = peaks(vo).filter(x => x > -45).sort((a, b) => a - b), e = peaks(fx); if (v.length < 10) { console.error(`No voice heard in ${vo}`); process.exit(1); }
+  const voice = v[Math.floor(v.length * 0.95)], hits = []; let on = null;
+  e.forEach((x, i) => { if (x > -60) { if (!on || x > on.last + 12) hits.push(on = { t: i * 0.05, peak: x }); on.peak = Math.max(on.peak, x); on.last = x; } else on = null; }); // a new effect: sound after silence, or a jump of 12 dB
+  const rows = hits.map(h => ({ t: h.t, d: h.peak - voice })), bad = rows.filter(h => h.d > 1.5 || h.d < -22);
+  bad.forEach(h => console.log(`REFUSED ${h.t.toFixed(2)} s: ${h.d > 0 ? h.d.toFixed(1) + ' dB over the voice: turn it down' : (-h.d).toFixed(1) + ' dB under the voice: nobody will hear it'}`));
+  const s = rows.map(h => h.d).sort((a, b) => a - b); console.log(`${rows.length} effects against a voice peaking at ${voice.toFixed(1)} dB${rows.length ? `: from ${s[0].toFixed(0)} to ${s.at(-1).toFixed(0)} dB of it, middle ${s[s.length >> 1].toFixed(0)}` : ''}. ${bad.length} to fix.`); process.exit(bad.length || !rows.length ? 2 : 0);
+}
 if (!file || !fs.existsSync(file)) { console.error('Usage: node scripts/soundcheck.mjs film.mp4 [--voice|--no-voice] [--words transcript.json] [--for youtube]'); process.exit(1); }
 const TARGET = { youtube: [-14, -1], reels: [-14, -1], tiktok: [-14, -1], shorts: [-14, -1], podcast: [-16, -1], broadcast: [-23, -1] }[opt('for') || 'youtube'] || [-14, -1];
 

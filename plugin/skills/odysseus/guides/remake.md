@@ -12,6 +12,9 @@ One move copied exactly (a title animation, a logo sting, a transition, a widget
 
 ## 1. Read it until you could rebuild it blind
 
+**First, how was each shot made?** `node scripts/rea.mjs <video or link> --project <folder>` takes it apart shot by shot with the bundled rea-video: live action, film footage, AI video, avatar, 3D, 2D, stop-motion, code or template, screen capture, a still with pan and zoom or a held frame, plus AI edits on live action, the captions with their timing and style, stickers, voice, music and each sound effect with what it lands on, and a remake route per shot. Read its `VIDEO.md` first (a few hundred words: the card and a map), then `video/timeline.md`, then only the shot files you need. From pixels alone it cannot always tell live action from AI or 3D: `rea.mjs look` lists the least certain shots for you to look at (free), and `rea.mjs merge` folds in what you saw. The route it gives per shot (shoot, generate, code, real asset) feeds section 5; a code-rendered shot is rebuilt on our own page route, never on its paid one. `--fast` (no sound separation, no captions) when only the method matters.
+
+
 Write nothing for the new idea until every second of the reference has a row. Fill these in `study.md` (the crew's breakdown) before planning:
 
 1. **The concept in one sentence**: what the video does to the viewer, not what it is about ("a belief everyone holds is disproved by a line-up you can measure with your eyes"). Then the **skeleton**: the numbered beats with the topic taken out. The skeleton is what transfers.
@@ -109,7 +112,7 @@ One illogical second (a switch that turns into a chair, cars sliding through eac
 
 **Two mechanical checks on the finished cut:**
 - Text stays in the safe zone for the platform (`captions.mjs --check`, and on Reels at 1080 x 1920 nothing readable right of x 853 below y 1152, under the like and share column).
-- If the voice was tightened, cut only inside silences as hard cuts, never crossfades (they shorten the audio and drift every later caption), then check each caption still lands on its word.
+- If the voice was tightened, cut only inside silences as hard cuts, never ordinary crossfades (they shorten the audio and drift every later caption; `cutjoin.mjs` overlaps without losing any length), then check each caption still lands on its word.
 
 ## 8. Hand it over
 

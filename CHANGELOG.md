@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.106.0
+## 3.111.0
 
 - **Characters that talk** (45 finds from the gap report). New guide `guides/talking-characters.md`: pick the face, then one road from the voice to the film. Ask in plain words ("make my cartoon character talk") and `ways.mjs --ask` or `kit.mjs find` names the tool.
   - **`mouth.mjs`:** mouth shapes, loudness and word times from any voice, free and offline, with Rhubarb when it is installed and without it when it is not. `blender` writes the mouth and blink keys for a character's shape keys. `sounds` lists every sound with its time. On two English computer voices it was right 84% of the time with word times and 62% from the sound alone, less on new texts (`tools/mouth-accuracy.mjs` measures it); no other language has been measured.
@@ -11,6 +11,59 @@
   - **`facecap.mjs`:** a recorded face (Live Link Face, MediaPipe, OpenSeeFace, VMC) drives a character.
 - **Changed: `local.mjs talk` now asks whose face it is.** It needs `--project` and `--who`, with that person's consent on the rights sheet ("invented" for a made-up one). `run`, `batch`, `sweep` and any graph that drives a face from a picture and a sound ask too, and they also ask whose voice it is (`--voice-of`). Only a plain yes, or one with a date, counts; a yes that names only the face or a photo does not cover the voice, and an end date that has passed is a no.
 - Not yet tried for real: a lip model, a filmed signer, a phone face recording, live mode with a real tracker, OBS or a microphone, macOS and Linux by hand.
+## 3.110.0
+
+- **The advisor no longer offers Real-ESRGAN to speed up renders** (it was tried and rejected: slower than rendering, painted faces waxy); it is offered for enlarging a small picture, as `guides/clean.md` already said.
+- **Cut-outs in one command** (`cutout.mjs`): rembg with the model picked for a person, a drawing or a thing, a check sheet on dark and light, and a fail when the edge keeps the old background's colour.
+- **EffectCraft, driven by the agent** (`guides/tools/effectcraft.md`): its MCP and CLI, ids over names, keys in film time, the render queue read back; the advisor notices it once installed.
+- **taste-skill** in the advisor for a film's or channel's website (installed, not bundled: it is 36 MB); `toolbox.mjs pick` hands page work to it once it is here.
+- **Reverse-engineer any video, shot by shot** (`rea.mjs`, asked for by the maker). The bundled rea-video (JuneYaooo, Apache-2.0) says how each shot was made (live action, film footage, AI video, avatar, 3D, 2D, stop-motion, code or template, screen capture, a still with pan and zoom, a held frame), AI edits on live action, the caption timeline with its style, stickers, voice, music and each sound effect with what it lands on, the key frames and a remake route per shot, in its VIDEO.md package. Works on a file or a link. The agent looks at the least certain shots for free (`rea.mjs look`, `merge`); its paid routes stay off. Used first by the remake route and the Lab.
+- **Three ideas from raea** (shinyobjectz/raea, FSL licence: ideas only, nothing copied).
+  - **The frame check** (`purecheck.mjs`): plays a code film in order, then jumps cold to the same frames, and fails when one differs. A page that keeps state between frames breaks when a render restarts in pieces.
+  - **Story logic marks** in `script.mjs --check --story`: nobody acts on what they cannot know yet (`[LEARNS]`/`[USES]`), no claim before its proof (`[CLAIM]`/`[PROOF]`), the cause comes before its effect (`[EVENT]`/`[BECAUSE]`), and every beat changes something (`[TURN]`). Each runs only when the script uses its marks.
+  - **raea as an optional engine** (`guides/tools/raea.md`, `guides/engines.md`): when to pick it, its licence, and that Windows and Linux builds are still rough. Never installed by Odysseus.
+
+## 3.109.0
+
+- **A skill made for the job, found and vetted** (ideas from vercel-labs/skills find-skills, MIT). `toolbox.mjs find "<the job>"` searches the open skills directory (skills.sh) when nothing installed fits, checks each result against its real GitHub repo (stars, licence, last change, a fork or a re-published copy, the never-use list), marks the ones already installed, and names the best with its `vet` and install commands. Nothing is installed without vet and the maker's yes; only the job's words leave the machine.
+- **`see.mjs`: watch a video for free** (ideas from bradautomates/claude-video, MIT, written fresh). Captions first, whisper.cpp only when there are none; frames at every cut plus even fill within a budget (`--detail transcript|light|balanced|full`, `--max`), near-identical frames dropped, `--from`/`--to` and `--at`; frames and words on one page, `see.md`.
+- **AI UGC ads** (`guides/ugc.md`): rules first (facts only, show don't testify, never copy a real person, label AI, price first), then the script, person, face and product sheets, base clip, formats, voice, phone look, transcript checks and one ad into ten.
+- **Journal story Shorts look** in `guides/style-kits.md`: six beats, frame positions, palette, Kokoro voice mix, loudness and export.
+- **Cowboy shot** named in `guides/camera.md` (the MFS row).
+
+## 3.108.0
+
+- **A finished film in another language, free, on the maker's own machine** (the dub theme: 29 finds, ideas only, no code taken). New `scripts/dub.mjs` and `guides/dub.md`. Until now Odysseus stopped at subtitles or handed the lines to a paid voice tool.
+  - **`voice`** says each translated line with any local voice model (`ODYSSEUS_VOICE_CMD`) or the computer's own voice for that language, and writes a review page with every take. Only changed lines are voiced again; `--only` and `--takes` redo one line, `pick` goes back to an earlier take.
+  - **Several speakers, and copied voices**, from one `voices.json`. A voice is never copied from a sample without that person's yes on file.
+  - **`join`** fits each line to the original's time (it may use the pause after it, 15% faster at most, never cut off), lays it over the film's own music and effects, and puts it on the film at -14 LUFS without touching the picture. The bed is the maker's own mix, or the film with its old voice lifted out by Demucs, or the original kept quietly underneath. `--keep yes` keeps the original sound as a second track.
+  - **`cover`** hides burned-in captions only while they are there, from an `ocr.mjs` reading, so the new language's captions can take their place.
+  - **`batch`** runs a list of films and languages; one bad row does not stop the rest.
+- **`ocr.mjs --overlap` fixed.** Run on real clips for the first time, the check added in 3.93.0 never caught two labels colliding, and it could refuse tight line spacing that was fine. Colliding words come back garbled or missing, not as overlapping boxes, so it now looks for a line that stops reading when another meets it.
+- **`ocr.mjs` no longer refuses good words read without their space** ("bronzearrives"), and checks a saved reading again without the model.
+- **Fixed on macOS:** `dub.mjs` did nothing when its folder was reached through a link (the Mac temp folder); it now compares real paths, like the other scripts.
+
+## 3.107.0
+
+- **The voice-splice check reads every fitting plan.** `voicecheck.mjs` only knew pieces stretched with `atempo`, so a voice fitted with `rubberband` (cleaner on speech) or one whose lines play at their natural speed, with no stretch at all, made it stop with "no pieces found" and the delivery gate could not pass. It now reads each piece's speed from `atempo=` or `rubberband=tempo=`, and takes 1.0 when there is none. Found on Ramayana Part 1, 2026-12-11: the maker heard the voice as distorted after many edits, so it was re-voiced with a fresh Fish take, and 17 of its 23 lines now play unstretched.
+
+## 3.106.0
+
+- **The whole film crew, and someone to oversee it** (asked for by the maker).
+  - **The ghost director**, the 29th agent: fresh eyes when the director has lost track. A stage sent back twice goes to it before anyone tries again; it writes what drifted, what stays and at most five orders, and the stage cannot be handed in until it has. Failing after that, the maker decides. The maker can call it at any time (`oversee.mjs call`).
+  - **Executive, line and co-producer** report on the whole job with every `agents.mjs go`: stages that will not hold, money against the cap, open notes and waiting reviews (`oversee.mjs`).
+  - **Every credit on a crew list is a role**: 27 added, from the unit production manager and key grip to the ADR mixer, VFX producer, publicist and sales agent. A check fails if one goes missing. Set-only jobs stay off films that are not shot.
+  - **Two new heads:** the showrunner (on a series) and the safety officer (on a shoot: safety coordinator, set medic, intimacy coordinator), who answers to no schedule.
+- **Load balancing** (`load.mjs`). A guide over 3,000 words is given as a map of its sections, so an agent opens the ones its film needs: the first stage now reads 678 words, not 4,320. A check fails when one agent is given too much to read or fill in.
+- **What six installed skills had that Odysseus lacked:**
+  - `cutjoin.mjs` makes the cuts `tighten.mjs` lists, with no click and no lost length (from ghost-editor).
+  - 109 recorded sound effects, all CC0, in `vendor/sound-effects`; `sounddesign.mjs bind` finds each cue's file (from motion-graphics).
+  - `soundcheck.mjs --effects` measures each effect against the voice; `beats.mjs fit` slides the music to fixed cuts.
+  - `pageshots.mjs` and "A film from a real page": a product film from the real web page, plus twelve interface shots (from video-shotcraft).
+  - `textfit.mjs` refuses words that leave before they can be read or are cut off (from motionforge).
+  - `adcheck.mjs` checks a playable ad for seven ad networks; game feel in numbers; a balance test (from openmotion-game).
+  - animation-styles: checked, all 39 looks were already here.
+- **Fixed:** a game whose page threw an error could still be marked BUILT; `play.mjs test` now marks it BROKEN, and tries every game at phone size. `sound.md` said effects are as loud as the voice while two other guides said under it; all now say under.
 
 ## 3.105.0
 

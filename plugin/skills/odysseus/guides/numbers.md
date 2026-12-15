@@ -18,6 +18,7 @@ Each row says what to measure, the line, and what runs it today: a script of thi
 | A filler (um, uh, a restart) | Cut; its caption is dropped, never shown | `tighten.mjs --check` (um, uh, er, a cut-off word, a doubled word the script does not double) |
 | A gap between sentences | Over 0.7 s on a vertical Short, over 1.0 s on a wide talk (calibrated on edited finals; the borrowed line was 0.6 s) is tightened to about 0.25 s; a comic beat or the pause before a number stays | `tighten.mjs --check` (keeps a pause before a number word and a `[beat]` the script marks); `mix.mjs --check` dead air |
 | A trim at a cut | 0.15 s of air on a vertical clip, 0.30 s on a wide one; the first word is never clipped | `tighten.mjs` cut list (the air after, 0.05 s before the next word) |
+| The join itself | 35 ms of overlap centred on the cut, from each side's own recording, equal power, no length lost; a cut waits for a word still sounding (14 dB over the room). From ghost-editor (MIT) | `cutjoin.mjs film.mp4` makes the cuts `tighten.mjs` listed; then `voicecheck.mjs` |
 | Speeding the audio to fit a length | Never; cut words instead | `provenance.mjs` (a re-timed voice re-opens the edit) |
 | A clip for a Short cut from a long talk | 20 to 60 s; it stands alone, has one idea, a hook in its first line and an ending that lands; ad reads and intros are dropped | eye, scored 1 to 5 on each of the four |
 | A face under a caption | The caption sits below the chin's lowest usual point plus 6% of the frame, clamped to 70 to 80% down; the reframe follows the face smoothly, never chasing it keyframe by keyframe | `qc.mjs` safe area; eye for the face |
@@ -58,6 +59,8 @@ Each row says what to measure, the line, and what runs it today: a script of thi
 | A hit on a music beat | Lands at 0 ms on hard hits; an entrance may lead the beat by 40 to 190 ms | `cues.mjs` |
 | The model's own clip audio | Never the soundtrack | eye (sound designer) |
 | Starting mix for a narrated code film | Voice at full level; music about 18 dB under; room sound about 23 dB under; each sound effect about 11 dB under. Music fades in over 0.45 s and out over 1.15 s; effect tails fade over 0.08 s. The loudness and music lines above still decide. From stickman-video-director (MIT) | `mix.mjs --check` |
+| One effect against the voice | Peaks: impact 8 dB under, whoosh 12, click and foley 14, one joke hit 3. Over 1.5 above shouts; over 22 under is not heard. From ghost-editor (MIT) | `soundcheck.mjs --effects effects.wav --against voice.wav` |
+| Music under fixed cuts | Each cut within 50 ms of a beat, the grid checked on the kick drum. From motion-graphics (MIT) | `beats.mjs fit song.wav --cuts ...` |
 | Gain per layer in a code mix (linear, 1 = full) | A sound file from a library 0 to 1; a built-in synthetic accent 0.3 or less; ambience and music 0.2 or less. From stickman-video-director (MIT) | `mix.mjs --check`; eye on the cue list |
 
 ## Words on screen and safe areas
@@ -82,6 +85,8 @@ Each row says what to measure, the line, and what runs it today: a script of thi
 | Measure | Line | Runs it |
 |---|---|---|
 | Speaking rate | 2.5 to 2.9 words a second for an explainer (150 to 175 a minute); 220 to 260 a minute for a deadpan fast format; 80 to 90 sung words a minute | `script.mjs --check`; `pace.mjs` |
+| Speaking rate in other languages | Words a second: Spanish 2.5 to 2.8, French and Brazilian Portuguese 2.4 to 2.7, German 2.0 to 2.3, Turkish 1.9 to 2.2, Hindi 2.2 to 2.5. Characters: Chinese 4 to 5, Japanese 5 to 6. Syllables: Korean 4.5 to 5.5. Starting points from motionforge (MIT); time the real voice | eye; `pace.mjs` |
+| Reading time for words on screen | Fully visible for 1.2 s or 0.6 s + letters/14 (+ 1 s for 5 Chinese, Japanese or Korean characters), whichever is longer; never over 3 px off the frame or cut by its own box. From motionforge (MIT) | `textfit.mjs film.html` (a page); `ocr.mjs` (a finished film) |
 | A 10 s block of narration | 20 to 23 words, 7.8 to 9.5 s of speech, so the block breathes | `pace.mjs` |
 | A beat | 6 to 12 s spoken, one picture, one idea; 45 to 60 s is 6 to 8 beats | `coldread.mjs` |
 | A hook | Reads with the sound off in the first 3 s; under 8 words when it is text; the result or the subject is visible in the first second | `coldread.mjs`; eye on frame 0 |
