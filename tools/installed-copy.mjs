@@ -65,6 +65,9 @@ check('audioviz analyse', [S('audioviz.mjs'), 'analyse', song, '--fps', '24', '-
 check('battle example', [S('battle.mjs'), 'example', 'hk1941', '--out', battleJson]);
 check('route line --by air', [S('route.mjs'), 'line', 'Piraeus:37.94,23.63 > Naples:40.84,14.27', '--by', 'air', '--out', airTrip]);
 check('route line --by sea (needs marnet.json)', [S('route.mjs'), 'line', 'Piraeus:37.94,23.63 > Naples:40.84,14.27', '--by', 'sea', '--out', path.join(fx, 'sea.geojson')]);
+const roomPlan = path.join(fx, 'plan.json'), cwDir = path.join(fx, 'cutaway');
+check('room example', [S('room.mjs'), 'example', '--out', roomPlan]);
+check('cutaway example', [S('cutaway.mjs'), 'example', 'heart-pump', '--out', cwDir]);
 
 const tiny = ['--seconds', '1', '--size', '64x64'];
 const runs = p => [
@@ -73,6 +76,8 @@ const runs = p => [
   ['audioviz', [S('audioviz.mjs'), 'make', features, '--out', out(p + 'audioviz'), '--size', '64x64']],
   ['battle', [S('battle.mjs'), 'make', battleJson, '--out', out(p + 'battle'), '--seconds', '5', '--size', '64x64', '--flat', 'yes']],
   ['blinkreveal', [S('blinkreveal.mjs'), 'make', '--text', 'HI', '--out', out(p + 'blink'), ...tiny]],
+  ['clouds', [S('clouds.mjs'), 'make', '--out', out(p + 'clouds'), ...tiny]],
+  ['cutaway', [S('cutaway.mjs'), 'make', path.join(cwDir, 'heart-pump.json'), '--out', out(p + 'cutaway'), '--seconds', '1', '--size', '640x360']],
   ['earthdata', [S('earthdata.mjs'), 'test']],
   ['foley', [S('foley.mjs'), 'list']],
   ['glacier', [S('glacier.mjs'), 'make', '--out', out(p + 'glacier'), ...tiny]],
@@ -84,11 +89,14 @@ const runs = p => [
   ['mie', [S('mie.mjs'), 'test']],
   ['ocean', [S('ocean.mjs'), 'make', '--out', out(p + 'ocean'), '--ui', 'no', ...tiny]],
   ['planet', [S('planet.mjs'), 'make', 'earth', '--out', out(p + 'planet'), ...tiny]],
+  ['room', [S('room.mjs'), 'make', roomPlan, '--out', out(p + 'room'), '--camera', 'orbit', ...tiny]],
+  ['pathtrace wrap', [S('pathtrace.mjs'), 'wrap', path.join(out(p + 'clouds'), 'film.html'), '--samples', '4']],
   ['route', [S('route.mjs'), 'film', airTrip, '--out', out(p + 'route'), '--size', '64x64']],
   ['scale', [S('scale.mjs'), 'make', '--out', out(p + 'scale'), '--pick', 'earth,jupiter', '--size', '64x64']],
   ['scene', [S('scene.mjs'), 'wrap', 'koi', '--out', out(p + 'scene'), ...tiny]],
   ['sun', [S('sun.mjs'), 'test']],
   ['terrainviewer', [S('terrainviewer.mjs'), 'make', '--out', out(p + 'terrainviewer'), ...tiny]],
+  ['worldcheck presets', [S('worldcheck.mjs'), 'presets']],
   ['tidepool', [S('tidepool.mjs'), 'make', '--out', out(p + 'tidepool'), ...tiny]],
   ['typewriter', [S('typewriter.mjs'), 'make', 'HI', '--out', out(p + 'typewriter'), '--sound', 'no', '--size', '64x64']],
   ['yarn', [S('yarn.mjs'), 'make', '--out', out(p + 'yarn'), ...tiny]],
@@ -114,7 +122,7 @@ console.log('\n-- with three.js in node_modules (after npm install three@0.170.0
 const second = {};
 for (const [n, a] of runs('b-')) second[n] = check(n, a);
 const pages = d => fs.readdirSync(d, { recursive: true }).filter(f => /\.(html|js|mjs)$/.test(f)).map(f => fs.readFileSync(path.join(d, f), 'utf8')).join('').replace(/\\\//g, '/');
-for (const [n, d] of [['audioviz', 'audioviz'], ['battle', 'battle'], ['ocean', 'ocean'], ['planet', 'planet'], ['terrainviewer', 'terrainviewer'], ['yarn', 'yarn'], ['osm flyover', 'flyover']]) {
+for (const [n, d] of [['audioviz', 'audioviz'], ['battle', 'battle'], ['ocean', 'ocean'], ['planet', 'planet'], ['room', 'room'], ['terrainviewer', 'terrainviewer'], ['yarn', 'yarn'], ['osm flyover', 'flyover']]) {
   const ok = !!second[n] && second[n].code === 0 && /node_modules\/three\/build\/three\.module\.js/.test(pages(out('b-' + d)));
   if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${n} loads three.js from node_modules${ok ? '' : ` (exit ${second[n] && second[n].code}: ${second[n] ? second[n].t.trim().split('\n').pop().slice(0, 200) : 'not run'})`}`);
 }

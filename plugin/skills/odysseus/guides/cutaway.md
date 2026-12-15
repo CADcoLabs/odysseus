@@ -9,6 +9,10 @@ The ideas come from the MIT-licensed anatomy skill (github.com/wheresryan22/anat
 small precise parts beat a few big ones, every line ends on something, one accent colour, explode along the real
 disassembly direction, fill about 60% of the frame, the truth goes in the notes. No code was copied from it.
 
+<!-- contents -->
+**Contents:** Commands · Framing, label dots, 9:16 · The spec · Look (guides/no-slop.md applies) · Weak spots
+<!-- /contents -->
+
 ## Commands
 
 ```

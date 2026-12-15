@@ -11,6 +11,10 @@ formations moved by the wind, the Perlin-Worley shape with Worley erosion, the m
 multiple-scattering octaves. Also Andrew Schneider's "The real-time volumetric cloudscapes of Horizon Zero Dawn" (2015)
 and Wrenninge's multiple-scattering approximation. No code was copied: the shaders were written new for this tool.
 
+<!-- contents -->
+**Contents:** Commands · The skies · Sun, wind and a real day · Cameras · A sky layer under another film (`--alpha`) · Speed · Looking at it · Known limits
+<!-- /contents -->
+
 ## Commands
 
 ```
