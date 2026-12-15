@@ -1,0 +1,259 @@
+#!/usr/bin/env node
+// Client ads, the parts the other ad tools do not do: the client's brand read off their own public site, one promo per car (or
+// product) from a stock list, variants that change one thing, the competitors' live ads in Meta's public library, a judged bracket
+// for hooks, and the consent gate before a real person's face or voice goes into an ad.
+//   node scripts/ads.mjs brand <https://their-site.com> <folder>     one public page the maker named: colours, fonts, logo -> .agents/brand.md (draft)
+//   node scripts/ads.mjs catalog <stock.csv> <folder> [--seconds 15]   one ad folder per row: brief.md + shots.md; price and words go on in the edit
+//   node scripts/ads.mjs variants <variants.csv> <folder>               refuses a row that changes more than one thing from the control row
+//   node scripts/ads.mjs library "<advertiser or words>" [--country US] [--out research.md]   the public Meta Ad Library link + a sheet to fill
+//   node scripts/ads.mjs bracket <entries.txt> [--out bracket.md]     every pair judged twice, in both orders
+//   node scripts/ads.mjs score <bracket.md>                           reads the verdicts: a pair that flips with the order is a tie
+//   node scripts/ads.mjs swap <project> --person "<name>"              exit 2 unless rights.md holds that person's yes (a real face or voice in an ad)
+//   node scripts/ads.mjs test
+// Guide: guides/ads.md. Nothing here posts, pays, logs in or reads past a sign-in.
+// Built from: dembrandt/dembrandt (MIT), Manavarya09/design-extract (MIT) and byadityaraj/designmd (MIT), the idea of reading a brand
+// off its own site; david-d2c2/motion-promo-reels (MIT), one promo per catalogue row; fendouai/ViralForge (Apache-2.0) and
+// iart-ai/ad-video-skills (MIT), variants from one template; DaoyuanLi2816/pairjudge (MIT), judging both orders; Jakeschincariol/arena-skill
+// (MIT), the bracket; RamsesAguirre777/facebook-ads-library-mcp (MIT), the public Ad Library as the source; riffkit/skill (MIT), the swap.
+// The code is our own.
+import './oops.js'; // plain-English errors
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { consented } from './lora.mjs';
+
+// ---------- small helpers ----------
+export function csv(text) {
+  const rows = [], s = String(text).replace(/^﻿/, ''); let row = [], cell = '', q = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c === '"' && s[i + 1] === '"') { cell += '"'; i++ } else if (c === '"') q = false; else cell += c; continue }
+    if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = '' } else if (c === '\n' || c === '\r') { if (c === '\r' && s[i + 1] === '\n') i++; row.push(cell); cell = ''; if (row.some(x => x.trim())) rows.push(row); row = [] } else cell += c;
+  }
+  row.push(cell); if (row.some(x => x.trim())) rows.push(row);
+  const [head = [], ...body] = rows, keys = head.map(h => h.trim().toLowerCase());
+  return body.map(r => Object.fromEntries(keys.map((k, i) => [k, (r[i] || '').trim()])));
+}
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'item';
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---------- brand from the client's own public site ----------
+const PRIVATE = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.0\.0\.0|\[?::1\]?$|.*\.local$|.*\.internal$)/i;
+const SIGNIN = /\/(log-?in|sign-?in|signup|sign-up|account|auth|oauth|sso|my-?account|checkout|cart|admin|wp-admin)(\/|$|\?)/i;
+export function checkUrl(u, allowLocal = false) {
+  let x; try { x = new URL(u) } catch { throw Error(`"${u}" is not a web address. Give the client's site as https://their-site.com`) }
+  if (!/^https?:$/.test(x.protocol)) throw Error(`Only a public web page can be read (http or https), not ${x.protocol}`);
+  if (x.username || x.password) throw Error('A web address with a name or password in it is not read: brand pulls use public pages only');
+  if (!allowLocal && PRIVATE.test(x.hostname)) throw Error(`${x.hostname} is not a public site. Brand pulls read only public pages the maker names`);
+  if (SIGNIN.test(x.pathname)) throw Error(`${x.pathname} looks like a sign-in, account or checkout page. Use the client's public home page instead`);
+  return x;
+}
+async function get(u, allowLocal) {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+  try {
+    const r = await fetch(u, { signal: ctl.signal, redirect: 'follow', headers: { 'user-agent': 'Odysseus brand reader (one public page, named by its owner\'s agency)', accept: 'text/html,text/css' } });
+    const end = new URL(r.url || u); if (SIGNIN.test(end.pathname) || (!allowLocal && PRIVATE.test(end.hostname))) throw Error(`${u} sent us to ${end.pathname}, a sign-in or private page. Stopped: brand pulls read public pages only`);
+    if (r.status === 401 || r.status === 403) throw Error(`${u} needs a sign-in (${r.status}). Stopped: nothing behind a sign-in is read`);
+    if (r.status === 429) throw Error(`${u} asked us to slow down (429). Stopped; try again later, once`);
+    if (!r.ok) throw Error(`${u} answered ${r.status}`);
+    return { url: end.href, text: (await r.text()).slice(0, 3_000_000) };
+  } catch (e) { if (e.name === 'AbortError') throw Error(`${u} did not answer in 15 s`); throw e } finally { clearTimeout(t) }
+}
+const hex6 = h => { h = h.replace('#', '').toLowerCase(); if (h.length === 3 || h.length === 4) h = h.slice(0, 3).split('').map(c => c + c).join(''); return h.length >= 6 ? '#' + h.slice(0, 6) : null };
+const rgbHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(+v))).toString(16).padStart(2, '0')).join('');
+const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * r + 0.7152 * g + 0.0722 * b };
+const sat = h => { const v = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return (Math.max(...v) - Math.min(...v)) / 255 };
+export function readBrand(html, css, base) {
+  const all = html + '\n' + css.join('\n'), count = new Map(), add = (h, w = 1) => { if (h) count.set(h, (count.get(h) || 0) + w) };
+  for (const m of all.matchAll(/#([0-9a-f]{3,8})\b/gi)) if ([3, 4, 6, 8].includes(m[1].length)) add(hex6(m[1]));
+  for (const m of all.matchAll(/rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/gi)) add(rgbHex(m[1], m[2], m[3]));
+  const theme = (html.match(/<meta[^>]+name=["']theme-color["'][^>]*content=["']([^"']+)/i) || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*name=["']theme-color/i) || [])[1];
+  const th = theme && (theme.startsWith('#') ? hex6(theme) : null); if (th) add(th, 50);
+  const ranked = [...count].sort((a, b) => b[1] - a[1]).map(([h]) => h);
+  const light = ranked.filter(h => lum(h) > 0.85), dark = ranked.filter(h => lum(h) < 0.2), mid = ranked.filter(h => lum(h) >= 0.2 && lum(h) <= 0.85 || sat(h) > 0.35);
+  const accent = th && sat(th) > 0.2 ? th : mid.find(h => sat(h) > 0.35) || mid[0] || null;
+  const colours = { base: light[0] || '#ffffff', ink: dark[0] || '#111111', accent, support: mid.find(h => h !== accent) || null };
+  const fonts = new Map(), font = f => { f = f.replace(/["']/g, '').split(',')[0].trim(); if (f && !/^(inherit|initial|unset|var\(|-apple-system|system-ui|sans-serif|serif|monospace|arial|helvetica|times new roman)$/i.test(f) && !f.startsWith('var(')) fonts.set(f, (fonts.get(f) || 0) + 1) };
+  for (const m of all.matchAll(/font-family\s*:\s*([^;}{]+)/gi)) font(m[1]);
+  for (const m of html.matchAll(/fonts\.googleapis\.com\/css2?\?([^"'>\s]+)/gi)) for (const f of m[1].split('&').filter(p => p.startsWith('family='))) fonts.set(decodeURIComponent(f.slice(7).split(':')[0]).replace(/\+/g, ' '), 99);
+  const abs = u => { try { return new URL(u.replace(/&amp;/g, '&'), base).href } catch { return null } };
+  const logoImg = [...html.matchAll(/<img\b[^>]*>/gi)].map(m => m[0]).find(t => /logo/i.test(t));
+  const logo = abs((logoImg && (logoImg.match(/\bsrc=["']([^"']+)/i) || [])[1]) || (html.match(/<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]*href=["']([^"']+)/i) || [])[1] || (html.match(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]*href=["']([^"']+)/i) || [])[1] || '') ;
+  const og = abs((html.match(/<meta[^>]+property=["']og:image["'][^>]*content=["']([^"']+)/i) || [])[1] || '');
+  const name = ((html.match(/<meta[^>]+property=["']og:site_name["'][^>]*content=["']([^"']+)/i) || [])[1] || (html.match(/<title[^>]*>([^<]+)/i) || [])[1] || '').trim().split(/\s[|–-]\s/)[0].trim();
+  return { name, colours, fonts: [...fonts].sort((a, b) => b[1] - a[1]).map(([f]) => f).slice(0, 3), logo, og };
+}
+async function brand(o) {
+  const [, url, dir] = o._; if (!url || !dir) throw Error('node scripts/ads.mjs brand <https://their-site.com> <folder>   (one public page the maker named)');
+  const x = checkUrl(url, o.allowLocal), page = await get(x.href, o.allowLocal), css = [];
+  const links = [...page.text.matchAll(/<link[^>]+rel=["']stylesheet["'][^>]*>/gi)].map(m => (m[0].match(/href=["']([^"']+)/i) || [])[1]).filter(Boolean)
+    .map(h => { try { return new URL(h.replace(/&amp;/g, '&'), page.url) } catch { return null } }).filter(u => u && u.hostname === new URL(page.url).hostname).slice(0, 4);
+  for (const u of links) { await new Promise(r => setTimeout(r, o.allowLocal ? 0 : 600)); try { css.push((await get(u.href, o.allowLocal)).text) } catch { } } // same site, a pause between, at most four
+  for (const m of page.text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) css.push(m[1]);
+  const b = readBrand(page.text, css, page.url), C = b.colours, f = path.join(dir, '.agents', 'brand.md'), exists = fs.existsSync(f);
+  const out = exists ? path.join(dir, '.agents', 'brand-site.md') : f;
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, `# Brand: ${b.name || x.hostname}
+
+Status: draft read from ${page.url} on ${today()} (ads.mjs brand), waiting for the maker's yes. Check it against the client's real logo and signs, change anything, then: node scripts/brand.mjs approve <folder>
+Source: ${page.url} (one public page${links.length ? ` and ${links.length} of its own stylesheets` : ''}; nothing behind a sign-in)
+
+## Colours
+- Base ${C.base}: backgrounds and space
+- Ink ${C.ink}: text and line work
+- Accent ${C.accent || '(none found: ask the client)'}: one thing per frame, the call to act
+- Support ${C.support || '(none found)'}: second level, charts, small marks
+
+## Type
+- Headings: ${b.fonts[0] || '(none found: ask the client)'}
+- Text: ${b.fonts[1] || b.fonts[0] || '(none found)'}
+${b.fonts.length ? '- A paid font is licensed to the client\'s site, not to the ad: check before using it in a video, or take the free match from guides/design.md.\n' : ''}
+## Voice
+<!-- Read three lines off their site and their posts; write how they talk here. -->
+
+## Avoid:
+<!-- What the client never wants: ask them. -->
+
+## Logo and pictures
+- Logo found: ${b.logo || '(none: ask the client for the file)'}
+- Share picture: ${b.og || '(none)'}
+- Use the client's own logo file and photos of their real lot, shop or product. A logo read off a page is a pointer, never the master.
+`);
+  console.log(`${exists ? `${f} already exists, so the site's reading went to ${out} beside it` : `Drafted ${out}`}: accent ${C.accent || 'none'}, fonts ${b.fonts.join(', ') || 'none'}, logo ${b.logo ? 'found' : 'not found'}.\nNEXT: show it to the maker${exists ? ', merge what they want into brand.md' : ''}, then node scripts/brand.mjs approve ${dir}`);
+  return b;
+}
+
+// ---------- one ad per row of a stock list ----------
+const NEED = ['name', 'price', 'photos'];
+function catalog(o) {
+  const [, file, dir] = o._; if (!file || !dir) throw Error('node scripts/ads.mjs catalog <stock.csv> <folder>   (columns: name, price, photos, and any of year, make, model, miles, features, link)');
+  const rows = csv(fs.readFileSync(file, 'utf8')), sec = Math.max(6, Math.min(60, Number(o.seconds) || 15)); if (!rows.length) throw Error(`${file} has no rows under its header`);
+  const miss = NEED.filter(k => !(k in rows[0])); if (miss.length) throw Error(`${file} needs the column${miss.length > 1 ? 's' : ''} ${miss.join(', ')} (one row per car or product; photos = file names or links split by ;)`);
+  let made = 0; const stopped = [];
+  rows.forEach((r, i) => {
+    const gaps = NEED.filter(k => !r[k]); if (gaps.length) { stopped.push(`row ${i + 1} (${r.name || 'no name'}): no ${gaps.join(', ')}`); return }
+    const photos = r.photos.split(/\s*;\s*/).filter(Boolean), d = path.join(dir, String(i + 1).padStart(2, '0') + '-' + slug(r.name));
+    if (photos.length < 3) { stopped.push(`row ${i + 1} (${r.name}): ${photos.length} photo${photos.length === 1 ? '' : 's'}, an ad needs 3 (the whole thing, two details)`); return }
+    fs.mkdirSync(d, { recursive: true });
+    const facts = Object.entries(r).filter(([k, v]) => v && !['photos', 'name'].includes(k)).map(([k, v]) => `- ${k}: ${v}`).join('\n');
+    if (!fs.existsSync(path.join(d, 'brief.md'))) fs.writeFileSync(path.join(d, 'brief.md'), `# ${r.name}\n\nOne ad, ${sec} s, 9:16 first. Row ${i + 1} of ${path.basename(file)}.\n\n## Facts (from the stock list only; nothing added)\n${facts}\n\n## Real photos (the product is never generated)\n${photos.map(p => `- ${p}`).join('\n')}\n\n## Offer and call to act\n<!-- One line: what the buyer gets and what they do (call, visit, book a test drive). Ask the client. -->\n\n## Rules\n- The price, mileage and every number go on as text in the edit, read off this list, never drawn by a model.\n- Any finance, warranty or "best price" line needs the client's written yes and its small print.\n- A person in the ad: node scripts/ads.mjs swap <folder> --person "<name>" first.\n`);
+    const t = n => (n * sec / 15).toFixed(1);
+    fs.writeFileSync(path.join(d, 'shots.md'), `# Shots: ${r.name} (${sec} s)\n\n| # | Seconds | Shot | Photo | On screen (added in the edit) |\n|---|---|---|---|---|\n| 1 | ${t(2)} | The whole thing, slow push in | ${photos[0]} | ${r.name} |\n| 2 | ${t(3)} | Detail one, slow pan | ${photos[1]} | ${r.features ? r.features.split(/\s*;\s*/)[0] : '(feature from the list)'} |\n| 3 | ${t(3)} | Detail two, slow pan | ${photos[2]} | ${r.miles ? r.miles + ' miles' : '(a fact from the list)'} |\n| 4 | ${t(3)} | ${photos[3] ? 'Third angle' : 'The whole thing again, wider'} | ${photos[3] || photos[0]} | ${r.price} |\n| 5 | ${t(4)} | End card in the brand colours | logo | the call to act, the address or number |\n\nMove real photos (a slow push or pan in the edit, or a video model fed the photo as the start frame). A model may move the camera, never change the product, its badge or its colour.\n`);
+    made++;
+  });
+  console.log(`${made} ad folder${made === 1 ? '' : 's'} in ${dir}${stopped.length ? `\nSTOPPED ${stopped.length}:\n  ${stopped.join('\n  ')}` : ''}\nNEXT: the client's yes on the offer line, then make each from its shots.md; the brand file first (node scripts/brand.mjs check ${dir}).`);
+  if (stopped.length) process.exitCode = 2;
+}
+
+// ---------- variants that change one thing ----------
+const FREE = new Set(['name', 'id', 'variant', 'file', 'notes', 'note', 'cost', 'posted', 'link', 'views', 'clicks', 'spent', 'earned', 'result']);
+export function variantErrors(rows) {
+  if (rows.length < 2) return ['Give the control row first and at least one variant under it'];
+  const [ctl, ...rest] = rows, keys = Object.keys(ctl).filter(k => !FREE.has(k)), errs = [];
+  rest.forEach((r, i) => { const ch = keys.filter(k => (r[k] || '') !== (ctl[k] || '')); if (ch.length === 0) errs.push(`row ${i + 2} changes nothing from the control row`); if (ch.length > 1) errs.push(`row ${i + 2} changes ${ch.join(' and ')}: change one thing per variant, or you will not know which one worked`) });
+  return errs;
+}
+function variants(o) {
+  const [, file, dir] = o._; if (!file || !dir) throw Error('node scripts/ads.mjs variants <variants.csv> <folder>   (first row = the control ad; columns like hook, opening, cta, format)');
+  const rows = csv(fs.readFileSync(file, 'utf8')), errs = variantErrors(rows); if (errs.length) { console.error(`Not written:\n  ${errs.join('\n  ')}`); process.exit(2) }
+  const [ctl, ...rest] = rows, keys = Object.keys(ctl).filter(k => !FREE.has(k));
+  const line = (r, i) => { const ch = i ? keys.find(k => (r[k] || '') !== (ctl[k] || '')) : null; return `| ${r.name || r.variant || (i ? 'v' + i : 'control')} | ${ch ? `${ch}: ${r[ch]}` : 'the control'} | ${r.cost || ''} | ${r.posted || ''} | ${r.link || ''} |  |  |  |` };
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'variants.md'), `# Variants of one ad (${today()})\n\nEach changes one thing from the control. Draft all of them low and look at every one before any full render.\nThe results columns are the maker's to fill after posting (guides/measure.md). A difference under about 20% on a few hundred views is noise.\n\n| Variant | What changed | Cost | Posted | Link | Views | Clicks | Result |\n|---|---|---|---|---|---|---|---|\n${[ctl, ...rest].map(line).join('\n')}\n`);
+  console.log(`${rest.length} variant${rest.length === 1 ? '' : 's'} of one ad, each changing one thing: ${path.join(dir, 'variants.md')}`);
+}
+
+// ---------- the competitors' live ads, from Meta's public library ----------
+function library(o) {
+  const q = o._[1]; if (!q) throw Error('node scripts/ads.mjs library "<advertiser or words>" [--country US]');
+  const c = String(o.country || 'US').toUpperCase(); if (!/^[A-Z]{2}$|^ALL$/.test(c)) throw Error('--country takes a two-letter code like US or GB, or ALL');
+  const u = `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${c}&q=${encodeURIComponent(q)}&search_type=keyword_unordered&media_type=video`;
+  const out = o.out && o.out !== true ? o.out : 'ad-research.md';
+  if (!fs.existsSync(out)) fs.writeFileSync(out, `# Live ads: ${q} (${c}), read ${today()}\n\nSource: ${u}\nMeta's public Ad Library, opened in a browser with no sign-in. Nothing is scraped behind a login; read by eye, a few at a time.\n\n| Advertiser | Running since | First line | First second on screen | How the product shows | Call to act | Landing page |\n|---|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |\n\nWhat to take: the structure (the order of hook, proof and offer). Never their words, footage, music or brand.\nAn ad running for weeks is likely paying its way; one started yesterday says nothing yet.\n`);
+  console.log(`${u}\nOpen it in the browser (no sign-in needed), read 5 to 10 ads that have run longest, fill ${out}.`);
+}
+
+// ---------- a judged bracket, every pair in both orders ----------
+function bracket(o) {
+  const f = o._[1]; if (!f) throw Error('node scripts/ads.mjs bracket <entries.txt>   (one hook, script or idea per line)');
+  const e = fs.readFileSync(f, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean); if (e.length < 2 || e.length > 12) throw Error(`A bracket takes 2 to 12 entries, one per line; ${f} has ${e.length}`);
+  const pairs = []; for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) pairs.push([i, j], [j, i]);
+  const out = o.out && o.out !== true ? o.out : f.replace(/\.[^.]+$/, '') + '.bracket.md';
+  fs.writeFileSync(out, `# Bracket (${today()})\n\nEach pair is asked twice, once in each order, so a judge who favours the first one shown cannot pick the winner.\nWrite A or B after each "Better:". Judge blind: a person, or a fresh chat that has not seen the project.\n\n## Entries\n${e.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\n## Pairs\n${pairs.map(([a, b], k) => `### ${k + 1}\nA: ${e[a]}\nB: ${e[b]}\nBetter: \n`).join('\n')}`);
+  console.log(`${pairs.length} pairs (${e.length} entries, both orders): ${out}\nNEXT: fill every "Better:", then node scripts/ads.mjs score ${out}`);
+}
+export function score(text) {
+  const entries = [...text.matchAll(/^(\d+)\. (.+)$/gm)].map(m => m[2]), idx = new Map(entries.map((e, i) => [e, i]));
+  const blocks = [...text.matchAll(/^A: (.+)\r?\nB: (.+)\r?\nBetter:[ \t]*([AB]?)/gim)].map(m => ({ a: idx.get(m[1].trim()), b: idx.get(m[2].trim()), v: m[3].toUpperCase() }));
+  const open = blocks.filter(x => !x.v).length; if (open) return { open };
+  const win = new Map(), key = (a, b) => a < b ? `${a},${b}` : `${b},${a}`;
+  for (const x of blocks) { const w = x.v === 'A' ? x.a : x.b; (win.get(key(x.a, x.b)) || win.set(key(x.a, x.b), []).get(key(x.a, x.b))).push(w) }
+  const pts = entries.map(() => 0); let ties = 0;
+  for (const [k, w] of win) { if (w.length === 2 && w[0] === w[1]) pts[w[0]] += 1; else { ties++; for (const i of k.split(',').map(Number)) pts[i] += 0.5 } }
+  return { open: 0, ties, table: entries.map((e, i) => ({ e, p: pts[i] })).sort((a, b) => b.p - a.p) };
+}
+function scoreCmd(o) {
+  const f = o._[1]; if (!f) throw Error('node scripts/ads.mjs score <bracket.md>');
+  const r = score(fs.readFileSync(f, 'utf8')); if (r.open) { console.error(`${r.open} pair${r.open === 1 ? '' : 's'} still without a verdict: write A or B after each "Better:"`); process.exit(2) }
+  console.log(r.table.map((x, i) => `${i + 1}. ${x.p} pts  ${x.e}`).join('\n') + `\n${r.ties} pair${r.ties === 1 ? '' : 's'} flipped with the order (counted as a tie): the judge could not tell them apart.${r.table[0].p === r.table[1]?.p ? '\nNo single winner: test the top ones for real.' : ''}`);
+}
+
+// ---------- a real person's face or voice in an ad ----------
+function swap(o) {
+  const project = o._[1], who = o.person; if (!project || !who || who === true) throw Error('node scripts/ads.mjs swap <project> --person "<their name>"');
+  if (!consented(project, who)) { console.error(`${who} has no yes on file. A real person's face or voice goes into an ad only with their written yes, for ads, for this client.\nAdd a row for ${who} under People and voices in ${path.join(project, 'rights.md')} (name | yes, by email, <date> | what it covers), then run this again.\nSwapping in a stranger's or a celebrity's face is never done.`); process.exit(2) }
+  console.log(`${who}: yes on file in ${path.join(project, 'rights.md')}. Swap only what it covers; label the ad as AI where the platform asks (node scripts/rights.mjs --disclose --for <platform>).`);
+}
+
+// ---------- self-test, offline: a page served on this machine ----------
+async function test() {
+  let bad = 0; const T = (t, f) => { let ok = false; try { ok = !!f() } catch { } if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+  const D = fs.mkdtempSync(path.join(os.tmpdir(), 'ads test ')), log = [];
+  const site = http.createServer((q, r) => { log.push(q.url); if (q.url === '/') { r.writeHead(200, { 'content-type': 'text/html' }); r.end(`<html><head><title>Rossi Motors | Used cars</title><meta name="theme-color" content="#c8102e"><link rel="stylesheet" href="/s.css"><link rel="stylesheet" href="https://elsewhere.example/x.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&family=Inter"><meta property="og:image" content="/share.jpg"></head><body style="background:#fff;color:#121212"><img class="site-logo" src="/img/logo.svg" alt="Rossi Motors"></body></html>`) } else if (q.url === '/s.css') { r.writeHead(200, { 'content-type': 'text/css' }); r.end('h1{font-family:"Barlow Condensed",sans-serif;color:#121212}.btn{background:#c8102e}.muted{color:rgb(90,90,100)}body{background:#ffffff}') } else if (q.url === '/login') { r.writeHead(200); r.end('sign in') } else if (q.url === '/members') { r.writeHead(302, { location: '/login' }); r.end() } else { r.writeHead(403); r.end() } });
+  await new Promise(r => site.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${site.address().port}`;
+  try {
+    const b = await brand({ _: ['brand', base + '/', D], allowLocal: true }), md = fs.readFileSync(path.join(D, '.agents', 'brand.md'), 'utf8');
+    T('brand: the accent, ink, fonts and logo come off the page', () => b.colours.accent === '#c8102e' && b.colours.ink === '#121212' && b.fonts[0] === 'Barlow Condensed' && /\/img\/logo\.svg$/.test(b.logo) && b.name === 'Rossi Motors');
+    T('brand: written as a draft that names its source and waits for the yes', () => /^Status: draft read from/m.test(md) && /Source: http/.test(md));
+    T('brand: only the site\'s own stylesheets are read', () => !log.some(u => /elsewhere/.test(u)) && log.includes('/s.css'));
+    await brand({ _: ['brand', base + '/', D], allowLocal: true }); T('brand: the maker\'s own brand file is never overwritten', () => fs.existsSync(path.join(D, '.agents', 'brand-site.md')) && fs.readFileSync(path.join(D, '.agents', 'brand.md'), 'utf8') === md);
+    let e = ''; try { await brand({ _: ['brand', base + '/members', D], allowLocal: true }) } catch (x) { e = x.message } T('brand: a page that sends us to a sign-in is stopped', () => /sign-in/.test(e));
+    e = ''; try { await brand({ _: ['brand', base + '/private', D], allowLocal: true }) } catch (x) { e = x.message } T('brand: a page that needs a sign-in is stopped', () => /sign-in \(403\)/.test(e));
+    for (const [u, w] of [['http://localhost/', /not a public site/], ['http://192.168.1.4/', /not a public site/], ['https://shop.example/account/', /sign-in, account/], ['ftp://x.example/', /public web page/], ['https://a:b@x.example/', /name or password/]]) { e = ''; try { checkUrl(u) } catch (x) { e = x.message } T(`brand: ${u} is refused`, () => w.test(e)) }
+  } finally { site.close() }
+  const ok = (cmd, ...a) => { const r = { code: 0, out: '' }, o0 = console.log, e0 = console.error, x0 = process.exit; console.log = console.error = s => { r.out += s + '\n' }; process.exit = c => { throw { exit: c } }; try { cmd({ _: [null, ...a.filter(x => !String(x).startsWith('--'))], ...Object.fromEntries(a.filter(x => String(x).startsWith('--')).map(x => x.slice(2).split('='))) }) } catch (x) { r.code = x.exit ?? 1; r.out += x.message || '' } finally { console.log = o0; console.error = e0; process.exit = x0 } r.code ||= process.exitCode || 0; process.exitCode = 0; return r };
+  fs.writeFileSync(path.join(D, 'stock.csv'), 'name,year,price,miles,features,photos\n"2021 Honda Civic EX",2021,"$19,995",31200,Sunroof; heated seats,a.jpg;b.jpg;c.jpg;d.jpg\nTruck,2019,,50000,,a.jpg;b.jpg;c.jpg\n2018 Kia Rio,2018,"$9,995",80000,,a.jpg\n');
+  let r = ok(catalog, path.join(D, 'stock.csv'), path.join(D, 'ads')); const f1 = path.join(D, 'ads', '01-2021-honda-civic-ex');
+  T('catalog: one folder per complete row, the price from the list as edit text', () => r.code === 2 && /1 ad folder/.test(r.out) && /\$19,995/.test(fs.readFileSync(path.join(f1, 'shots.md'), 'utf8')) && /never drawn by a model/.test(fs.readFileSync(path.join(f1, 'brief.md'), 'utf8')));
+  T('catalog: a row with no price, or too few photos, stops only itself', () => /row 2 \(Truck\): no price/.test(r.out) && /row 3[\s\S]*1 photo, an ad needs 3/.test(r.out) && !fs.existsSync(path.join(D, 'ads', '02-truck')));
+  fs.writeFileSync(path.join(f1, 'brief.md'), 'MAKER NOTES'); ok(catalog, path.join(D, 'stock.csv'), path.join(D, 'ads')); T('catalog: a brief the maker changed is kept on a rerun', () => fs.readFileSync(path.join(f1, 'brief.md'), 'utf8') === 'MAKER NOTES');
+  fs.writeFileSync(path.join(D, 'v.csv'), 'name,hook,opening,cta\ncontrol,This Civic sold twice,Wide lot,Call now\nv1,Why this one sold twice,Wide lot,Call now\nv2,This Civic sold twice,Wide lot,Book a test drive\n');
+  r = ok(variants, path.join(D, 'v.csv'), path.join(D, 'var')); T('variants: one change each is written with results columns', () => r.code === 0 && /\| v1 \| hook: Why this one/.test(fs.readFileSync(path.join(D, 'var', 'variants.md'), 'utf8')));
+  T('variants: two changes in one row, or none, are refused', () => variantErrors(csv('name,hook,cta\nc,a,b\nv1,x,y\nv2,a,b\n')).join('|').match(/row 2 changes hook and cta[\s\S]*row 3 changes nothing/));
+  r = ok(library, 'Rossi Motors', '--country=gb', `--out=${path.join(D, 'lib.md')}`); T('library: the public Ad Library link, no sign-in, a sheet to fill', () => /facebook\.com\/ads\/library\/\?active_status=active[^\s]*country=GB[^\s]*q=Rossi%20Motors/.test(r.out) && /no sign-in/.test(fs.readFileSync(path.join(D, 'lib.md'), 'utf8')));
+  fs.writeFileSync(path.join(D, 'h.txt'), 'Sold twice in a week\nThe car nobody looked at\nHeated seats, $19k\n'); r = ok(bracket, path.join(D, 'h.txt')); const bf = path.join(D, 'h.bracket.md');
+  T('bracket: every pair asked in both orders', () => r.code === 0 && (fs.readFileSync(bf, 'utf8').match(/^Better:/gm) || []).length === 6);
+  T('bracket: an unjudged pair is refused', () => score(fs.readFileSync(bf, 'utf8')).open === 6);
+  let k = 0; const fill = v => fs.readFileSync(bf, 'utf8').replace(/^A: (.+)\r?\nB: (.+)\r?\nBetter: $/gm, (m, a, b) => m + v(a, b, k++));
+  const s = score(fill((a, b) => (a.startsWith('Sold') ? 'A' : b.startsWith('Sold') ? 'B' : 'A')));
+  T('bracket: a pair that flips with the order is a tie, the steady winner is first', () => s.table[0].e === 'Sold twice in a week' && s.table[0].p === 2 && s.ties === 1);
+  const P = path.join(D, 'proj'); fs.mkdirSync(P); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: no yes on file, no face or voice', () => r.code === 2 && /no yes on file/.test(r.out));
+  fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | pending | ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a pending yes is still a no', () => r.code === 2);
+  fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, 3 Dec | face and voice in Rossi Motors ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: with the yes on file it goes ahead, with the AI label reminder', () => r.code === 0 && /disclose/.test(r.out));
+  r = ok(swap, P, '--person=Dana'); T('swap: a part of the name is not the person', () => r.code === 2);
+  fs.rmSync(D, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  console.log(bad ? `ads self-test: ${bad} failed` : 'ads self-test: ok'); process.exit(bad ? 1 : 0);
+}
+
+if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)) === fs.realpathSync(b) } catch { return path.resolve(a) === b } })(process.argv[1], fileURLToPath(import.meta.url))) {
+  const a = process.argv.slice(2), o = { _: [] };
+  for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) o[a[i].slice(2)] = a[i + 1] === undefined || a[i + 1].startsWith('--') ? true : a[++i]; else o._.push(a[i]);
+  const C = { brand, catalog, variants, library, bracket, score: scoreCmd, swap, test }[o._[0]];
+  const KNOWN = { brand: [], catalog: ['seconds'], variants: [], library: ['country', 'out'], bracket: ['out'], score: [], swap: ['person'], test: [] }[o._[0]] || [];
+  const extra = Object.keys(o).filter(k => k !== '_' && !KNOWN.includes(k));
+  if (!C) { console.error('node scripts/ads.mjs brand <url> <folder> | catalog <stock.csv> <folder> | variants <variants.csv> <folder> | library "<words>" | bracket <entries.txt> | score <bracket.md> | swap <project> --person "<name>" | test'); process.exit(1) }
+  if (extra.length) { console.error(`ads.mjs ${o._[0]} does not take --${extra.join(', --')}`); process.exit(1) }
+  await C(o);
+}
