@@ -6,6 +6,8 @@ Someone drops a link or a file of something spectacular and asks how it was made
 
 ## 1. Observe: measure, never describe from memory
 
+Before measuring one shot closely, know how every shot was made: `node scripts/rea.mjs <reference>` (the method per shot, the caption and sticker layer, the sound and what each effect lands on, the key frames; `guides/remake.md`, section 1). Then measure the shots that matter here.
+
 It runs `brain.mjs study` (shots, cuts, words, loudness, palette, study.md), then measures each shot to the frame. All of it goes into `lab/measures.json` and a table in `lab/LAB.md`.
 
 | What | How it is measured | Unit |

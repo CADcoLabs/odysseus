@@ -1,9 +1,21 @@
 # Changelog
 
-## 3.110.0
+## 3.111.0
 
 - **Real motion blur for code films.** `render.mjs --blur N` draws each frame N times across the shutter and blends them (`--shutter`, degrees, 180 by default, at most 360), the way a film camera smears fast motion. A block at 600 px/s measures about 95 px wide at 180° and 111 px at 360°, against 80 px sharp. `--blur` with `--hold` is refused (a held drawing has no motion), and `estimate.mjs --blur N` multiplies the time per frame. Ideas from ft-motion, flowith-agents-film and html-explainer.
 - **A ping when a long render ends.** `watch.mjs --ping <address>` (or `ODYSSEUS_PING`) posts one line (finished, not started, or stopped, with the time it took) to an ntfy-style address. Only http and https; a failed ping is logged and never changes the job's result. Idea from ntfy-me-mcp.
+
+## 3.110.0
+
+- **The advisor no longer offers Real-ESRGAN to speed up renders** (it was tried and rejected: slower than rendering, painted faces waxy); it is offered for enlarging a small picture, as `guides/clean.md` already said.
+- **Cut-outs in one command** (`cutout.mjs`): rembg with the model picked for a person, a drawing or a thing, a check sheet on dark and light, and a fail when the edge keeps the old background's colour.
+- **EffectCraft, driven by the agent** (`guides/tools/effectcraft.md`): its MCP and CLI, ids over names, keys in film time, the render queue read back; the advisor notices it once installed.
+- **taste-skill** in the advisor for a film's or channel's website (installed, not bundled: it is 36 MB); `toolbox.mjs pick` hands page work to it once it is here.
+- **Reverse-engineer any video, shot by shot** (`rea.mjs`, asked for by the maker). The bundled rea-video (JuneYaooo, Apache-2.0) says how each shot was made (live action, film footage, AI video, avatar, 3D, 2D, stop-motion, code or template, screen capture, a still with pan and zoom, a held frame), AI edits on live action, the caption timeline with its style, stickers, voice, music and each sound effect with what it lands on, the key frames and a remake route per shot, in its VIDEO.md package. Works on a file or a link. The agent looks at the least certain shots for free (`rea.mjs look`, `merge`); its paid routes stay off. Used first by the remake route and the Lab.
+- **Three ideas from raea** (shinyobjectz/raea, FSL licence: ideas only, nothing copied).
+  - **The frame check** (`purecheck.mjs`): plays a code film in order, then jumps cold to the same frames, and fails when one differs. A page that keeps state between frames breaks when a render restarts in pieces.
+  - **Story logic marks** in `script.mjs --check --story`: nobody acts on what they cannot know yet (`[LEARNS]`/`[USES]`), no claim before its proof (`[CLAIM]`/`[PROOF]`), the cause comes before its effect (`[EVENT]`/`[BECAUSE]`), and every beat changes something (`[TURN]`). Each runs only when the script uses its marks.
+  - **raea as an optional engine** (`guides/tools/raea.md`, `guides/engines.md`): when to pick it, its licence, and that Windows and Linux builds are still rough. Never installed by Odysseus.
 
 ## 3.109.0
 

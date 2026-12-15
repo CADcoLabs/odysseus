@@ -82,7 +82,7 @@ export const JOBS = [
   ['props and set pieces', 'Blockbench for quick low-poly props (open source, glTF out; guides/tools/blockbench.md), Blender for detailed ones', 'Meshy, Tripo, other 3D generators'],
   ['storyboard pictures', 'the image maker in a chat app you already pay for (ChatGPT, Grok); with none, Storyboarder, Krita or Blender Grease Pencil, an open image model on your graphics card, or boards drawn in code (guides/tools/storyboarder.md)', 'image models (Higgsfield, Magnific)'],
   ['real photos and thumbnails by hand', 'darktable for camera photos, GIMP for cut-outs, text and retouching (both open source; guides/tools/gimp-darktable.md)', 'Photoshop, Lightroom, Canva'],
-  ['cutouts (background removal)', 'rembg (Python, free)', 'Magnific, Canva'],
+  ['cutouts (background removal)', 'rembg (Python, free): node scripts/cutout.mjs', 'Magnific, Canva'],
   ['upscaling', 'Real-ESRGAN (free, runs on the graphics card)', 'Magnific, Topaz'],
   ['motion graphics, text, maps', 'HyperFrames or Remotion (HTML or React to video), kit.js; Motion Canvas or Revideo (TypeScript, timed to a voice); Manim for maths', 'Canva, an AI video tool'],
   ['icons and UI motion', 'Lottie or dotLottie played frame-exact in a code film; Rive for an interactive or rigged vector character (runtime MIT, editor paid)', 'Canva, an AI video tool'],
