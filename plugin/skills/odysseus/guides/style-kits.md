@@ -5,7 +5,7 @@ Creators share and sell small kits for one look each. This page keeps what they 
 The Ricks Clips continuous-flight look has its own page: `guides/flight.md`.
 
 <!-- contents -->
-**Contents:** Flat-ink 2D world, 3D camera (pinned keyframes for AI video) · Pixel science explainer (the Science in 8-bit look) · Zack D. Films look: the measured numbers · Blocky game-world story Shorts (Minecraft-like) · Night toy-world explainer (three.js) · Block diorama story reel (built in Blender) · Clipping someone else's stream · Faceless stick-figure reels · Pixel stick theater, live whiteboard and minimal line art (code-drawn stick figures) · Hand-inked caricature story (five pictures per clip) · Vox-like map explainer (five looks)
+**Contents:** Flat-ink 2D world, 3D camera (pinned keyframes for AI video) · Pixel science explainer (the Science in 8-bit look) · Zack D. Films look: the measured numbers · Blocky game-world story Shorts (Minecraft-like) · Night toy-world explainer (three.js) · Block diorama story reel (built in Blender) · Clipping someone else's stream · Faceless stick-figure reels · Pixel stick theater, live whiteboard and minimal line art (code-drawn stick figures) · Hand-inked caricature story (five pictures per clip) · Vox-like map explainer (five looks) · Journal story Shorts (The Bringer Journal)
 <!-- /contents -->
 
 ## Flat-ink 2D world, 3D camera (pinned keyframes for AI video)
@@ -168,5 +168,26 @@ Nearest library styles: `vox-atlas`, `satellite-zoom`, `shaded-relief`, `route-m
 - **Where the kit's numbers lose:** loudness is −14 LUFS, not −15; music sits 15 to 20 dB under the voice, not 10 to 14; routes are drawn in screen space at a constant width, never painted into the map texture; every number on screen needs two sources.
 - **Rights.** Satellite and relief tiles from Esri's services come under Esri's terms: read them before a monetised post, and show the attribution their service page asks for on screen and in the description. Natural Earth is public domain. Each archive photo goes on the fact sheet with its author and licence.
 - **The rest of it:** tilted-map camera numbers in `guides/camera.md`, map palettes in `guides/colour.md`, map labels and number panels in `guides/captions.md`, the bed and cues in `guides/sound.md`, the tile and texture method in `guides/tools/threejs.md`, and the checks in `guides/qa-checklist.md` (D).
+
+## Journal story Shorts (The Bringer Journal)
+
+The maker's locked look for a one-minute true story told in photographs (approved master *The Other Page* v2, 60.4 s; sent 2026-12-15). Use it for every episode unless the maker asks for a change; each story gets its own project and exports, and the master is never edited.
+
+Nearest library styles: `photojournalistic-montage`, `scrapbook`, `photo-parallax`. Plan line: a paper-bordered print tilts onto plum paper as a date stamp lands on its word | plum, ivory, rust, gold
+
+- **Facts before words.** The timeline, names, quotes and the central claim are checked before writing; sources and picture licences are saved. Secondhand accounts are attributed. No invented conversation, thought or motive to make the ending stronger.
+- **One minute, six beats** (moved to fit the story): 0 to 3 s a short spoken question over the strongest picture, no logo intro; 3 to 7 s a concrete detail that makes the question matter; 7 to 12 s a surprising change or consequence (the three hooks tell one story); 12 to 35 s who was there and what was at stake, in actions, objects and dates a viewer can picture; 35 to 48 s the detail that changes how the opening reads, given room to land; 48 to 60 s the spoken answer to the opening question over a familiar picture, then about 2 s for picture and music to fade.
+- **Frame, 1080 x 1920** (starting points in px from the top left; type moves to keep margins and faces clear):
+  - Header: "The Bringer Journal" in Liberation Serif about 58 px from x 85 near y 122, balanced by the italic episode title at 43 px near x 840; a fine rule at y 177.
+  - Pictures: full-frame portraits alternate with gently tilted, paper-bordered prints on plum or ivory; the subject stays big enough for a phone; full-frame photos darkened at the lower edge for the captions.
+  - Colour: 60% of the original colour blended with 40% toned monochrome; realistic monochrome illustrations for symbolic details. No green in the palette.
+  - Captions: Playfair Display centred near x 524 within 888 px, bold 94 px at y 1365 and an italic emphasis line about 112 px at y 1517. Shorten before shrinking, break on meaning, and keep the key word for the second line.
+  - Source label about 22 px at y 1710, quiet but readable, saying which pictures are photographs and which are AI illustrations; a thin progress line at y 1790.
+- **Palette:** paper `#F5F0E4`, warm ivory `#FFF5DE`, charcoal `#201B21`, plum `#442F41`, muted rust `#903F32`, gold `#FFCE8C`. Ivory and gold on dark grounds, charcoal and rust on light ones.
+- **Pace:** in fast passages a visual detail changes every 1 to 2 s; a push-in, page turn, date stamp or type reveal lands on its word; moments of grief or recognition are held longer.
+- **Voice:** Kokoro, a mix of 64% `af_heart` and 36% `af_bella`, starting near 1.095x speed and easing to about 1.04x for the close; names checked by ear (`say.md`). `light.mjs` takes one Kokoro speaker; the mix needs a Kokoro runner that blends voices (Kokoro-FastAPI or kokoro-onnx take `af_heart(0.64)+af_bella(0.36)`). Whole sentences are rendered, the narration is laid first and the shorter captions are timed to it; never a pause only because a caption changes.
+- **Sound:** a piano and strings cue made for the story, building under the setup, pulling back for the reveal and resolving softly over the last picture, always under the voice; paper slides, a shutter or a pencil only on actions seen; silence where the story needs it. **−15 LUFS integrated, −1.4 dBTP true peak** (this series keeps its approved −15; Odysseus's own default is −14).
+- **Export:** H.264 MP4, 1080 x 1920, 30 fps, yuv420p, fast start; stereo AAC 48 kHz about 192 kbps.
+- **Before it goes out:** watch the whole encoded file against the master (opening, transitions, final hold); the opening question is answered and the last line ends before the fade; caption timing, margins, faces, spelling, dates and source labels; no clipped word, odd pause, loud effect or cut-off music tail (`transcript.mjs`, `captions.mjs`, `review.mjs`); a cover, the posting caption, sources, photo credits and licences saved beside the MP4; the file plays and downloads.
 
 Roblox story Shorts filmed in Roblox Studio (places, R6 cast, drawn faces, camera numbers, frame capture, checks): `guides/roblox.md`.

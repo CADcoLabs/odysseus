@@ -19,7 +19,7 @@ Every soundtrack is built from five layers. Plan them in the script's HEAR colum
 |---|---|---|---|
 | Voice | Narration, dialogue, the speaker | Carries the story; always clear | Loudest, steady |
 | Music | Score, a song, a beat | Feeling and pace | Under the voice, up in the gaps |
-| Effects | Hits, whooshes, clicks, impacts | Points at things, sells motion | Short, as loud as the voice at the moment they land |
+| Effects | Hits, whooshes, clicks, impacts | Points at things, sells motion | Short, under the voice by 8 to 14 dB (section 5) |
 | Foley | Steps, cloth, cups, hands | Makes the picture feel real | Low, felt more than heard |
 | Ambience | Room tone, wind, city, sea | Tells you where you are; fills silence | Low, under everything |
 
@@ -204,6 +204,8 @@ From scenario-labs/skills (MIT).
 
 Built from: [chosuicide/beatscope](https://github.com/chosuicide/beatscope), [JohnBreault/xlights-mcp-server](https://github.com/JohnBreault/xlights-mcp-server) and [ZiadAbdelkarim/beat-synced-edit](https://github.com/ZiadAbdelkarim/beat-synced-edit) (MIT); ideas only: [dennisvdang/chorus-detection](https://github.com/dennisvdang/chorus-detection) and [gustavomenani/editing-gameplay-montages](https://github.com/gustavomenani/editing-gameplay-montages) (no clear licence).
 
+**When the film is locked to a voice,** the cuts cannot move to the music, so the music moves to the cuts: `beats.mjs fit song.wav --cuts 3.2,7.5,11.9` checks the beat on the kick drum and says where in the song to start, with how far each cut then sits from a beat.
+
 ## 4. Effects, foley and ambience
 
 ### Effects
@@ -213,6 +215,10 @@ Built from: [chosuicide/beatscope](https://github.com/chosuicide/beatscope), [Jo
 - **Layer an impact:** a low thump, a mid hit, a high click. Three quiet sounds beat one loud one.
 - **Land it a frame early.** Sound that arrives with or just before the picture feels right; late sound feels broken.
 - Rise (a short swell) before a reveal, then cut it to silence on the reveal.
+
+### A cleared library, already here
+
+`vendor/sound-effects` holds 109 recorded effects (whooshes, clicks, pops, risers, impacts, transitions, dings, glitches, typing, room tone), every one CC0, so nothing is owed and nothing has to be cleared. `sounddesign.mjs bind spots.json --library vendor/sound-effects` finds each cue's file and places its hit, not its start, on the moment. A cue it has nothing for is made in code (`foley.mjs`) or recorded; never filled with a near miss.
 
 ### Foley
 
@@ -296,7 +302,7 @@ From scenario-labs/skills (MIT). State the price before each paid generation.
 - **Voice tags:** each tool reads its own spelling ([whispers], <sigh>, (sighs)), and some read none. A wrong tag is spoken aloud. Never write "say this angrily" in the text. A tag is a request: listen to the take.
 - **Takes:** the same seed and settings give the same take; change the seed for a new one. At most two speakers per take.
 - **Video-to-sound tools:** the picture sets the timing. A music pass that keeps only speech also wipes the foley and the ambience. Make the effects and the music as separate tracks and mix them yourself.
-- **Dubbing** replaces the sound, not the lips. Give it the names that must not change.
+- **Dubbing** replaces the sound, not the lips. Give it the names that must not change. The free local way: `guides/dub.md`.
 - **Sample rate:** keep every file at 48 kHz. One master came out at 44.1 kHz, and a 192 kHz source made a 96 kHz one.
 - **Thunder arrives late.** Delay = distance ÷ 343 m/s: a strike 1.5 km away is heard 4.4 s after the flash, at 7.5 km 22 s after. Far thunder is quieter and duller: low-pass about 7 kHz at 1.5 km, falling to about 350 Hz by 9 km (7000 × e^(−(distance − 1500) ÷ 2500)). A flash is 1 to 4 pulses of 50 to 170 ms, 60 to 280 ms apart (the three-flashes-a-second rule still wins). In heavy rain, a strike every 9 to 31 s is plenty.
 - **Inside a car,** low-pass the whole outside world; rain on the roof and the engine are their own layer, unfiltered.
@@ -371,7 +377,7 @@ From stickman-video-director (MIT).
 |---|---|
 | Voice peaks | Around -6 to -10 dBFS before the final loudness step |
 | Music under voice | 15 to 20 dB below the voice |
-| Effects | As loud as the voice at their moment, never louder for long |
+| Effects | Peaks under the voice: impacts 8 dB, whooshes 12, clicks and foley 14; one joke hit may come within 3. `soundcheck.mjs --effects effects.wav --against voice.wav` refuses one that shouts or cannot be heard |
 | Ambience | 25 to 30 dB below the voice |
 
 ### Loudness per platform

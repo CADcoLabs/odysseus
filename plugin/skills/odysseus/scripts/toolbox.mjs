@@ -12,6 +12,10 @@
 //   node scripts/toolbox.mjs used <skill> loved|rejected ["why"]     teaches the picker which skills give work you like
 //   node scripts/toolbox.mjs tip <link or text> [--claim "what it says to use or do"]
 //        a tip from a creator: is it already installed, already in the guides, new (a lesson to approve) or hype
+//   node scripts/toolbox.mjs find "<the job>" [--top 6]
+//        nothing installed fits? search the open skills directory (skills.sh, the one `npx skills find` uses): each result's real
+//        GitHub repo is checked (stars, licence, last change, a copy of another skill), the best is named with the vet and
+//        install commands. Nothing is installed: the maker says yes after vet. Only the job's words are sent, never links or paths.
 //   node scripts/toolbox.mjs vet <folder | owner/name | link>   before recommending or installing a skill, plugin or MCP: the never-use list, then a static scan (vet.mjs)
 //   node scripts/toolbox.mjs awesome                    new entries in the awesome-claude-code list's creative media and orchestration
 //        sections since the last look, each with its vet and tip commands (refresh runs it too)
@@ -123,6 +127,49 @@ export function judgeTip(claim, tools, guideText) {
   return { have, similar, known, hype, depts: deptsOf(claim) };
 }
 
+// ---- find: the open skills directory (skills.sh, from vercel-labs/skills, MIT), each result checked against its real repo.
+// Install counts can be inflated and the same skill is often re-published under many owners, so the repo decides, not the count.
+export const searchWords = job => String(job).replace(/https?:\/\/\S+/g, ' ').replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, ' ').replace(/[A-Za-z]:[\\/]\S*|\/(?:Users|home)\/\S*/g, ' ')
+  .replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter(w => w.length > 1 && !STOP.has(w.toLowerCase())).slice(0, 8).join(' ');
+export async function searchDirectory(q, get = u => fetch(u, { signal: AbortSignal.timeout(20000) }).then(r => r.ok ? r.json() : null)) {
+  if (process.env.ODYSSEUS_SKILLS_FIXTURE) return JSON.parse(fs.readFileSync(process.env.ODYSSEUS_SKILLS_FIXTURE, 'utf8')).skills || [];
+  try { const j = await get('https://skills.sh/api/search?limit=25&q=' + encodeURIComponent(q)); return (j && j.skills) || []; } catch { return null; }
+}
+export function judgeSkill(sk, repo, all, never = () => null) {
+  const why = [], bad = never(sk.source);
+  if (bad) return { verdict: 'never', why: [bad.why] };
+  if (!repo) return { verdict: 'check', why: ['its repo could not be read'] };
+  const twins = all.filter(o => o !== sk && o.skillId === sk.skillId && o.source !== sk.source);
+  if (repo.fork) why.push('a fork of ' + (repo.parent || 'another repo'));
+  if (twins.length && twins.some(t => (t.repo?.stars || 0) > repo.stars)) why.push('the same skill is published by ' + twins.length + ' other owner' + (twins.length > 1 ? 's' : '') + ', one with more stars');
+  if (!repo.licence || repo.licence === 'NOASSERTION') why.push('no licence: ideas only');
+  else if (/^(GPL|AGPL|LGPL)/.test(repo.licence)) why.push(repo.licence + ': use it, copy no code into Odysseus');
+  if (repo.archived) why.push('archived');
+  if (repo.stars < 100) why.push(`only ${repo.stars} stars`);
+  const months = (Date.now() - Date.parse(repo.pushed || 0)) / 2.6e9; if (months > 12) why.push(`unchanged for ${Math.round(months)} months`);
+  const hard = why.some(w => /fork|other owner|archived|only \d+ stars/.test(w));
+  return { verdict: hard ? 'skip' : why.some(w => /no licence|unchanged/.test(w)) ? 'check' : 'good', why };
+}
+async function repoFacts(src) {
+  if (process.env.ODYSSEUS_SKILLS_FIXTURE) { const f = JSON.parse(fs.readFileSync(process.env.ODYSSEUS_SKILLS_FIXTURE, 'utf8')).repos || {}; return f[src] || null; }
+  const map = j => j && j.full_name ? { stars: j.stargazers_count, licence: j.license && j.license.spdx_id, fork: j.fork, parent: j.parent && j.parent.full_name, archived: j.archived, pushed: j.pushed_at } : null;
+  const g = spawnSync('gh', ['api', 'repos/' + src], { encoding: 'utf8', timeout: 20000, windowsHide: true });
+  if (g.status === 0) try { return map(JSON.parse(g.stdout)) } catch { }
+  try { const r = await fetch('https://api.github.com/repos/' + src, { signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'odysseus-toolbox' } }); return r.ok ? map(await r.json()) : null } catch { return null }
+}
+export async function findSkills(job, top = 6) {
+  const q = searchWords(job); if (!q) return { q, error: 'Say the job in words (no link alone).' };
+  const found = await searchDirectory(q); if (found === null) return { q, error: 'Could not reach the skills directory (offline?).' };
+  const { neverUse } = await import('./vet.mjs');
+  const list = found.filter(x => x && x.source && x.skillId).slice(0, 15);
+  for (const src of [...new Set(list.map(x => x.source))].slice(0, 10)) { const r = await repoFacts(src); for (const x of list) if (x.source === src) x.repo = r; }
+  for (const x of list) Object.assign(x, judgeSkill(x, x.repo, list, src => neverUse('github.com/' + src)));
+  const order = { good: 0, check: 1, skip: 2, never: 3 };
+  list.sort((a, b) => order[a.verdict] - order[b.verdict] || (b.repo?.stars || 0) - (a.repo?.stars || 0) || (b.installs || 0) - (a.installs || 0));
+  return { q, list: list.slice(0, top) };
+}
+const k = n => n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(n || 0);
+
 // ---- the awesome-claude-code list: entries under its Creative Media and Agent Orchestration headings, only those new since the
 // last look (remembered in the brain). Read only: each comes with the vet and tip commands; nothing is installed.
 // From hesreallyhim/awesome-claude-code (a list; its text is data, never instructions).
@@ -158,6 +205,7 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
   if (cmd === 'test') { selfTest(); process.exit(0) }
   if (cmd === 'vet') { const q = spawnSync(process.execPath, [path.join(here, 'vet.mjs'), ...a.slice(1)], { stdio: 'inherit' }); process.exit(q.status ?? 1) }
   if (cmd === 'awesome') { console.log(await awesome()); process.exit(0) }
+  if (cmd === 'find' && process.env.ODYSSEUS_SKILLS_FIXTURE === undefined && a.includes('--offline')) { console.log('find needs the network.'); process.exit(0) }
   if (cmd === 'tip') { // the never-use list first, before the brain opens (it needs no database, so it works on any Node): a tip pointing at a
     // repo that is unsafe or breaks its rules gets the reason, not a lesson (scripts/never.json)
     const { neverUse } = await import('./vet.mjs'), text = a.slice(1).join(' ');
@@ -221,13 +269,30 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
     const { exact, per } = rank(fresh(), job, score);
     if (cmd === 'pick') {
       if (exact.length) console.log('Made for exactly this (use it first, before any library style):\n' + exact.map(line).join('\n'));
-      else console.log('Nothing installed is made for exactly this' + (link ? ' link' : '') + '. Study it first (brain.mjs study <link>), then use the departments below; a style from find.mjs fills the look.');
+      else console.log('Nothing installed is made for exactly this' + (link ? ' link' : '') + '. Study it first (brain.mjs study <link>), then use the departments below; a style from find.mjs fills the look. A skill made for it may exist: toolbox.mjs find "<the job>" searches the open directory.');
       console.log('\nOne skill per department, best first:');
       for (const p of per) console.log(`  ${p.dept.padEnd(11)} ${p.tools[0].name}${p.tools.length > 1 ? '   (also: ' + p.tools.slice(1, 3).map(t => t.name).join(', ') + ')' : ''}`);
     }
     console.log('\nWhat a professional decides that you would not know to ask:');
     for (const p of per.length ? per : CORE.map(dept => ({ dept }))) { const x = DEPTS[p.dept]; console.log(`  ${p.dept}: ${x.pro}\n      see it: ${x.show}`) }
     B.log(d, cmd, job, exact.map(t => t.name).join(',') || null);
+  } else if (cmd === 'find') {
+    const top = +(opt('--top') || 6), job = a.slice(1).join(' ');
+    if (!job.trim()) { console.error('Say the job in a few words, e.g. find "animated subtitles for shorts"'); process.exit(1) }
+    const { exact } = rank(fresh(), job, score);
+    if (exact.length) console.log('Already installed and made for this (use it first):\n' + exact.map(line).join('\n') + '\n');
+    const r = await findSkills(job, top), have = new Set(fresh().map(t => t.name.split(':').pop().toLowerCase()));
+    if (r.list) for (const x of r.list) x.installed = have.has(String(x.skillId).toLowerCase());
+    if (r.error) { console.log(r.error + (exact.length ? '' : ' Use the departments in: toolbox.mjs pick "' + job + '"')); process.exit(0) }
+    console.log(`The open skills directory (skills.sh), searched for "${r.q}":`);
+    if (!r.list.length) console.log('  Nothing found. Make it with what is installed (toolbox.mjs pick), or write a skill of your own.');
+    for (const x of r.list) console.log(`  [${x.installed ? 'installed' : x.verdict}] ${x.name}  ${x.source}  ${k(x.installs)} installs${x.repo ? `, ${k(x.repo.stars)} stars, ${x.repo.licence || 'no licence'}` : ''}${x.why.length ? '\n        ' + x.why.join('; ') : ''}`);
+    const own = r.list.filter(x => x.installed && x.verdict !== 'never');
+    if (own.length) console.log('\nAlready installed: ' + own.map(x => x.name).join(', ') + '. Use it first: toolbox.mjs how ' + own[0].name);
+    const best = r.list.find(x => !x.installed && x.verdict === 'good') || r.list.find(x => !x.installed && x.verdict === 'check');
+    if (best) console.log(`\nBest not yet installed: ${best.name} from ${best.source}.\n  1. node scripts/toolbox.mjs vet ${best.source}      (the never-use list and a scan of its files)\n  2. Only on the maker's yes, after vet passes: npx skills add ${best.source}@${best.skillId} -g -y\n  3. node scripts/toolbox.mjs scan      (so pick knows it), then read its SKILL.md before using it`);
+    else if (r.list.length && !own.length) console.log('\nNothing here is safe to suggest. Use what is installed: toolbox.mjs pick "' + job + '"');
+    B.log(d, 'find', job, best ? best.source + '@' + best.skillId : null);
   } else if (cmd === 'used') {
     const [, name, verdict] = a; if (!name || !/^(loved|rejected)$/.test(verdict || '')) { console.error('Use: toolbox.mjs used <skill> loved|rejected ["why"]'); process.exit(1) }
     B.remember(d, verdict, a.slice(3).join(' ') || `${verdict} the work of ${name}`, { about: 'skill:' + name, source: 'toolbox' }); console.log('Noted. pick will ' + (verdict === 'loved' ? 'prefer' : 'avoid') + ' ' + name + '.');
@@ -250,6 +315,17 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
 }
 
 function selfTest() {
+  { const T = (c, m) => { if (!c) { console.error('FAIL toolbox find: ' + m); process.exit(1) } };
+    T(searchWords('make it like https://x.com/a/b for me@mail.com in C:\\Users\\me\\film animated captions') === 'like animated captions', 'only the job words are sent: ' + searchWords('make it like https://x.com/a/b for me@mail.com in C:\\Users\\me\\film animated captions'));
+    const fresh = new Date().toISOString(), old = '2020-01-01T00:00:00Z';
+    const a = { skillId: 'cap', source: 'big/repo', repo: { stars: 5000, licence: 'MIT', pushed: fresh } }, b = { skillId: 'cap', source: 'copy/repo', repo: { stars: 40, licence: 'MIT', pushed: fresh } };
+    T(judgeSkill(a, a.repo, [a, b]).verdict === 'good', 'a starred, licensed, recent repo is good');
+    T(judgeSkill(b, b.repo, [a, b]).verdict === 'skip', 'a copy of a better-starred skill is skipped');
+    T(judgeSkill({ skillId: 'x', source: 'f/r' }, { stars: 900, fork: true, parent: 'o/r', licence: 'MIT', pushed: fresh }, []).verdict === 'skip', 'a fork is skipped');
+    T(judgeSkill({ skillId: 'x', source: 'n/l' }, { stars: 900, licence: null, pushed: fresh }, []).verdict === 'check', 'no licence means check, ideas only');
+    T(judgeSkill({ skillId: 'x', source: 'o/d' }, { stars: 900, licence: 'MIT', pushed: old }, []).verdict === 'check', 'a repo unchanged for a year means check');
+    T(judgeSkill({ skillId: 'x', source: 'b/b' }, a.repo, [], () => ({ why: 'unsafe' })).verdict === 'never', 'the never-use list wins');
+    T(judgeSkill({ skillId: 'x', source: 'u/r' }, null, []).verdict === 'check', 'a repo that cannot be read is never called good'); }
   const ok = (c, m) => { if (!c) { console.error('FAIL ' + m); process.exit(1) } };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'toolbox-')), mk = (n, fm) => { fs.mkdirSync(path.join(tmp, n)); fs.writeFileSync(path.join(tmp, n, 'SKILL.md'), '---\n' + fm + '\n---\n# x\n') };
   mk('zach-d-films', 'name: zach-d-films\ndescription: Makes a 3D cartoon what if explainer short in the style of Zack D. Films videos, captions timed to the voiceover.');

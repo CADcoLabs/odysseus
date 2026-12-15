@@ -19,8 +19,14 @@ const SR = 8000, raw = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-ac', '1
 const S = new Float32Array(raw.buffer, raw.byteOffset, Math.floor(raw.length / 4));
 const rms = (i, n) => { let e = 0; for (let k = 0; k < n; k++) e += (S[i + k] || 0) ** 2; return e / n; };
 let peak = 0; for (let i = 0; i + 80 < S.length; i += 80) peak = Math.max(peak, rms(i, 80));
-const P = [...fs.readFileSync(fit, 'utf8').matchAll(/atrim=([\d.]+):([\d.]+)[^;]*?atempo=([\d.]+)[^;]*?adelay=(\d+)/g)].map(m => ({ a: +m[1], b: +m[2], sp: +m[3], at: +m[4] / 1000, len: (+m[2] - +m[1]) / +m[3] }));
-if (!P.length) { console.log('no pieces (atrim ... atempo ... adelay) found in ' + fit); process.exit(1); }
+// each piece is one ';'-separated chain; its speed is atempo=, rubberband=tempo= (2026-12-11, Ramayana P1 v4 voice), or 1 when the
+// piece plays at its natural speed (no stretch filter at all)
+const P = fs.readFileSync(fit, 'utf8').split(';').map(ch => {
+  const t = ch.match(/atrim=([\d.]+):([\d.]+)/), d = ch.match(/adelay=(\d+)/); if (!t || !d) return null;
+  const s = ch.match(/(?:atempo=|rubberband=tempo=)([\d.]+)/), sp = s ? +s[1] : 1;
+  return { a: +t[1], b: +t[2], sp, at: +d[1] / 1000, len: (+t[2] - +t[1]) / sp };
+}).filter(Boolean);
+if (!P.length) { console.log('no pieces (atrim ... [atempo|rubberband tempo] ... adelay) found in ' + fit); process.exit(1); }
 const flags = [];
 P.forEach((p, i) => {
   if (p.sp < .9 || p.sp > 1.12) flags.push(['SPEED', p.at, `a piece plays at ${p.sp.toFixed(2)}x`]);

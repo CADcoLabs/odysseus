@@ -1,10 +1,15 @@
 // node render.mjs film.html picture.mp4 [--fps 24] [--hold 2] [--shape 16:9] [--still 3.5,8] [--parts <folder> [--chunk 5]]
+// --blur 8 [--shutter 180]: real motion blur. Each frame is drawn 8 times across the time the shutter is open (180 = half a frame, as a film camera)
+//   and the drawings are averaged, so fast moves smear the way a camera sees them. It costs 8 drawings a frame (estimate.mjs --blur 8 says how long).
 // --parts renders in pieces of --chunk seconds and skips pieces already made: a restart (watch.mjs) carries on where it stopped
 import './oops.js'; // plain-English errors
 import { spawn } from 'child_process'; import fs from 'fs'; import { open, sizes, args, fileUrl } from './browser.mjs';
 const a = args(process.argv.slice(2)), [page, out] = a._;
 if (!page || !out) { console.error('node render.mjs film.html picture.mp4 [--fps 24] [--hold 2] [--shape 16:9] [--still seconds,seconds]'); process.exit(1) }
-const fps = +(a.fps || 24), hold = +(a.hold || 1), [w, h] = sizes[a.shape || '16:9'] || a.shape.split('x').map(Number);
+const fps = +(a.fps || 24), hold = +(a.hold || 1), blur = Math.round(+(a.blur || 1)), shutter = +(a.shutter || 180), [w, h] = sizes[a.shape || '16:9'] || a.shape.split('x').map(Number);
+if (!(blur >= 1 && blur <= 64)) { console.error('--blur is how many drawings make one frame: a whole number from 2 to 64 (8 is usual).'); process.exit(1) }
+if (!(shutter > 0 && shutter <= 360)) { console.error('--shutter is how long the shutter is open, in degrees of one frame: more than 0, at most 360 (180 is usual).'); process.exit(1) }
+if (blur > 1 && hold > 1) { console.error('--blur with --hold: a drawing held for several frames has no motion to blur. Use one or the other.'); process.exit(1) }
 const b = await open(fileUrl(page), w, h);
 try {
   if (a.still) { // one or many: --still 1,4.5,9 joins them in one sheet
@@ -15,13 +20,18 @@ try {
   else {
     const secs = await b.run('film.seconds'), n = Math.round(secs * fps), smooth = await b.run('!!film.smooth');
     const encode = async (from, to, file) => { // frames [from, to) into one mp4
-      const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps), '-i', '-', '-c:v', 'libx264', '-crf', '15', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-f', 'mp4', file], { stdio: ['pipe', 'inherit', 'inherit'] });
+      // with --blur N the pipe carries N drawings a frame; tmix averages each run of N and select keeps the one that closes it
+      const avg = blur > 1 ? ['-vf', `tmix=frames=${blur},select='eq(mod(n\,${blur})\,${blur - 1})',setpts=N/${fps}/TB`, '-r', String(fps)] : [];
+      const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(fps * blur), '-i', '-', ...avg, '-c:v', 'libx264', '-crf', '15', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-f', 'mp4', file], { stdio: ['pipe', 'inherit', 'inherit'] });
       let last = -1, buf;
       for (let f = from; f < to; f++) {
         // film.smooth: the camera may move every frame while drawings are held (the page handles it)
         const g = hold > 1 && !smooth ? Math.floor(f / hold) * hold : f;
-        if (g !== last) { await b.run(`Promise.resolve(film.draw(${g / fps})).then(paint)`); buf = await b.shot(); last = g }
-        if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r));
+        if (blur > 1) for (let k = 0; k < blur; k++) { // the shutter opens at the frame's time and stays open shutter/360 of a frame
+          await b.run(`Promise.resolve(film.draw(${(f + k / blur * shutter / 360) / fps})).then(paint)`); buf = await b.shot();
+          if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); }
+        else { if (g !== last) { await b.run(`Promise.resolve(film.draw(${g / fps})).then(paint)`); buf = await b.shot(); last = g }
+        if (!ff.stdin.write(buf)) await new Promise(r => ff.stdin.once('drain', r)); }
         if (f % (fps * 5) === 0) console.log(`${(f / fps).toFixed(0)} of ${secs} s`);
       }
       ff.stdin.end(); const code = await new Promise(r => ff.once('exit', r)); if (code) throw Error('ffmpeg failed');

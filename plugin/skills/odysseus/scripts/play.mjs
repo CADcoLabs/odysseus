@@ -5,7 +5,8 @@
 //        writes game/brief.md: one line per promise, each to get its check:  - [ ] what | keys: ArrowRight x20, Space | expect: s.x > s0.x
 //   node scripts/play.mjs test <project>      opens game/index.html fresh for each line, presses its keys, compares the state
 //        before (s0) and after (s), saves a screenshot, marks the line BUILT, BROKEN or MISSING (no check yet), ticks the brief
-//        and writes game/playtest.md; exit 2 while any line is not built
+//        and writes game/playtest.md; exit 2 while any line is not built. A page error is never BUILT. Then the page once more at phone size
+//        (390x844): nothing off the side, buttons 48 px or more, nothing loaded from outside. Frame speed here says nothing about a phone's
 //   node scripts/play.mjs record <project> --keys "ArrowRight x60, Space, ArrowRight x30" [--out game/play.mp4] [--size 1280x720]
 // The game's contract (guides/game.md, "Make the game"): it sets window.play = { state() { return {...} } } with the numbers the
 // checks read, and window.film = { ready: Promise.resolve() } so Odysseus's browser knows it has loaded. Keys: "Name xN" holds
@@ -52,12 +53,18 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
           try { const s0 = await state(b); if (s0 === null) { why = 'the game has no window.play.state()'; } else { await press(b, seq(l.keys)); const s = await state(b); fs.writeFileSync(path.join(shots, String(n + 1).padStart(2, '0') + '.jpg'), await b.shot());
               let ok; try { ok = !!new Function('s', 's0', `return (${l.expect})`)(s, s0) } catch (e) { ok = null; why = 'the expect line fails: ' + e.message }
               if (ok === true) { mark = 'BUILT'; why = '' } else if (ok === false) { mark = 'BROKEN'; why = `after ${l.keys}: ${JSON.stringify(s).slice(0, 120)} (before ${JSON.stringify(s0).slice(0, 120)})` } }
-            if (b.errors.length) why += (why ? '; ' : '') + 'page error: ' + b.errors[0];
+            if (b.errors.length) { if (mark === 'BUILT') mark = 'BROKEN'; why += (why ? '; ' : '') + 'page error: ' + b.errors[0]; } // a page that throws is not built, whatever the check says
           } finally { await b.close() }
         }
         out.push({ ...l, mark, why });
       }
-      const T = text.split('\n'); for (const r of out) T[r.i] = T[r.i].replace(/^- \[[ x!]\]/, r.mark === 'BUILT' ? '- [x]' : r.mark === 'BROKEN' ? '- [!]' : '- [ ]');
+      { // the same page at phone size: nothing off the side, every button big enough for a thumb, nothing loaded from outside, no error
+        const b = await open(url, 390, 844); try { const p = JSON.parse(await b.run(`JSON.stringify({w:document.documentElement.scrollWidth,small:[...document.querySelectorAll('button,a[href],input,select,[role=button]')].map(e=>({r:e.getBoundingClientRect(),n:(e.innerText||e.id||e.tagName).trim().slice(0,24)})).filter(x=>x.r.width&&x.r.height&&(x.r.width<48||x.r.height<48)).map(x=>x.n+' '+Math.round(x.r.width)+'x'+Math.round(x.r.height)),out:performance.getEntriesByType('resource').map(x=>x.name).filter(x=>/^https?:/.test(x)&&!/^https?:\\/\\/(localhost|127\\.)/.test(x))})`));
+          const wrong = [p.w > 391 && `${p.w} px wide on a 390 px phone`, p.small.length && `too small for a thumb (48 px): ${p.small.slice(0, 4).join(', ')}`, p.out.length && `loads from outside: ${p.out[0].slice(0, 80)}`, b.errors.length && 'page error: ' + b.errors[0]].filter(Boolean);
+          fs.writeFileSync(path.join(shots, 'phone.jpg'), await b.shot()); out.push({ what: 'It fits a phone (390x844), with buttons a thumb can hit', mark: wrong.length ? 'BROKEN' : 'BUILT', why: wrong.join('; ') });
+        } finally { await b.close() }
+      }
+      const T = text.split('\n'); for (const r of out) if (r.i !== undefined) T[r.i] = T[r.i].replace(/^- \[[ x!]\]/, r.mark === 'BUILT' ? '- [x]' : r.mark === 'BROKEN' ? '- [!]' : '- [ ]');
       fs.writeFileSync(B, T.join('\n'));
       const rep = out.map(r => `${r.mark.padEnd(8)}${r.what}${r.why ? '\n          ' + r.why : ''}`), built = out.filter(r => r.mark === 'BUILT').length;
       fs.writeFileSync(path.join(G, 'playtest.md'), `# Playtest ${new Date().toISOString().slice(0, 16).replace('T', ' ')}\n\n${built}/${out.length} built. Screenshots in game/playtest/.\n\n\`\`\`\n${rep.join('\n')}\n\`\`\`\n`);
