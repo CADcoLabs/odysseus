@@ -40,6 +40,15 @@ Then test it with five questions. A strong idea gets a clear yes to all five.
 6. **Things in the news, explained.** The question behind the headline ("why does this keep happening?"), not the headline itself.
 7. **Your life and work.** Your job, your town, your hobby: the details insiders know and outsiders don't.
 
+## Demand
+
+Before scoring a list, ask whether anyone is looking. `node scripts/demand.mjs "the odyssey" "ramayana"` (or `--file ideas.txt`) is free and needs no key:
+
+- **Searched**: what YouTube's search box completes the topic to. These are the words people type, so they are the title's words. ASKED means six or more completions keep the topic's words, NICHE two to five, QUIET none.
+- **Interest**: the topic's Wikipedia article, its readers a day over the last 30 days against the same days a year before (rising, steady, falling), and its busiest day in the last 90. A busy day 3x or more a normal one points to a film, an anniversary or a news story: ride it.
+
+It says where each number came from and never guesses one. For volume and competition numbers, vidIQ's keyword research is the paid next step (ask before spending its credits). What is rising today across platforms: `node scripts/listen.mjs rising` (guides/listen.md).
+
 ## Outliers
 
 An outlier is a video that got far more views than its channel's usual video. It shows that the **idea and packaging**, not the channel's size, did the work, so it is the most useful thing to study.

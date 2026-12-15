@@ -60,6 +60,10 @@ It shows each video against your median, marks outliers (twice your usual or mor
 
 For what your outliers share, run `ideas.mjs --outliers` on the same list (`guides/idea.md`).
 
+## When the channel turned
+
+Export the channel's daily views (Studio > Analytics > Advanced mode > the channel's totals over time, Export, a CSV with a date and views per day) and run `node scripts/measure.mjs --turns daily.csv --videos table.csv`. Each week is compared with the four before it: 1.5x or more is a rise, two-thirds or less a fall. Next to each turn it lists the videos published in the 10 days before it. A rise with a video just before it points to that video's topic, packaging or format: make the next one like it. A turn with no video before it came from outside (a trend, a search, a share, a feed change), so look there before changing anything. It needs at least five weeks of days.
+
 ## Reading the retention line
 
 ```sh

@@ -21,6 +21,32 @@ run('megamind: capture, tray till the yes, broken promise sent back, recall, lad
 { const q = spawnSync(process.execPath, [S('lab.mjs'), 'test-self'], { cwd: root, encoding: 'utf8', timeout: 600000 }), t = q.stdout + q.stderr, ok = q.status === 0 && /lab self-test: ok/.test(t); if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', 'lab: ease-in read, grade, hit offset, wrong attempt exits 2, tray till the yes, layers, tool pick', ok ? '' : '\n' + t.slice(-800)) }
 }
 run('see: rolling captions merged, frame budget, pinned seconds, near-identical frames dropped, a real clip read', /see self-test: ok/, S('see.mjs'), 'test');
+run('demand: rising, steady and falling readers, the busiest day, ASKED/NICHE/QUIET from search completions', /demand self-test: ok/, S('demand.mjs'), 'test');
+{ // grow: demand offline, papers by DOI, channel turns, Chinese platform checklists
+  const G = path.join(root, 'grow'); fs.mkdirSync(G, { recursive: true });
+  const ex = (a, env = {}) => { const q = spawnSync(process.execPath, a, { cwd: root, encoding: 'utf8', timeout: 120000, env: { ...process.env, ...env } }); return { code: q.status, out: q.stdout + q.stderr } };
+  const chk = (name, ok, out) => { if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name, ok ? '' : '\n' + String(out).slice(-600)) };
+  fs.writeFileSync(path.join(G, 'demand.json'), JSON.stringify({ yt: { 'the odyssey': ['the odyssey explained', 'the odyssey summary', 'the odyssey trailer', 'the odyssey book', 'the odyssey movie', 'the odyssey cast'] }, wiki: { 'the odyssey': { title: 'Odyssey', days: Array.from({ length: 420 }, (_, i) => ({ d: '2025' + String(1 + (i % 12)).padStart(2, '0') + '01', v: i < 390 ? 100 : 250 })) } } }));
+  let r = ex([S('demand.mjs'), 'the odyssey'], { ODYSSEUS_DEMAND_FIXTURE: path.join(G, 'demand.json') });
+  chk('demand: a topic people type and read more than a year ago is ASKED and rising', r.code === 0 && /ASKED/.test(r.out) && /rising/.test(r.out), r.out);
+  fs.writeFileSync(path.join(G, 'facts.md'), '| Claim | Source 1 | Source 2 | Kind | Note |\n|---|---|---|---|---|\n| Sleep loss cuts recall | doi 10.1038/real.1 | | primary | |\n| A fake study found 99% | 10.9999/made.up.001 | | primary | |\n');
+  fs.writeFileSync(path.join(G, 'cr.json'), JSON.stringify({ dois: { '10.1038/real.1': { title: 'Sleep and memory', year: 2013 }, '10.9999/made.up.001': null } }));
+  r = ex([S('sources.mjs'), path.join(G, 'facts.md')], { ODYSSEUS_CROSSREF_FIXTURE: path.join(G, 'cr.json') });
+  chk('sources: a DOI that does not exist is refused, a real one shows its title to compare', r.code === 2 && /REFUSED[^\n]*10\.9999\/made\.up\.001[^\n]*does not exist/.test(r.out) && /Sleep and memory/.test(r.out), r.out);
+  const day = i => new Date(Date.UTC(2026, 0, 1) + i * 864e5).toISOString().slice(0, 10);
+  fs.writeFileSync(path.join(G, 'daily.csv'), 'Date,Views\n' + Array.from({ length: 84 }, (_, i) => day(i) + ',' + (i >= 49 && i < 63 ? 300 : 100)).join('\n'));
+  fs.writeFileSync(path.join(G, 'videos.csv'), 'Content,Video publish time\nThe Odyssey explained,' + day(45) + '\n');
+  r = ex([S('measure.mjs'), '--turns', path.join(G, 'daily.csv'), '--videos', path.join(G, 'videos.csv')]);
+  chk('measure --turns: the week views rose is found, with the video published just before it', r.code === 0 && new RegExp('ROSE ' + day(49)).test(r.out) && /published just before: The Odyssey explained/.test(r.out), r.out);
+  fs.writeFileSync(path.join(G, 'short.csv'), 'Date,Views\n' + Array.from({ length: 20 }, (_, i) => day(i) + ',100').join('\n'));
+  r = ex([S('measure.mjs'), '--turns', path.join(G, 'short.csv')]);
+  chk('measure --turns: too few days is refused in plain words', r.code === 1 && /at least 35/.test(r.out) && !/\n\s+at /.test(r.out), r.out);
+  fs.writeFileSync(path.join(G, 'pkg.txt'), 'TITLE: ' + 'x'.repeat(26) + '\nCAPTION: steps #home #diy #floor\nFOR: xiaohongshu\n');
+  r = ex([S('publish.mjs'), '--check', path.join(G, 'pkg.txt')]);
+  chk('publish: Xiaohongshu title over 20 characters is caught', /Xiaohongshu[^\n]*title is 26 characters; the limit is 20/.test(r.out), r.out);
+  r = ex([S('publish.mjs'), '--plan', '--for', 'douyin,bilibili,kuaishou,channels']);
+  chk('publish: the Chinese platforms each ask for the AI declaration', r.code === 0 && (r.out.match(/AI/g) || []).length >= 4, r.out);
+}
 run('humanize: every AI tell caught, clean lines pass, hook contrast and dialogue allowed', /humanize self-test: ok/, S('humanize.mjs'), 'test');
 { // the taste check: a blind critic's scores, each with a quoted line that must really be in the script
   const td = path.join(root, 'taste test'), sc = path.join(td, 'script.txt'), an = path.join(td, 'taste', 'answers.md');

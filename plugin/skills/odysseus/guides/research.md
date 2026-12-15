@@ -54,6 +54,10 @@ Every number, date, name, quote, and every "first", "only", "biggest" or "never"
 - **Money over time** needs inflation: say "about $X in today's money" and name how you converted it.
 - **Picture the number.** After checking it, show it against something known (see the scale angle in `guides/idea.md`).
 
+## Papers
+
+A paper cited by DOI is checked against CrossRef when the fact sheet is checked: `node scripts/sources.mjs facts.md`. A DOI that does not exist is refused, because it is a made-up or mistyped citation (chatbots invent them). A real one prints the paper's title and year, so you can see whether it is about the claim at all. `--papers` also searches CrossRef for sources written as "Author, Title, Year" and says when no paper has that title (a book or an old record is fine: check it by hand). Read the abstract and the table the number comes from before using it, not only the title. For page-cited answers from your own books, PDFs and papers, see `node scripts/wiki.mjs` (guides/wiki.md).
+
 ## Quotes
 
 - **Word for word,** from the original speech, book, letter or recording. If you shorten it, show the cut.

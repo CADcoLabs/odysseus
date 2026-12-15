@@ -6,6 +6,8 @@
 //   node scripts/measure.mjs --retention curve.csv [--seconds 600] [--script script.txt]
 //       a retention line (time or percent of the video, and the audience left): the opening drop, the worst dips,
 //       the rewatched parts and the ending, matched to the script lines at those times
+//   node scripts/measure.mjs --turns daily.csv [--videos table.csv]
+//       daily channel views (date,views): the weeks the channel rose or fell against the four before, and what was published just before
 //   node scripts/measure.mjs --log new > experiments.csv
 //   node scripts/measure.mjs --log experiments.csv
 //       one change per video: what you changed, the number you watched, before and after; says which changes are real
@@ -39,6 +41,35 @@ const median = a => { const b = a.filter(x => !isNaN(x)).sort((x, y) => x - y); 
 const pct = x => isNaN(x) ? '-' : (x >= 0 ? '+' : '') + Math.round(x * 100) + '%';
 const f1 = x => isNaN(x) ? '-' : (Math.round(x * 10) / 10).toString();
 const mmss = s => isNaN(s) ? '-' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+// ---- when the channel turned: daily views (Studio > Analytics > Advanced > the channel's Totals over time, Export; or any date,views CSV)
+// week by week against the four weeks before; a week 1.5x or more is a rise, two-thirds or less a fall; next to each turn, the videos
+// published in the 10 days before it (--videos table.csv with title and a published date). Idea from pytrendy, written fresh.
+if (o.turns) {
+  const rows = csv(fs.readFileSync(fileOf('turns'), 'utf8')), head = rows[0].map(h => h.toLowerCase());
+  const di = head.findIndex(h => /date|day/.test(h)), vi = head.findIndex(h => /^views?$|views/.test(h));
+  if (di < 0 || vi < 0) { console.error('The file needs a date column and a views column (one row per day).'); process.exit(1); }
+  const days = rows.slice(1).map(r => ({ d: new Date(r[di]), v: num(r[vi]) })).filter(x => !isNaN(x.d) && !isNaN(x.v)).sort((a, b) => a.d - b.d);
+  if (days.length < 35) { console.error(`Only ${days.length} days with numbers: at least 35 are needed (five weeks) to see a turn.`); process.exit(1); }
+  const weeks = []; for (let e = days.length; e - 7 >= 0; e -= 7) { const w = days.slice(e - 7, e); weeks.unshift({ from: w[0].d, to: w[6].d, v: w.reduce((s, x) => s + x.v, 0) }); }
+  const ymd = d => d.toISOString().slice(0, 10), turns = [];
+  for (let i = 4; i < weeks.length; i++) {
+    const base = weeks.slice(i - 4, i).reduce((s, w) => s + w.v, 0) / 4, r = weeks[i].v / Math.max(1, base), dir = r >= 1.5 ? 'rise' : r <= 2 / 3 ? 'fall' : null;
+    if (!dir) continue; const last = turns[turns.length - 1];
+    if (last && last.dir === dir && last.end === i - 1) { last.end = i; last.peak = dir === 'rise' ? Math.max(last.peak, r) : Math.min(last.peak, r); } else turns.push({ dir, start: i, end: i, peak: r, base });
+  }
+  let vids = [];
+  if (o.videos) { const t = csv(fs.readFileSync(fileOf('videos'), 'utf8')), h = t[0].map(x => x.toLowerCase()), ti = h.findIndex(x => /title|content/.test(x)), pi = h.findIndex(x => /publish|date/.test(x)); if (ti >= 0 && pi >= 0) vids = t.slice(1).map(r => ({ t: r[ti], d: new Date(r[pi]) })).filter(x => !isNaN(x.d)); else console.log('(--videos needs a title and a published date column; skipped)'); }
+  console.log(`${days.length} days, ${weeks.length} whole weeks (${ymd(weeks[0].from)} to ${ymd(weeks[weeks.length - 1].to)}).`);
+  if (!turns.length) console.log('No turn: every week stayed within a third of the four before it. Steady, so change one thing and measure it (--log).');
+  for (const t of turns) {
+    const a = weeks[t.start], b = weeks[t.end], near = vids.filter(x => x.d <= a.to && x.d >= new Date(a.from - 10 * 864e5));
+    console.log(`${t.dir === 'rise' ? 'ROSE' : 'FELL'} ${ymd(a.from)}${t.end > t.start ? ' to ' + ymd(b.to) : ''}: ${f1(t.peak)}x the usual week (${Math.round(t.base)} views a week before it)` + (near.length ? `\n   published just before: ${near.map(x => x.t).join(' | ')}` : vids.length ? '\n   no video published in the 10 days before it: look outside (a trend, a search, a share, a change in the feed)' : ''));
+  }
+  const n = Math.min(8, weeks.length >> 1), now = weeks.slice(-n).reduce((s, w) => s + w.v, 0), then = weeks.slice(-2 * n, -n).reduce((s, w) => s + w.v, 0);
+  console.log(`Last ${n} weeks against the ${n} before: ${pct((now - then) / Math.max(1, then))}.`);
+  process.exit(0);
+}
 
 // ---- a table of videos
 if (o.read) {
