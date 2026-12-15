@@ -4,6 +4,10 @@
 
 Three rules come first. **Nothing posts, pays, logs in or changes an ad account**: the maker does those, after a yes given at the moment. **Brand pulls and competitor research read public pages only**, the ones the maker named or Meta's public Ad Library, never behind a sign-in. **A real person's face or voice goes in only with their written yes** on file.
 
+<!-- contents -->
+**Contents:** Pull the client's brand · One ad per car from a stock list · Variants that change one thing · Competitors' live ads · Reference to recipe · Ad copy that sells · Pick the winner · One look across every shot · A real face or voice, or a swapped product · Paid ads: read, plan, never run · Scheduling and other platforms · Shop listings · Carousels · App and software ads · Getting found · Testing Odysseus itself · Fewer tokens and safer tools · Also found · Built from
+<!-- /contents -->
+
 ## Pull the client's brand
 
 `node scripts/ads.mjs brand https://their-site.com <folder>` reads one public page the maker named and the site's own stylesheets (at most four, with a pause between): the accent, ink and base colours, the fonts, the logo and share picture. It writes `.agents/brand.md` as a draft, or `brand-site.md` beside the maker's own file, never over it. Then `brand.mjs approve` after the maker's yes. A sign-in, account or checkout page, a private address or a page that needs a login is refused.
