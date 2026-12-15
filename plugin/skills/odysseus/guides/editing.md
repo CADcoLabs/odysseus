@@ -141,6 +141,23 @@ From scenario-labs/skills (MIT). Pull the music bed out first. Find the cuts on 
 
 A straight cut is a transition. Most good videos use cuts and one or two kinds of transition, kept consistent: a dissolve for time passing, a fade to black between acts, one number card in a list, a whip pan between places in travel. A different spin, glitch or slide on every cut is the clearest sign of a template edit.
 
+**Every transition has its own sound.** A transition with no sound looks pasted on; the same whoosh under every one sounds like a template. Pick the sound from what the transition shows, start it a frame or two before the change and let it end as the new shot settles. `sounddesign.mjs spot` cues it from the shot's `transition` in order.json, and `sounddesign.mjs find` fetches a licensed one from Openverse.
+
+| Transition | Its sound |
+|---|---|
+| Grid swap (the frame splits into tiles that flip to the next shot) | quick phone typing or key clicks, one per tile |
+| Spiral unwind (a spiral wipes the frame) | one long swoosh that turns with the spiral |
+| Cursor swipe (an arrow drags the next shot in) | a mouse click, then a light slide |
+| Film erase (the frame wipes away like old film) | a camera shutter |
+| Light leak or lens flare | a soft shimmer or a riser |
+| Whip pan | a whoosh peaking on the cut |
+| Glitch | a short digital stutter |
+| Page turn or paper fold | a paper flip |
+| Zoom through (into an object, out into the next place) | an air rush, low end rising |
+| Dissolve, fade to black | none, or the music carries it |
+
+Keep one family per video: two or three of these, each with its one sound, used the same way every time.
+
 ## Signature edits
 
 Some tricks are made in the edit. Each has a full recipe (`node scripts/camera.mjs --shot <name>`, see "Signature shots" in `guides/camera.md`), and the edit agent's brief lists the ones the camera plan names:

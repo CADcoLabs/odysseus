@@ -929,6 +929,21 @@ spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', \`aevalsrc=\${e}:
   T('stock: the pick is logged beside its script line', () => /The harbour wakes before the town does\./.test(fs.readFileSync(path.join(pj, 'stock', 'picks.md'), 'utf8')));
   const t2 = st('take', pj, '2');
   T('stock: taking a non-commercial pick for a money-making film is refused', () => t2.code === 2 && /NC|non-commercial/i.test(t2.out));
+  // Openverse: sounds with their licences, found for each sound cue and bound with them
+  const boom = path.join(fx, 'boom.wav'); spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=0.3', '-f', 'lavfi', '-i', 'sine=f=90:d=0.5', '-filter_complex', '[0][1]concat=n=2:v=0:a=1', boom]);
+  const bu = 'file:///' + boom.replace(/\\/g, '/');
+  fs.writeFileSync(path.join(fx, 'openverse.json'), JSON.stringify({ results: [
+    { title: 'Door slam loud', creator: 'nc_person', license: 'by-nc', license_version: '3.0', foreign_landing_url: 'https://freesound.org/s/1', url: bu, duration: 900, provider: 'freesound' },
+    { title: 'Door slam heavy', creator: 'cc_person', license: 'cc0', license_version: '1.0', foreign_landing_url: 'https://freesound.org/s/2', url: bu, duration: 800, provider: 'freesound' }] }));
+  const ov = st('search', 'door slam', '--kind', 'audio', '--money', 'yes');
+  T('stock: a sound search goes to Openverse and shows licence, length and where it came from', () => ov.code === 0 && /Door slam heavy \(Openverse, freesound, 0\.8 s\)/.test(ov.out) && /CC0/.test(ov.out) && /CC BY-NC 3\.0[^\n]*\n[^\n]*STOP/.test(ov.out) && !/Harbour/.test(ov.out));
+  fs.writeFileSync(path.join(pj, 'spots.json'), JSON.stringify({ spots: [{ t: 1, kind: 'impact', name: 'door slam' }, { t: 3, kind: 'silence', name: 'hold' }] }));
+  const sd = (...a) => { const q = spawnSync(process.execPath, [S('sounddesign.mjs'), ...a], { encoding: 'utf8', env, cwd: root }); return { code: q.status, out: q.stdout + q.stderr } };
+  const f1 = sd('find', path.join(pj, 'spots.json'), '--project', pj, '--money', 'yes');
+  const lib = path.join(pj, 'assets', 'sounds', 'openverse'), cat = (() => { try { return JSON.parse(fs.readFileSync(path.join(lib, 'catalog.json'), 'utf8')) } catch { return { assets: [] } } })();
+  T('sound design: find takes the licensed Openverse sound for a cue (never the non-commercial one), saves it and writes its rights row', () => f1.code === 0 && cat.assets.length === 1 && /heavy/.test(cat.assets[0].id) && cat.assets[0].license.id === 'CC0' && /door-slam-heavy[^\n]*\| sound \|[^\n]*\| CC0 \|/.test(fs.readFileSync(path.join(pj, 'rights.md'), 'utf8')));
+  const b1 = sd('bind', path.join(pj, 'spots.json'), '--library', lib), sp = JSON.parse(fs.readFileSync(path.join(pj, 'spots.json'), 'utf8')).spots[0];
+  T('sound design: the found sound binds to its cue as final, with its licence', () => b1.code === 0 && sp.status === 'final' && sp.licence === 'CC0' && /door-slam-heavy/.test(sp.asset));
   run('stock: the rights sheet with the pick still passes its check', /./, S('rights.mjs'), '--check', path.join(pj, 'rights.md'));
 }
 { // diagrams as frames: a small spec to an editorial SVG, checked for overlaps, then built up node by node on the voice words

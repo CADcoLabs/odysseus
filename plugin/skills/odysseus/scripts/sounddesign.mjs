@@ -23,6 +23,11 @@
 //       the sound script, written before any sound is fetched: a bed per scene, then per cue its time, cause, place (near, far,
 //       behind a wall, on a phone), material, layer (place, contact, feeling or cut), priority (front, support, back) and the words
 //       said over it. Times read "pending alignment" until the real voice is lined up (--words).
+//   node scripts/sounddesign.mjs find spots.json --project <folder> [--money yes] [--n 4] [--only c03,c07]
+//       every cue with no file yet (never bound, or "no match") is searched on Openverse (openly licensed sounds from Freesound,
+//       Jamendo, ccMixter and more; no key). The first result that is licensed for this film (CC0 first, then the shortest that
+//       fits a hit) is saved to <project>/assets/sounds/openverse/ with a catalog.json, and its row goes on rights.md with the
+//       credit. Then bind --library <project>/assets/sounds/openverse binds them with their licences. Only the cue words leave the machine.
 //   node scripts/sounddesign.mjs bind spots.json --library <folder> [--limit 3] [--style B6] [--temp]
 //       finds each cue's file in a sound library: its catalog.json or audio-selection.json if it has one (the stickman kit's format),
 //       else the file names and folders. Scores tags x2, roles x4, category x1, +2 for the style; never a random file ("no match"
@@ -59,6 +64,8 @@ const KIND = [
 const kindOf = s => (KIND.find(([re]) => re.test(s)) || [null, 'hard'])[1];
 const ACTION = /\b(falls?|fell|hits?|drops?|slams?|lands?|crash\w*|punch\w*|kicks?|throws?|breaks?|smash\w*|sets? down|picks? up|opens?|closes?|grabs?|pours?|walks?|runs?|steps?|jumps?|knocks?|explod\w*|tears?|rips?|snaps?)\b/i;
 const FAST = /\b(whip|snap|crash zoom|quick zoom|fast (push|zoom|pan|move)|rush|swish)\b/i;
+// each transition's own sound (guides/editing.md, Transitions): the cue name find and bind search for
+export const TRANS_SOUND = [[/grid/i, 'phone typing clicks'], [/spiral/i, 'long swoosh'], [/cursor|mouse/i, 'mouse click'], [/film (erase|burn|wipe)|erase/i, 'camera shutter'], [/light leak|flare/i, 'shimmer riser'], [/whip/i, 'whoosh'], [/glitch/i, 'digital glitch stutter'], [/page|paper|fold/i, 'paper flip'], [/zoom (through|into|in)|push through/i, 'air rush']];
 const LAYERS = { impact: 'low thump under 150 Hz + mid body + high crack or click (three quiet layers, never one loud one)', whoosh: 'low air + mid swish + high hiss, swelling into the move', riser: 'a swell or the reversed first beat of the music, cut dead on the reveal' };
 const blank = v => !v || /^(filled|none|-|n\/a|\[.*\])$/i.test(String(v).trim());
 
@@ -74,6 +81,8 @@ if (cmd === 'spot') {
     if (!blank(place) && place !== lastPlace) add(lastPlace ? s.a - 0.5 : s.a, 'ambience', `the sound of ${place}, quiet, under the whole shot${lastPlace ? ' (starts 0.5 s before the cut)' : ''}`, lastPlace ? 'a pre-lap: the new place is heard before it is seen' : 'every place has a sound');
     lastPlace = place;
     if (FAST.test(s.move || '')) add(s.a - 0.35, 'whoosh', `into "${s.move}"`, 'a fast camera move: the whoosh starts 0.2-0.6 s before it');
+    const tr = s.transition || s.Transition, ts = tr && TRANS_SOUND.find(([re]) => re.test(tr));
+    if (ts) { const k = /whoosh|swoosh|rush/.test(ts[1]) ? 'whoosh' : 'hard'; add(s.a - 0.06, k, ts[1], `the "${tr}" transition has its own sound, starting just before the change`); spots[spots.length - 1].name = ts[1]; }
     s.pins.forEach((p, i) => {
       pan = panOf(p);
       const next = s.pins[i + 1], sound = p.Sound;
@@ -204,6 +213,35 @@ if (cmd === 'script') {
   const out = opt('out') || path.join(path.dirname(f), 'sound', 'script.md'); fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, md.join('\n') + '\n');
   const n = scenes.reduce((a, s) => a + s.cues.length, 0), unsure = scenes.reduce((a, s) => a + s.cues.filter(c => pick(MAT, c.ctx + ' ' + c.what) === 'say which').length, 0);
   console.log(`Wrote ${out}: ${scenes.length} scene(s), ${n} cue(s)${aligned ? '' : ', times pending alignment'}.${unsure ? ` ${unsure} cue(s) need their material said.` : ''}`);
+  process.exit(0);
+}
+
+if (cmd === 'find') {
+  const sj = argv[1], proj = opt('project'); if (!sj || !fs.existsSync(sj) || !proj) { console.log(usage); process.exit(1); }
+  const { search, savePreview, addRights } = await import('./stock.mjs');
+  const P = JSON.parse(fs.readFileSync(sj, 'utf8')), only = (opt('only') || '').split(',').filter(Boolean), money = opt('money') || (() => { try { return JSON.parse(fs.readFileSync(path.join(proj, 'project.json'), 'utf8')).money ? 'yes' : '' } catch { return '' } })();
+  const dir = path.join(proj, 'assets', 'sounds', 'openverse'); fs.mkdirSync(dir, { recursive: true });
+  const cf = path.join(dir, 'catalog.json'), cat = fs.existsSync(cf) ? JSON.parse(fs.readFileSync(cf, 'utf8')) : { assets: [] };
+  let got = 0, none = 0;
+  for (const [i, s] of P.spots.entries()) {
+    s.id = s.id || 'c' + String(i + 1).padStart(2, '0');
+    if (s.kind === 'silence' || s.kind === 'music' || (s.asset && !s.match) || (only.length && !only.includes(s.id))) continue;
+    const words = String(s.name || s.what || '').replace(/[^A-Za-z ]+/g, ' ').trim().split(/\s+/).slice(0, 5).join(' ');
+    if (!words) continue;
+    const r = await search(words, { kind: 'audio', n: opt('n') || 6, money });
+    const ok = r.list.filter(x => !x.stop), hit = /impact|hard|hit|whoosh/.test(s.kind || '');
+    ok.sort((a, b) => (b.licence === 'CC0') - (a.licence === 'CC0') || (hit ? (a.seconds || 99) - (b.seconds || 99) : 0));
+    const x = ok[0];
+    if (!x) { none++; console.log(`none      ${s.id}  "${words}": nothing licensed for this film${r.needs.length ? ' (' + r.needs.join('; ') + ')' : ''}`); continue; }
+    const base = s.id + '-' + (x.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'sound');
+    const file = await savePreview(x, dir, base, proj); if (!file) { none++; continue; }
+    addRights(proj, base, x);
+    const words2 = words.toLowerCase().split(' ');
+    cat.assets = cat.assets.filter(a => a.id !== base).concat({ id: base, path: path.basename(file), kind: 'sfx', tags: [...new Set([...words2, ...x.title.toLowerCase().match(/[a-z]{3,}/g) || []])], roles: [], category: s.kind || '', license: { id: x.licence, attribution_required: !/^(CC0|Public domain)$/.test(x.licence), attribution: `${x.title}, ${x.author}, ${x.licence}, ${x.via || x.source} (${x.page})` } });
+    got++; console.log(`found     ${s.id}  "${words}" -> ${x.title} (${x.licence}, ${x.author}${x.seconds ? ', ' + x.seconds + ' s' : ''})`);
+  }
+  fs.writeFileSync(cf, JSON.stringify(cat, null, 1));
+  console.log(`${got} sound(s) found on Openverse, ${none} cue(s) with nothing usable. Saved in ${dir} with their licences on rights.md.\nNext: node scripts/sounddesign.mjs bind ${sj} --library ${dir}`);
   process.exit(0);
 }
 
