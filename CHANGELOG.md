@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.112.0
+
+- **Hint text you can read.** The grey hint in the site's search and form boxes (`tools/site.css`, `docs/site.css`) was too faint on the cream page; it is now #6f5d49, above the 4.5:1 reading minimum. The search box hint on the Megamind graph page now has its own lighter grey instead of the browser's default, which was too faint on the black field.
+
 ## 3.111.0
 
 - **Real motion blur for code films.** `render.mjs --blur N` draws each frame N times across the shutter and blends them (`--shutter`, degrees, 180 by default, at most 360), the way a film camera smears fast motion. A block at 600 px/s measures about 95 px wide at 180° and 111 px at 360°, against 80 px sharp. `--blur` with `--hold` is refused (a held drawing has no motion), and `estimate.mjs --blur N` multiplies the time per frame. Ideas from ft-motion, flowith-agents-film and html-explainer.

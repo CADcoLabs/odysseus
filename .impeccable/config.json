@@ -6,5 +6,20 @@
       "maxChars": 8000
     }
   },
-  "buildPath": "comp"
+  "buildPath": "comp",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "low-contrast",
+        "value": "*",
+        "files": [
+          "plugin/skills/odysseus/scripts/megamind.html"
+        ],
+        "createdAt": "2026-12-15T17:34:48.743Z",
+        "reason": "checker pairs the input's black field with the bar; no black text exists (#eee on #000, #ddd on #1c1e24)"
+      }
+    ]
+  }
 }
