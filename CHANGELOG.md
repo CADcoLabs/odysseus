@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.116.0
+
+- **Fix raw footage in one call.** New `clipfix.mjs`: `steady` (hand shake), `deinterlace`, `denoise`, `straighten --deg` (zoomed to hide the corners), `bars` (finds and crops black bars), `blur --box x,y,w,h --from --to` (a face or plate for a span), `proxy` (never larger than the source) and `reverse`. Each writes a new file and leaves the source alone. Routed by `ways.mjs --ask` ("stabilise my shaky footage", "blur out the number plate"); guide section "Fix raw footage" in `guides/tools/ffmpeg.md`. Only the jobs kajisho5/ffmpeg-skill (MIT, ideas only) had that Odysseus did not; its cuts, joins, captions, loudness, sync and exports were already covered.
+
 ## 3.115.0
 
 - **A floor plan as a 3D house, walked through** (`room.mjs`, ideas from laanlabs/openPlan3D and viettranx/3dviz-pro-max, both MIT, our own code). A `plan.json` in metres becomes walls with thickness, doors and windows cut into them, floors, ceilings, simple furniture and plain light, filmed four ways: an eye-height walk that visits each room once with straight verticals, a dollhouse orbit with capped cut walls, a top view and a level corner shot. `room.mjs check` finds walls that miss or cross, openings that do not fit, a door that swings into the furniture and a walk through a wall, each with the fix; `room.mjs plan` writes a labelled 2D plan as SVG; `--interactive yes` adds a page to drag the walls and save the plan. `room.mjs example` starts from a furnished two-bedroom flat.
