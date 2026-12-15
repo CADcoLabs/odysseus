@@ -1,5 +1,11 @@
 # Changelog
 
+## UNRELEASED-ADS
+
+- **Ads for clients, end to end** (`guides/ads.md`, the whole ads theme: 102 finds). `ads.mjs brand` reads the client's brand (colours, fonts, logo) off one public page the maker names, never behind a sign-in, as a draft for `brand.mjs approve`. `ads.mjs catalog` makes one ad folder per row of a stock list (every car on a dealer's lot), the price and numbers as edit text, never drawn. `ads.mjs variants` refuses a variant that changes more than one thing. `ads.mjs library` gives Meta's public Ad Library link and a research sheet. `ads.mjs bracket` and `score` judge hooks in both orders, a flip counting as a tie. `ads.mjs swap` refuses a real person's face or voice without their yes in rights.md (the LoRA trainer's check).
+- **The paid side, read and planned, never run** (`adspend.mjs`): `audit` reads a Meta, Google or TikTok Ads export and says what to cut, what is tired and what to keep; `compare` says whether a variant really won or how many more views it needs; `plan` writes a dry-run campaign with the daily cap. It has no network code at all; a connector that can act on an account is opt-in, a yes per action.
+- **Around the ad** (`adsets.mjs`): a shop listing's picture set and a main-picture check (white edge, 85% fill, size), a carousel cut from a script in the brand colours, and which App Store or Google Play slot a screenshot or preview fits.
+
 ## 3.112.0
 
 - **Hint text you can read.** The grey hint in the site's search and form boxes (`tools/site.css`, `docs/site.css`) was too faint on the cream page; it is now #6f5d49, above the 4.5:1 reading minimum. The search box hint on the Megamind graph page now has its own lighter grey instead of the browser's default, which was too faint on the black field.

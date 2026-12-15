@@ -2471,5 +2471,10 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   q = read([w('bronzearrives', 0.4)], [w('STONEAGEENDS', 0.4)]); T('ocr: words read without their spaces are still the project\'s words', () => q.code === 0);
   q = read([w('bronzearrivesNDS', 0.4)]); T('ocr: joined junk is still refused', () => q.code === 2 && /bronzearrivesnds/.test(q.t));
 }
+run('ads: brand off a public page, sign-ins refused, stock-list ads, one-change variants, public Ad Library, two-order bracket, consent gate', /ads self-test: ok/, S('ads.mjs'), 'test');
+run('adspend: cut, tired, keep from an export, a real winner or not, a dry-run plan, no network in the code', /adspend self-test: ok/, S('adspend.mjs'), 'test');
+run('adsets: main picture on white checked, listing set, carousel cards, app-store slots', /adsets self-test: ok/, S('adsets.mjs'), 'test');
+run('routing: "make ads for every car in my dealer inventory" reaches clientads', /\[clientads\]/, S('ways.mjs'), '--ask', 'make ads for every car in my dealer inventory');
+refuse('ads: a person with no yes on file is refused', /no yes on file/, S('ads.mjs'), 'swap', root, '--person', 'Nobody Here');
 fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
