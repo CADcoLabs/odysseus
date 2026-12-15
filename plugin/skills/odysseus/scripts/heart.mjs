@@ -190,7 +190,7 @@ export async function make(list) {
   lines.push(cfg.model === MODEL ? `credit in the film: ${CREDIT}` : `model: ${cfg.model} (give it its own credit)`);
   if (cfg.sound && !cfg.live) lines.push(await renderSound(cfg, path.join(cfg.out, 'heart.wav')));
   const mp4 = posix(path.join(cfg.out, 'heart.mp4'));
-  lines.push(`render: node ${posix(path.relative(process.cwd(), here) || '.')}/render.mjs "${posix(file)}" "${mp4}" --fps ${cfg.fps} --shape ${cfg.w}x${cfg.h}`);
+  lines.push(`render: node "${posix(path.relative(process.cwd(), here) || '.')}/render.mjs" "${posix(file)}" "${mp4}" --fps ${cfg.fps} --shape ${cfg.w}x${cfg.h}`);
   if (cfg.sound && !cfg.live && fs.existsSync(path.join(cfg.out, 'heart.wav'))) lines.push(`then the sound: ffmpeg -i "${mp4}" -i "${posix(path.join(cfg.out, 'heart.wav'))}" -c:v copy -c:a aac -shortest "${posix(path.join(cfg.out, 'heart-sound.mp4'))}"`);
   return lines.join('\n');
 }
