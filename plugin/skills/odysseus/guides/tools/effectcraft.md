@@ -2,7 +2,7 @@
 
 **Use it for** titles, compositing, effects, 3D cameras over layers and a render queue, when the maker wants a project file they can open and adjust by hand afterwards (`.ecproj`), or is leaving After Effects. **Not for** a film Odysseus can draw as a page from t (the built-in route is lighter and fully checked), or a maker who wants nothing new installed. It is young: try it on a copy of the work first.
 
-**Licence and install.** Free and open source (Apache 2.0 or MIT), written in Rust, part of the ArtCraft suite (storytold). Installing it is the maker's call: the releases are on https://github.com/storytold/effectcraft/releases. `node scripts/advise.mjs` notices `effectcraft-cli` once it is on the PATH.
+**Licence and install.** Free and open source (Apache 2.0 or MIT), written in Rust, part of the ArtCraft suite (storytold). Installing it is the maker's call: the releases are on https://github.com/storytold/effectcraft/releases. `node scripts/advise.mjs` notices the effectcraft-cli program once it is on the PATH.
 
 **How Claude drives it.** Every action is an engine command with an id and JSON parameters, so an agent can do whatever a user can. Two ways in:
 - **MCP** (`effectcraft-cli mcp`): one session for a whole job. With the ArtCraft Launcher's "Let AI agents use Craft apps" switch on, edits go to the open window; otherwise `--headless`. Confine it to the project: `--automation-read-root <project>/assets` and `--automation-write-root <project>/make`.
