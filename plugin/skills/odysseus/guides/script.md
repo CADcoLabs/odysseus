@@ -273,6 +273,17 @@ Read your beats with "and then" between them. If that sounds right, the story is
 
 Most scripts need two or three: one for the hook's question, one for the headfake, one for the ending.
 
+### Story logic marks
+
+A story falls apart when its order is wrong, even if every line is good. Four more marks, each checked only when the script uses it (`script.mjs --check --story`):
+
+- **Nobody knows what they could not know yet.** `[LEARNS: mia / the code]` where she finds it out, `[USES: mia / the code]` where she acts on it. Acting on it first fails.
+- **No claim before its proof.** `[PROOF: x]` where the viewer sees it, `[CLAIM: x]` where it is said. Said before it is shown fails: show it, or drop the claim.
+- **The cause comes first.** `[EVENT: x]` where it happens, `[BECAUSE: x]` on what it causes. A cause shown after its effect, or never shown, fails. An event nothing follows from is flagged as leading nowhere: let something follow, or cut it.
+- **Every beat changes something.** Once any line has `[TURN: from > to]` (calm > afraid, locked > open), every beat (a block between blank lines) needs one. A beat that changes nothing fails: give it a turn, or cut it.
+
+Idea from raea's story check (Shane Murphy), written again for our marks.
+
 ### Story rules: the full list
 
 Every script, whatever its shape (triple hook, modern arc, a director's beats, a 15-second Short), goes through this list before it is handed in. **Always** rules hold for every script. **Pick** rules are tools: use the ones the story needs and say which in the notes. Rules marked *checked* are tested by `script.mjs --check`.

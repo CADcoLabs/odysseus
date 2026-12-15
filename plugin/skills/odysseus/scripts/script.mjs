@@ -4,7 +4,7 @@
 //   node scripts/script.mjs --method modern-arc --seconds 60 [--pace 2.5] [--no-hook]
 //   node scripts/script.mjs --director nolan --seconds 60     the director's own five beats after the hook (scripts/directors.json)
 //   node scripts/script.mjs --writer chekhov                  a writer's rules (scripts/crew.json); add to --check to run the measured ones
-//   node scripts/script.mjs --check script.txt --story     exit 2 while a story rule fails (Chekhov, bookend, info-dump, all-a-dream); used by the script stage and the watchdog
+//   node scripts/script.mjs --check script.txt --story     exit 2 while a story rule fails (Chekhov, story logic marks, bookend, info-dump, all-a-dream); used by the script stage and the watchdog
 //   node scripts/script.mjs --check script.txt --seconds 60 [--topic "word"] [--pace 2.5] [--raw raw.md]   raw.md = the maker's own notes or voice memo (default: raw.md beside the script)
 import './oops.js'; // plain-English errors
 import fs from 'node:fs';
@@ -188,6 +188,28 @@ else {
   if (loose.length) story(`Planted but never paid off: ${[...new Set(loose.map(p => p.key))].join(', ')}. Pay it off on a later line, or cut it.`);
   if (sudden.length) story(`Paid off but never planted earlier: ${[...new Set(sudden.map(q => q.key))].join(', ')}. Show it early, small, in passing.`);
   if (!loose.length && !sudden.length) ok(`${plants.length} set-up${plants.length === 1 ? "" : "s"}, all paid off on a later line.`);
+}
+// Story logic (guides/script.md, "Story logic marks"), each only when its marks are used. Idea from raea's story check (Shane Murphy), written again.
+{
+  const mk = kind => [...raw.matchAll(new RegExp(`\\[${kind}:\\s*([^\\]]+)\\]`, 'gi'))].map(m => ({ key: m[1].trim().toLowerCase().replace(/\s*\/\s*/g, ' / '), line: raw.slice(0, m.index).split('\n').length }));
+  const before = (list, x) => list.some(y => y.key === x.key && y.line <= x.line), names = l => [...new Set(l.map(x => x.key))].join(', ');
+  const learns = mk('LEARNS'), uses = mk('USES'), claims = mk('CLAIM'), proofs = mk('PROOF'), events = mk('EVENT'), causes = mk('BECAUSE'), turns = mk('TURN');
+  const early = uses.filter(u => !before(learns, u)); // a character acts on a fact they cannot know yet
+  if (early.length) story(`Acts on what they cannot know yet: ${names(early)}. Show them learn it ([LEARNS: who / fact]) on that line or before.`);
+  const bare = claims.filter(c => !before(proofs, c)); // a claim made before its proof is on screen
+  if (bare.length) story(`Claimed before it is shown: ${names(bare)}. Put the [PROOF] on that line or before, or drop the claim.`);
+  const ahead = causes.filter(c => events.some(e => e.key === c.key) && !before(events, c)), none = causes.filter(c => !events.some(e => e.key === c.key));
+  if (ahead.length) story(`The cause comes after what it causes: ${names(ahead)}. Show the [EVENT] first.`);
+  if (none.length) story(`A [BECAUSE] names an event never shown: ${names(none)}. Add the [EVENT: x], or name another.`);
+  const lastEvent = Math.max(0, ...events.map(e => e.line)), idle = events.filter(e => e.line < lastEvent && !causes.some(c => c.key === e.key && c.line >= e.line));
+  if (idle.length) warn(`Leads nowhere: nothing later happens [BECAUSE] of ${names(idle)}. Let something follow from it, or cut it.`);
+  if (turns.length) { // every beat (a block between blank lines) has to change something
+    let at = 0; const blocks = raw.split(/\r?\n\s*\r?\n/).map(b => { const s = at + 1; at += b.split('\n').length + 1; return { b, s }; }).filter(x => x.b.replace(/\[[^\]]*\]/g, '').trim());
+    const flat = blocks.filter(x => !/\[TURN:/i.test(x.b));
+    if (flat.length) story(`${flat.length} beat${flat.length > 1 ? 's change' : ' changes'} nothing (no [TURN: from > to]), the first at line ${flat[0].s}. Give it a turn, or cut it.`);
+  }
+  const used = [learns, uses, claims, proofs, events, causes, turns].some(l => l.length);
+  if (used && !early.length && !bare.length && !ahead.length && !none.length) ok('Story logic holds: no one acts on what they cannot know, no claim before its proof, every cause before its effect.');
 }
 // Open and close loops (guides/script.md, "Open and close loops"): every [OPEN: x] is closed later by a [CLOSE: x], and every
 // close but the last line's reopens something on the same or the next line, or the chain breaks and the viewer leaves there.

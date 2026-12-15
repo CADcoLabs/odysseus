@@ -302,7 +302,7 @@ From scenario-labs/skills (MIT). State the price before each paid generation.
 - **Voice tags:** each tool reads its own spelling ([whispers], <sigh>, (sighs)), and some read none. A wrong tag is spoken aloud. Never write "say this angrily" in the text. A tag is a request: listen to the take.
 - **Takes:** the same seed and settings give the same take; change the seed for a new one. At most two speakers per take.
 - **Video-to-sound tools:** the picture sets the timing. A music pass that keeps only speech also wipes the foley and the ambience. Make the effects and the music as separate tracks and mix them yourself.
-- **Dubbing** replaces the sound, not the lips. Give it the names that must not change.
+- **Dubbing** replaces the sound, not the lips. Give it the names that must not change. The free local way: `guides/dub.md`.
 - **Sample rate:** keep every file at 48 kHz. One master came out at 44.1 kHz, and a 192 kHz source made a 96 kHz one.
 - **Thunder arrives late.** Delay = distance ÷ 343 m/s: a strike 1.5 km away is heard 4.4 s after the flash, at 7.5 km 22 s after. Far thunder is quieter and duller: low-pass about 7 kHz at 1.5 km, falling to about 350 Hz by 9 km (7000 × e^(−(distance − 1500) ÷ 2500)). A flash is 1 to 4 pulses of 50 to 170 ms, 60 to 280 ms apart (the three-flashes-a-second rule still wins). In heavy rain, a strike every 9 to 31 s is plenty.
 - **Inside a car,** low-pass the whole outside world; rain on the roof and the engine are their own layer, unfiltered.

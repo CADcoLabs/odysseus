@@ -45,7 +45,7 @@ From scenario-labs/skills (MIT).
 
 ## UGC ad (an AI creator holding the product)
 
-A UGC ad looks like a person filmed on a phone talking about a product. Style: `ugc-ad`. With an AI presenter:
+A UGC ad looks like a person filmed on a phone talking about a product. Style: `ugc-ad`. The prompts, performance and screen references, the formats beyond the selfie and the fixes: `guides/ugc.md`. With an AI presenter:
 
 0. **The brief, from facts only:** the product, who it is for and in what moment, the verified features with where each is proved (product page, photos, a real demo), and one next step. Pick one everyday problem, one feature that can be shown, one action. Any fact not supplied is marked `[NEEDS FACT]`, never filled in.
 1. **Start from a format that already works.** Search the niche (skincare, a fitness app, a study app) in a library of viral UGC clips or the platform itself, sort by views, and pick one that hooks in the first two seconds; `ideas.mjs --formats` checks that the account behind it is steady. Write down four things: where they are (bed, car, kitchen, mirror), how the phone is held (selfie at arm's length, or propped up), what they hold and on which line they show it, and how the first line is built. Rebuild that structure with your presenter, product and words; never copy the video, its script or the person.

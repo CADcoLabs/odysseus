@@ -20,6 +20,7 @@ run('megamind: capture, tray till the yes, broken promise sent back, recall, lad
 // the Lab renders and studies a dozen clips (about 2 min alone), so it gets 10 min, not run()'s 4
 { const q = spawnSync(process.execPath, [S('lab.mjs'), 'test-self'], { cwd: root, encoding: 'utf8', timeout: 600000 }), t = q.stdout + q.stderr, ok = q.status === 0 && /lab self-test: ok/.test(t); if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', 'lab: ease-in read, grade, hit offset, wrong attempt exits 2, tray till the yes, layers, tool pick', ok ? '' : '\n' + t.slice(-800)) }
 }
+run('see: rolling captions merged, frame budget, pinned seconds, near-identical frames dropped, a real clip read', /see self-test: ok/, S('see.mjs'), 'test');
 run('humanize: every AI tell caught, clean lines pass, hook contrast and dialogue allowed', /humanize self-test: ok/, S('humanize.mjs'), 'test');
 { // the taste check: a blind critic's scores, each with a quoted line that must really be in the script
   const td = path.join(root, 'taste test'), sc = path.join(td, 'script.txt'), an = path.join(td, 'taste', 'answers.md');
@@ -177,6 +178,22 @@ refuse('a gate refuses a bare planned time', /no reason/, S('framegate.mjs'), 'a
 run('drawn film page', /wrote/, S('film.mjs'), 'warli', 'a film', '--draw', 'yes', '--seconds', '2');
 run('still sheet', /wrote/, S('render.mjs'), 'a film/film.html', 'sheet.jpg', '--still', '0.5,1', '--shape', '640x360');
 run('film', /wrote/, S('render.mjs'), 'a film/film.html', 'p.mp4', '--fps', '12', '--shape', '640x360');
+{ // real motion blur: a white block moving 50 px a frame; frame 6 sharp, then smeared by half a frame (180) and a whole frame (360)
+  const yes = (name, c, why = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', name, c ? '' : '\n' + why) };
+  fs.writeFileSync(path.join(root, 'fast.html'), `<!doctype html><body style="margin:0;background:#000"><canvas id=c width=640 height=360></canvas><script>const c=document.getElementById('c').getContext('2d');window.film={seconds:1,ready:Promise.resolve(),draw(t){c.fillStyle='#000';c.fillRect(0,0,640,360);c.fillStyle='#fff';c.fillRect(20+t*600,130,80,100)}}</script>`);
+  const row = f => { const q = spawnSync('ffmpeg', ['-v', 'error', '-i', path.join(root, f), '-vf', 'select=eq(n\\,6),format=gray', '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 26 }); const b = q.stdout || Buffer.alloc(0), w = b.length / 360; let grey = 0, lit = []; if (!w) return { grey: -1, from: -1, to: -1, n: 0 };
+    b.subarray(180 * w, 181 * w).forEach((v, i) => { if (v > 40 && v < 215) grey++; if (v > 40) lit.push(i); }); return { grey, from: lit[0], to: lit[lit.length - 1], n: +(((spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', path.join(root, f)], { encoding: 'utf8' }).stdout || '').match(/\d+/) || ['0'])[0]) }; };
+  const R = (o, ...x) => spawnSync(process.execPath, [S('render.mjs'), 'fast.html', o, '--fps', '12', '--shape', '640x360', ...x], { cwd: root, encoding: 'utf8', timeout: 240000 });
+  R('sharp.mp4'); R('blur180.mp4', '--blur', '8'); R('blur360.mp4', '--blur', '8', '--shutter', '360');
+  const a = row('sharp.mp4'), h = row('blur180.mp4'), f = row('blur360.mp4'), say = JSON.stringify({ a, h, f });
+  yes('motion blur: the film keeps its frame count (12 frames for 1 s at 12 fps, with or without --blur)', a.n === 12 && h.n === 12 && f.n === 12, say);
+  yes('motion blur: without --blur the moving block is sharp (no smeared pixels, 80 px wide at x 320)', a.grey < 4 && Math.abs(a.from - 320) <= 2 && Math.abs(a.to - 399) <= 2, say);
+  yes('motion blur: --blur 8 smears the block by about half a frame of travel (25 px), --shutter 360 by about a whole frame (50 px)', h.grey >= 20 && f.grey >= 1.6 * h.grey && Math.abs(h.to - h.from - 95) <= 8 && Math.abs(f.to - f.from - 111) <= 10, say);
+  yes('motion blur: the smear trails forward from where the block is at the frame\'s time, never ahead of it', h.from >= 318 && f.from >= 318, say);
+}
+refuse('motion blur: --blur with --hold is refused in one line', /held for several frames/, S('render.mjs'), 'fast.html', 'x.mp4', '--blur', '4', '--hold', '2');
+refuse('motion blur: a --blur that is not a whole number from 2 to 64 is refused', /whole number from 2 to 64/, S('render.mjs'), 'fast.html', 'x.mp4', '--blur', '500');
+refuse('motion blur: a shutter over 360 degrees is refused', /at most 360/, S('render.mjs'), 'fast.html', 'x.mp4', '--blur', '4', '--shutter', '720');
 run('sound', /wrote/, S('sound.mjs'), 'a film/film.html', 's.wav');
 run('finish', /wrote/, S('finish.mjs'), 'p.mp4', 'o.mp4', '--style', 'warli', '--audio', 's.wav', '--keepmotion', 'yes');
 run('review', /sound: yes/, S('review.mjs'), 'o.mp4');
@@ -600,7 +617,7 @@ refuse('missing film to review is refused in plain words', /not found|no file|ca
   const C = decodeURIComponent(new URL('./coverage.mjs', import.meta.url).pathname).replace(/^\/(\w:)/, '$1'), cf = path.join(root, 'coverage test.json'), seed = JSON.parse(fs.readFileSync(new URL('../data/coverage.json', import.meta.url), 'utf8'));
   const put = f => { const r = structuredClone(seed); f(r.rows); fs.writeFileSync(cf, JSON.stringify(r)); };
   const row = (o) => ({ repo: 'test/row', stars: 1, licence: 'MIT', tier: 'gap', theme: 'test', missing: 'x', status: 'built', abilities: [{ name: 'x', where: 'scripts/find.mjs' }], use: 'code', ...o });
-  put(() => {}); run('coverage: the seed is valid and every find is counted', /2462 finds: \d+ open/, C, '--file', cf, '--skill', skill);
+  put(() => {}); run('coverage: the seed is valid and every find is counted', /2464 finds: \d+ open/, C, '--file', cf, '--skill', skill);
   refuse('coverage: summit mode fails while finds are open', /open/, C, '--file', cf, '--skill', skill, '--summit');
   put(r => r.push(row({ abilities: [{ name: 'x', where: 'scripts/nope.mjs' }] }))); refuse('coverage: a built find pointing at a missing file fails', /nope\.mjs/, C, '--file', cf, '--skill', skill);
   put(r => r.push(row({ abilities: [{ name: 'x', where: 'guides/models.md#No Such Heading' }] }))); refuse('coverage: a built find pointing at a missing guide heading fails', /No Such Heading/, C, '--file', cf, '--skill', skill);
@@ -1658,6 +1675,18 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
     T('diagram hand: the flat default is unchanged byte for byte', crypto.createHash('sha1').update(fl).digest('hex') === '4750c3f5b1e352bbe0ad8a408e44105a50f53271'); }
   run('diagram test: its own self test passes', /passed/, S('diagram.mjs'), 'test');
 }
+{ // the ideas from raea: a code film drawn from t alone, and the story logic marks
+  const Q = path.join(root, 'raea'); fs.mkdirSync(Q, { recursive: true }); const T = (n, f) => { let ok = false; try { ok = !!f() } catch (e) { console.log(String(e.message)) } if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + n) };
+  T('purecheck: a pure film passes and a film that keeps state is refused', () => spawnSync(process.execPath, [S('purecheck.mjs'), 'test'], { encoding: 'utf8' }).stdout.includes('ok'));
+  const sc = (name, text) => { fs.writeFileSync(path.join(Q, name), text); return spawnSync(process.execPath, [S('script.mjs'), '--check', path.join(Q, name), '--story'], { encoding: 'utf8' }); };
+  const bad1 = sc('bad.txt', 'HEAR: She opens the safe. [USES: mia / the code] [TURN: shut > open]\nHEAR: Best lock ever. [CLAIM: best]\n\nHEAR: The alarm rings. [BECAUSE: trip]\n\nHEAR: He trips. [EVENT: trip] [TURN: calm > loud]\nHEAR: She reads the code. [LEARNS: mia / the code]\n');
+  T('story logic: acting before learning, a claim before proof, a late cause and a flat beat each fail', () => bad1.status === 2 && ['Acts on what they cannot know', 'Claimed before it is shown', 'cause comes after', 'changes nothing'].every(k => bad1.stdout.includes(k)));
+  const good1 = sc('good.txt', 'HEAR: She reads the code. [LEARNS: mia / the code] [PROOF: best] [TURN: stuck > hopeful]\nHEAR: He trips. [EVENT: trip]\n\nHEAR: Best lock ever, and it rings. [CLAIM: best] [BECAUSE: trip] [TURN: calm > loud]\nHEAR: She opens the safe. [USES: mia / the code]\n');
+  { const rr = spawnSync(process.execPath, [S('rea.mjs'), 'test'], { encoding: 'utf8', timeout: 600000 }); if (!String(rr.stdout).includes('ok')) console.log('rea test said: ' + String(rr.stdout).slice(-300) + ' | ' + String(rr.stderr).slice(-600) + ' | ' + (rr.error || rr.status));
+  T('rea: the card is read, the package is bundled with its licence, and a real run finds a cut', () => String(rr.stdout).includes('ok')); }
+  T('cutout: the model fits the job, and a real cut keeps the subject when rembg is here', () => spawnSync(process.execPath, [S('cutout.mjs'), 'test'], { encoding: 'utf8', timeout: 600000 }).stdout.includes('ok'));
+  T('story logic: a script in the right order passes', () => good1.stdout.includes('Story logic holds') && !/Acts on|Claimed before|cause comes|changes nothing/.test(good1.stdout));
+}
 { // what the six installed skills added: the cleared library, effects against the voice, music slid to the cuts, a cut list made
   const X = path.join(root, 'six'); fs.mkdirSync(X, { recursive: true }); const x = f => path.join(X, f), ff = (...a) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...a]), T = (n, f) => { let ok = false; try { ok = !!f() } catch (e) { console.log(String(e.message)) } if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + n) };
   const lib = path.join(skill, 'vendor', 'sound-effects'), C = JSON.parse(fs.readFileSync(path.join(lib, 'catalog.json'), 'utf8')).assets;
@@ -2438,6 +2467,42 @@ refuse('kingdom: a bad seed is refused', /^kingdom: --seed must be 1 to 40 lette
   refuse('flock: a count that is not a whole number is refused in one line', /^[^\n]*count[^\n]*\n?$/, F, 'make', 'fish', '--out', path.join(fd, 'x'), '--count', '12.5');
   refuse('flock: an unknown flag is refused in one line', /^[^\n]*--speed[^\n]*\n?$/, F, 'make', 'fish', '--out', path.join(fd, 'x'), '--speed', '3');
   run('flock: self-check passes (same seed, seek back, separation floor, order, one group, fish split and rejoin)', /flock self-test: \d+ passed/, F, 'test');
+}
+{ // dubbing on the maker's machine: voice, fit, join, cover, batch; a tone stands in for the voice model
+  const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+  const D = path.join(root, 'dub'), U = S('dub.mjs'), env = (cmd, more = {}) => ({ ...process.env, ODYSSEUS_VOICE_CMD: cmd ? JSON.stringify(cmd) : '', ...more }); fs.mkdirSync(D, { recursive: true });
+  const go = (e, ...a) => { const q = spawnSync(process.execPath, [U, ...a], { cwd: D, encoding: 'utf8', timeout: 240000, env: e }); return { code: q.status, t: q.stdout + q.stderr } };
+  fs.writeFileSync(path.join(D, 'say.mjs'), "import{spawnSync}from'node:child_process';import fs from'node:fs';const[,,t,o,ref]=process.argv,w=fs.readFileSync(t,'utf8').split(/\\s+/).length;fs.appendFileSync('said.log',w+' '+(ref||'')+'\\n');spawnSync('ffmpeg',['-v','error','-y','-f','lavfi','-i','sine=f=1200:d='+(w*0.3),'-af','adelay=400,apad=pad_dur=0.5',o])");
+  const E = env([process.execPath, 'say.mjs', '{textfile}', '{out}', '{ref}']), srt = (...l) => l.map(([a, b, t], i) => `${i + 1}\n00:00:0${a},000 --> 00:00:0${b},000\n${t}`).join('\n\n') + '\n';
+  fs.writeFileSync(path.join(D, 'w.es.srt'), srt([1, 2, 'uno dos tres cuatro'], [4, 5, 'cinco seis']));
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0x203040:s=320x568:r=10:d=8', '-f', 'lavfi', '-i', 'sine=f=200:d=8', '-af', 'volume=0.3', '-shortest', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', 'film.mp4'], { cwd: D });
+  spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'sine=f=200:d=8', '-af', 'volume=0.3', 'bed.wav'], { cwd: D });
+  run('dub: self-test', /dub self-test: ok/, U, 'test');
+  let q = go(E, 'voice', 'w.es.srt'); T('dub: every line voiced, its quiet edges cut off, a review page written', () => { const b = JSON.parse(fs.readFileSync(path.join(D, 'w.es.dub', 'takes.json'))); return q.code === 0 && /2 lines voiced/.test(q.t) && Math.abs(b.lines[1].takes[0].seconds - 1.2) < 0.15 && fs.existsSync(path.join(D, 'w.es.dub', 'review.html')) });
+  q = go(E, 'voice', 'w.es.srt'); T('dub: nothing is voiced twice', () => /0 lines voiced, 2 kept/.test(q.t));
+  q = go(E, 'voice', 'w.es.srt', '--only', '2'); T('dub: one line said again keeps both takes', () => /1 line voiced, 1 kept/.test(q.t) && JSON.parse(fs.readFileSync(path.join(D, 'w.es.dub', 'takes.json'))).lines[2].takes.length === 2);
+  q = go(E, 'pick', 'w.es.dub', '2=1'); T('dub: an earlier take can be picked', () => q.code === 0 && JSON.parse(fs.readFileSync(path.join(D, 'w.es.dub', 'takes.json'))).lines[2].pick === 1);
+  q = go(E, 'join', 'film.mp4', 'w.es.srt', '--clips', 'w.es.dub', '--bed', 'bed.wav', '--keep', 'yes'); T('dub: joined to the film at -14 LUFS, the original kept as track 2', () => q.code === 0 && /8\.0 s, -1[345]/.test(q.t) && spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'a', '-show_entries', 'stream=index', '-of', 'csv=p=0', 'film.es.mp4'], { cwd: D, encoding: 'utf8' }).stdout.trim().split(/\s+/).length === 2);
+  const loud = (a, b) => Number(/mean_volume: (-?[\d.]+)/.exec(spawnSync('ffmpeg', ['-hide_banner', '-ss', String(a), '-t', String(b - a), '-i', 'film.es.voice.wav', '-af', 'volumedetect', '-f', 'null', '-'], { cwd: D, encoding: 'utf8' }).stderr)[1]);
+  T('dub: each line is heard on its own time and the gaps are silent', () => loud(1.1, 2) > -40 && loud(4.1, 4.5) > -40 && loud(0, 0.9) < -60 && loud(2.6, 3.9) < -60);
+  q = go(E, 'join', 'film.mp4', 'w.es.srt', '--clips', 'w.es.dub'); T('dub: what goes under the voice must be chosen', () => q.code && /--bed[\s\S]*--split[\s\S]*--over/.test(q.t) && !/\n\s+at /.test(q.t));
+  q = go(E, 'join', 'film.mp4', 'w.es.srt', '--clips', 'w.es.dub', '--bed', 'bed.wav', '--out', 'film.mp4'); T('dub: the film itself is never overwritten', () => q.code && /own name/.test(q.t));
+  fs.writeFileSync(path.join(D, 'w.es.srt'), srt([1, 2, 'otras palabras nuevas'], [4, 5, 'cinco seis'])); q = go(E, 'join', 'film.mp4', 'w.es.srt', '--clips', 'w.es.dub', '--bed', 'bed.wav'); T('dub: a clip of the old words is not used after the words change', () => q.code && /line 1 was voiced/.test(q.t));
+  q = go(E, 'voice', 'w.es.srt'); T('dub: only the changed line is voiced again', () => /1 line voiced, 1 kept/.test(q.t));
+  fs.writeFileSync(path.join(D, 'long.es.srt'), srt([1, 2, 'una frase con muchas más palabras de las que caben aquí ahora mismo de verdad'], [4, 5, 'fin'])); q = go(E, 'voice', 'long.es.srt'); T('dub: a line too long for its time is refused with how much to cut', () => q.code === 2 && /line 1: \d+% too long[\s\S]*cut about \d+ of its words/.test(q.t));
+  fs.writeFileSync(path.join(D, 'ana.wav'), 'x'); fs.writeFileSync(path.join(D, 'v.json'), JSON.stringify({ Ana: { ref: 'ana.wav', lines: '1' } })); q = go(E, 'voice', 'w.es.srt', '--voices', 'v.json'); T('dub: no voice is copied without its owner\'s yes on file', () => q.code && /Ana[\s\S]*consent/.test(q.t));
+  fs.writeFileSync(path.join(D, 'v.json'), JSON.stringify({ Ana: { ref: 'ana.wav', lines: '1', consent: 'Ana, by message, 2 May' } })); q = go(E, 'voice', 'w.es.srt', '--voices', 'v.json'); T('dub: with the yes, only that person\'s line uses the sample', () => q.code === 0 && /1 line voiced, 1 kept/.test(q.t) && /ana\.wav/.test(fs.readFileSync(path.join(D, 'said.log'), 'utf8').trim().split('\n').pop()));
+  fs.writeFileSync(path.join(D, 'w.xx.srt'), srt([1, 2, 'uno'])); q = go(env(null), 'voice', 'w.xx.srt'); T('dub: no voice for a language is a plain refusal', () => q.code && /no xx voice|could not start|No voice/.test(q.t) && !/\n\s+at /.test(q.t));
+  fs.writeFileSync(path.join(D, 'r.json'), JSON.stringify({ clips: { 'film.mp4': { fps: 1, frames_: [0, 1, 2, 3, 4, 5, 6, 7].map(i => ({ frame: `f000${i + 1}.jpg`, words: i === 3 ? [{ text: 'old words', conf: 0.9, box: [0.2, 0.75, 0.8, 0.8] }] : [] })) } } }));
+  q = go(E, 'cover', 'film.mp4', '--ocr', 'r.json', '--how', 'fill', '--colour', 'ffffff'); const px = t => spawnSync('ffmpeg', ['-v', 'error', '-ss', String(t), '-i', 'film.clean.mp4', '-frames:v', '1', '-vf', 'crop=2:2:160:440', '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { cwd: D }).stdout[0];
+  T('dub: old captions covered only while they are there', () => q.code === 0 && px(3) > 200 && px(0.5) < 120 && px(6) < 120);
+  fs.writeFileSync(path.join(D, 'jobs.csv'), 'film,srt,bed,voices,out\nfilm.mp4,w.es.srt,bed.wav,v.json,one.mp4\nfilm.mp4,long.es.srt,bed.wav,,two.mp4\n'); q = go(E, 'batch', 'jobs.csv'); T('dub: a list of jobs goes through, a bad row stops only itself', () => q.code === 2 && /done\s+row 1/.test(q.t) && /STOPPED row 2/.test(q.t) && fs.existsSync(path.join(D, 'one.mp4')) && !fs.existsSync(path.join(D, 'two.mp4')));
+  // words on words, on saved readings: no model needed
+  const O = S('ocr.mjs'), w = (text, y, conf = 0.95) => ({ text, conf, box: [0.2, y, 0.8, y + 0.04] }), read = (...fr) => { fs.writeFileSync(path.join(D, 'o.json'), JSON.stringify({ clips: { 'a.mp4': { fps: 8, frames_: fr.map((words, i) => ({ frame: `f${String(i + 1).padStart(4, '0')}.jpg`, words })) } } })); fs.writeFileSync(path.join(D, 'k.txt'), 'stone age ends bronze arrives kings ships'); const r = spawnSync(process.execPath, [O, 'o.json', '--words', 'k.txt', '--overlap'], { cwd: D, encoding: 'utf8' }); return { code: r.status, t: r.stdout + r.stderr } };
+  q = read([w('STONE AGE ENDS', 0.4), w('bronze arrives', 0.5)], [w('STONE AGE ENDS', 0.4), w('bronze arrives', 0.45)], []); T('ocr: a label sliding onto another is refused even when neither can be read any more', () => q.code === 2 && /on top of other words[\s\S]*0\.3 s/.test(q.t));
+  q = read([w('STONE AGE ENDS', 0.4), w('bronze arrives', 0.43)], [w('STONE AGE ENDS', 0.4), w('bronze arrives', 0.43)], [w('kings', 0.4), w('ships', 0.43)], []); T('ocr: tight two-line captions that change or go at a cut are fine', () => q.code === 0);
+  q = read([w('bronzearrives', 0.4)], [w('STONEAGEENDS', 0.4)]); T('ocr: words read without their spaces are still the project\'s words', () => q.code === 0);
+  q = read([w('bronzearrivesNDS', 0.4)]); T('ocr: joined junk is still refused', () => q.code === 2 && /bronzearrivesnds/.test(q.t));
 }
 fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
 console.log(bad ? bad + ' failed' : 'all passed'); process.exit(bad ? 1 : 0);
