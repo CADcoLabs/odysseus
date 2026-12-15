@@ -45,7 +45,10 @@ const MOVES = [/\bpan(s|ning)?\b/, /\btilt(s|ing)?\b/, /\bpush(es|ing)? in\b|\bd
 const REAL_END = 'Real unedited photo, plain light, ordinary colours, mild noise. Fills the entire frame edge to edge, no border.';
 function lintStill(p) {
   const w = [], t = ' ' + p.toLowerCase() + ' ';
-  const gear = (t.match(/\b(phone|smartphone|iphone|camera|tripod|selfie|gimbal|ring light|lens)\b/g) || []); if (gear.length) w.push(`names the filming gear (${[...new Set(gear)].join(', ')}): image models draw it into the picture. Describe what is seen, not what films it.`);
+  // the five camera fields the maker asked for in every picture prompt; a focal length like "35mm" names the lens without drawing one
+  const fields = { 'lens (say 35mm or 85mm)': /\b\d{2,3}\s?mm\b|wide.angle|telephoto|macro/, light: /\b(light|lit|bulb|window|overcast|daylight|sun|lamp|tungsten|fluorescent)\b/, 'film stock (Kodak Portra 400, Fuji, or a digital sensor)': /\b(kodak|portra|ektar|ektachrome|fuji\w*|cinestill|ilford|tri-x|hp5|vision3|film stock|sensor|iso \d+)\b/, 'digital or film': /\b(digital|on film|film photo|analog|35mm film|16mm|super 8)\b/, 'aspect ratio (9:16)': /\b\d{1,2}:\d{1,2}\b|\b\d\.\d{1,2}:1\b/ };
+  const miss = Object.keys(fields).filter(k => !fields[k].test(t)); if (miss.length) w.push(`camera fields missing: ${miss.join(', ')}. Every picture prompt names the lens, the light, the film stock, digital or film, and the aspect ratio.`);
+  const gear = (t.match(/\b(phone|smartphone|iphone|camera|tripod|selfie|gimbal|ring light)\b/g) || []); if (gear.length) w.push(`names the filming gear (${[...new Set(gear)].join(', ')}): image models draw it into the picture. Describe what is seen, not what films it.`);
   const h = HYPE.filter(x => t.includes(' ' + x + ' ') || t.includes(' ' + x + ',') || t.includes(' ' + x + '.')); if (h.length) w.push(`hype words (${h.join(', ')}): they pull the still toward the glossy AI average.`);
   if (/golden (hour|light|glow)|cinematic light|volumetric|god rays|teal and orange|bokeh|moody light/.test(t)) w.push('movie light (golden glow, volumetric, bokeh): a real job is lit by a ceiling bulb, an overcast window or a work light.');
   if (/\b(posing|poses|smiling at|looks? at the viewer|looking at the camera|model pose)\b/.test(t)) w.push('posing or looking at the viewer: the person works, with a focused or tired face.');

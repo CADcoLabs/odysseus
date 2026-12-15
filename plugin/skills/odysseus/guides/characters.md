@@ -44,7 +44,7 @@ Make it once and save it in the project folder (`assets/characters/<name>/`). Ev
 - **Main characters get a second sheet**, the face at three-quarter and in profile, on the same grey in the same light. Keep it separate: two clean sheets beat one crowded one. Side characters need only sheet 1.
 - **Expressions only when the story needs them.** Write "none" in the Expressions line and `cast.mjs check` stops asking for the sheet.
 - **Every place that recurs gets a sheet too** (`cast.mjs new <project> "Kitchen" --role place`): a wide view, the reverse view and the details (fixtures, the window, where each prop lives), so a new angle still reads as the same room.
-- **Every sheet prompt names the camera**: lens, light, film stock, digital or film, and aspect ratio (`make.mjs --lint` refuses a picture or motion prompt without them).
+- **Every sheet prompt names the camera**: lens, light, film stock, digital or film, and aspect ratio (every prompt `find.mjs` writes carries a CAMERA line, fitted to the style: a drawn style says its medium is neither film nor render; `make.mjs --lint --still` refuses a still prompt without them).
 , 58, broad and short, weathered brown skin, square jaw, grey hair in a low knot, round steel glasses, navy wool coat over an orange knitted jumper, black rubber boots."*
 A weak card: *"an old woman with a kind face in warm clothes"*. Every word is a blank the model fills differently each time.
 

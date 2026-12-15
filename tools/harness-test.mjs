@@ -1077,6 +1077,10 @@ spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', \`aevalsrc=\${e}:
     const w = cs('check', P); T('cast: a sheet on white is refused (white kills the light)', () => w.status === 2 && /on white/.test(w.stdout));
     fs.rmSync(path.join(M, 'sheet.png')); pic(path.join(M, 'front.png'), '0x707070');
     T('cast: an older project with front.png still passes', () => cs('check', P).status === 0);
+    const lintS = p => spawnSync(process.execPath, [S('make.mjs'), '--lint', p, '--still'], { encoding: 'utf8' }), END = 'Real unedited photo, plain light, ordinary colours, mild noise. Fills the entire frame edge to edge, no border.';
+    T('camera fields: a still prompt without lens, film stock, digital or film and aspect ratio is refused; with them it passes', () => /camera fields missing/.test(lintS('A woman sands a wall in a garage. ' + END).stdout) && lintS('A woman sands a wall in a garage, 35mm, overcast window light, Kodak Portra 400, digital, 9:16. ' + END).status === 0);
+    const fp = (s, ...a) => spawnSync(process.execPath, [S('find.mjs'), '--prompt', s, '--subject', 'a lighthouse keeper', '--shape', '9:16', ...a], { encoding: 'utf8' }).stdout;
+    T('camera fields: every picture prompt names lens, light, film stock, digital or film and the ratio, fitted to the style', () => ['watercolor', 'polaroid', 'low-poly'].every(s => [fp(s), fp(s, '--short', 'yes')].every(x => /Lens: [^.]*35mm/.test(x) && /Light: /.test(x) && /Film stock: /.test(x) && /Digital or film: /.test(x) && /Aspect ratio: 9:16/.test(x))) && /Film stock: Polaroid/.test(fp('polaroid')) && /digital render/.test(fp('low-poly')));
   }
   // Proton particles (vendor/proton): the same picture for the same t, in order or cold
   {

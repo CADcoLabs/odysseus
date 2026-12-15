@@ -6,7 +6,7 @@
 // node find.mjs --director list      node find.mjs --director nolan      directors who decide story, camera, cuts and sound
 import './oops.js'; // plain-English errors
 import fs from 'fs';
-import { detail, video, mix, MAKER } from './plan.js';
+import { detail, video, mix, MAKER, cameraLine } from './plan.js';
 import { search } from './search.js';
 import { withBrain, exists } from './brain-store.js';
 const SITE = 'https://shihaanhussain.github.io/odysseus/';
@@ -52,7 +52,7 @@ if (director && !slug) {
   const o = get(slug);
   if (!director && o.section === 'Direction') director = DIR.find(d => 'Directed like ' + d.name === o.name) || null;
   if (vid) { if (!subject) { console.error('Add --subject "what the video is about".'); process.exit(1) } console.log(video(o, plans(), subject, { seconds, shape, director })) }
-  else if (short) console.log(subject ? mine(o, subject) : o.prompt);
+  else if (short) console.log(subject ? mine(o, subject).replace(/\b16:9\b/g, shape || '16:9') + ' ' + cameraLine(o, shape || '16:9') : o.prompt);
   else { const u = subject || 'the user\'s subject', d = blend ? mix(o, get(blend), plans(), u, shape) : detail(o, plans(), u, shape, director); console.log(d.prompt + '\n\nNEGATIVE: ' + d.negative + '\n\n' + MAKER) }
 } else if (like) {
   const o = get(like), near = S.filter(x => x !== o && x.section === o.section && x.group === o.group), far = search(S, o.look, N, 30).map(h => h.o).filter(x => x !== o && !near.includes(x));
