@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.111.0
+
+- **Real motion blur for code films.** `render.mjs --blur N` draws each frame N times across the shutter and blends them (`--shutter`, degrees, 180 by default, at most 360), the way a film camera smears fast motion. A block at 600 px/s measures about 95 px wide at 180° and 111 px at 360°, against 80 px sharp. `--blur` with `--hold` is refused (a held drawing has no motion), and `estimate.mjs --blur N` multiplies the time per frame. Ideas from ft-motion, flowith-agents-film and html-explainer.
+- **A ping when a long render ends.** `watch.mjs --ping <address>` (or `ODYSSEUS_PING`) posts one line (finished, not started, or stopped, with the time it took) to an ntfy-style address. Only http and https; a failed ping is logged and never changes the job's result. Idea from ntfy-me-mcp.
+
 ## 3.110.0
 
 - **The advisor no longer offers Real-ESRGAN to speed up renders** (it was tried and rejected: slower than rendering, painted faces waxy); it is offered for enlarging a small picture, as `guides/clean.md` already said.
