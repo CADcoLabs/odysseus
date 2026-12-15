@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.114.0
+
+- **Hand any cut to a real editor (the editors theme, all 112 finds).** `handoff.mjs --format mlt` writes a Shotcut timeline (shots on V1, the mix on A1, full paths); `--format opencut` gives OpenCut a numbered media folder and `cut.txt`. New guide `guides/tools/editors.md`: which editor and how the cut gets there, CapCut drafts through capcut-cli (download and uploads only with the maker's yes), Resolve live control, Premiere, After Effects, Photoshop, Illustrator, Photopea and Final Cut as optional plug-ins with guards, free still editors, notes, agent traces, and one-line routes for the finds that belong to other stages. Reframing, punch-ins and angles point at `multicam.mjs`; notes pinned to frames at `notes.mjs`. Ideas from OpenCut (MIT), shotcut-mcp, capcut-cli and many others, credited in the guide.
+- **Trim and join without losing quality.** `lossless.mjs trim` copies instead of re-encoding; a cut that is not on a keyframe is said plainly, with the keyframes either side (`--snap after` for the later one); `join` refuses clips that differ and names the difference; keyframes count from the file's own start time, so camcorder .ts and .mts files cut where asked. Ideas from mifi/lossless-cut (GPL-2.0, our own code).
+- **A vlog from raw clips with no script.** `footage.mjs vlog <folder> --seconds 45` takes the steadiest, sharpest seconds of each logged clip in shooting order and leaves the weakest out to fit, with `--edl`. Idea from znyupup/ai-video-editing-skill (MIT).
+- Four new routes in `ways.mjs --ask` (Shotcut, CapCut, the maker's own app, vlog) that leave everyday phrases alone. The harness counts coverage rows from the file instead of a fixed number.
+
 ## 3.113.0
 
 - **Characters that talk** (45 finds from the gap report). New guide `guides/talking-characters.md`: pick the face, then one road from the voice to the film. Ask in plain words ("make my cartoon character talk") and `ways.mjs --ask` or `kit.mjs find` names the tool.

@@ -86,7 +86,8 @@ run('scroll plan: time words left out of the searches', /searches: +blender anim
   refuse('supers --check: one every half second is too dense', /one every 0\.\d s/, S('multicam.mjs'), 'supers', '--check', 'mc dense.json', '--words', 'mc pills.json');
   run('lookbook check: 15 cuts on the 120 BPM grid sum to exactly 10.00 s', /15 hard cuts[\s\S]*10\.00 s in all/, S('lookbook.mjs'), 'check');
   refuse('lookbook fits: a carried bag does not fit', /does not fit/, S('lookbook.mjs'), 'fits', 'mini', 'crossbody', 'bag');
-  for (const [q, id] of [['make my talking head look multicam', 'multicam'], ['add kinetic text', 'supers'], ['collage reel from my video', 'collage'], ['lookbook ad from this product photo', 'lookbook']]) run(`routing: "${q}" reaches ${id}`, new RegExp(`\\[${id}\\]`), S('ways.mjs'), '--ask', q);
+  for (const [q, id] of [['make my talking head look multicam', 'multicam'], ['add kinetic text', 'supers'], ['collage reel from my video', 'collage'], ['lookbook ad from this product photo', 'lookbook'], ['trim the start off without losing quality', 'lossless'], ['let me edit it by hand in OpenCut', 'opencut'], ['open the cut in Shotcut', 'shotcut'], ['make it a CapCut draft', 'capcut'], ['I finish in Premiere', 'appplugin'], ['a vlog from my raw clips', 'vlog']]) run(`routing: "${q}" reaches ${id}`, new RegExp(`\\[${id}\\]`), S('ways.mjs'), '--ask', q);
+  for (const q of ['schedule a YouTube premiere', 'each shot cut lands on the beat', 'without losing the viewer', 'no voiceover, music only', 'CapCut style captions']) run(`routing: "${q}" reaches no editor route`, /No named method/, S('ways.mjs'), '--ask', q);
   { const { methodsFor } = await import(new URL('../plugin/skills/odysseus/scripts/ways.mjs', import.meta.url)); for (const [q, w] of [['make a photo of my grandma speak','photo-talk'],['talking avatar from my photo','photo-talk'],['make the lips match new audio','relip'],['change what he says in this video','relip'],['dub my clip into Spanish','relip'],['put new words on my video clip','relip'],['use my face to control a character','face-drive'],['green screen me over a map','presenter'],['add a BSL signer to my film','signer'],['mouth movements for my blender character','talker'],['make my cartoon character talk','talker'],['a vtuber host','talker'],['make my talking head look multicam','multicam'],['new line of sneakers video',''],['change the background line in my clip',''],['replace the voice in my video with music',''],['a host of problems people talk about',''],['a photo of a mountain',''],['a video about sign painting',''],['trim my clip','']]) { const g = methodsFor(q).map(m => m.id).join('+'); if (g !== w) bad++; console.log((g === w ? 'ok  ' : 'FAIL') + ` routing: "${q}" reaches ${w || 'no method'}` + (g === w ? '' : ', got ' + (g || 'nothing'))) } }
 }
 run('loops: due in the maker\'s timezone, breaker, cadence floor, clean stop, held credit and post steps, finish', /loops self-test: ok/, S('loops.mjs'), '--test');
@@ -748,7 +749,7 @@ spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=0xc09070:s
   const C = decodeURIComponent(new URL('./coverage.mjs', import.meta.url).pathname).replace(/^\/(\w:)/, '$1'), cf = path.join(root, 'coverage test.json'), seed = JSON.parse(fs.readFileSync(new URL('../data/coverage.json', import.meta.url), 'utf8'));
   const put = f => { const r = structuredClone(seed); f(r.rows); fs.writeFileSync(cf, JSON.stringify(r)); };
   const row = (o) => ({ repo: 'test/row', stars: 1, licence: 'MIT', tier: 'gap', theme: 'test', missing: 'x', status: 'built', abilities: [{ name: 'x', where: 'scripts/find.mjs' }], use: 'code', ...o });
-  put(() => {}); run('coverage: the seed is valid and every find is counted', /2464 finds: \d+ open/, C, '--file', cf, '--skill', skill);
+  put(() => {}); run('coverage: the seed is valid and every find is counted', new RegExp(seed.rows.length + ' finds: \\d+ open'), C, '--file', cf, '--skill', skill);
   refuse('coverage: summit mode fails while finds are open', /open/, C, '--file', cf, '--skill', skill, '--summit');
   put(r => r.push(row({ abilities: [{ name: 'x', where: 'scripts/nope.mjs' }] }))); refuse('coverage: a built find pointing at a missing file fails', /nope\.mjs/, C, '--file', cf, '--skill', skill);
   put(r => r.push(row({ abilities: [{ name: 'x', where: 'guides/models.md#No Such Heading' }] }))); refuse('coverage: a built find pointing at a missing guide heading fails', /No Such Heading/, C, '--file', cf, '--skill', skill);
@@ -1716,6 +1717,18 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
   T('handoff: all three files there', () => ['cut.edl', 'cut.fcpxml', 'cut.otio'].every(f => fs.existsSync(path.join(ed, f))));
   refuse('handoff: an unknown format refused in one line', /format/i, H, proj, '--format', 'capcut');
   run('handoff: self-test', /ok/, H, 'test');
+  fs.rmSync(ed, { recursive: true, force: true }); fs.mkdirSync(path.join(proj, 'sound'), { recursive: true }); fs.writeFileSync(path.join(proj, 'sound', 'mix.wav'), 'not real sound');
+  run('handoff: --format opencut writes the OpenCut folder and says how to open it', /edit[\\/]opencut[\s\S]*OpenCut/, H, proj, '--format', 'opencut', '--secs', '2');
+  const oc = path.join(ed, 'opencut'); let sheet = ''; try { sheet = fs.readFileSync(path.join(oc, 'cut.txt'), 'utf8') } catch {}
+  T('handoff: opencut copies the newest shot of each, numbered in timeline order, with the mix', () => fs.readdirSync(oc).filter(f => f !== 'cut.txt').sort().join() === '01_shot01_v02.mp4,02_shot02_v01.mp4,03_shot03_v01.mov,mix.wav');
+  T('handoff: opencut cut.txt gives each start time end to end and the total', () => /00:00:00:00 .*01_shot01_v02\.mp4/.test(sheet) && /00:00:02:00 .*02_shot02_v01/.test(sheet) && /00:00:04:00 .*03_shot03_v01/.test(sheet) && /Total 6\.00 s/.test(sheet) && /mix\.wav on a sound track/.test(sheet));
+  T('handoff: opencut writes no timeline files', () => !['cut.edl', 'cut.fcpxml', 'cut.otio'].some(f => fs.existsSync(path.join(ed, f))));
+  fs.rmSync(ed, { recursive: true, force: true });
+  run('handoff: --format mlt writes cut.mlt for Shotcut', /cut\.mlt[\s\S]*Shotcut/, H, proj, '--format', 'mlt', '--secs', '2', '--fps', '25');
+  let ml = ''; try { ml = fs.readFileSync(path.join(ed, 'cut.mlt'), 'utf8') } catch {}
+  T('handoff: mlt is well-formed, at the frame rate, with the three newest shots on V1 in order', () => wellFormed(ml) && /frame_rate_num="25" frame_rate_den="1"/.test(ml) && [...ml.matchAll(/<property name="resource">[^<]*?(shot\d+_v\d+)\./g)].map(m => m[1]).slice(0, 3).join() === 'shot01_v02,shot02_v01,shot03_v01' && (ml.match(/<entry producer="shot/g) || []).length === 3);
+  T('handoff: mlt holds full paths (MLT reads a relative one from the edit folder)', () => [...ml.matchAll(/<property name="resource">([^<]*)</g)].every(m => path.isAbsolute(m[1].replace(/&amp;/g, '&'))));
+  T('handoff: mlt puts the mix on A1 for the whole cut (3 shots of 2 s at 25 fps: frames 0 to 149)', () => /shotcut:audio">1<[\s\S]*<entry producer="mix" in="0" out="149"\/>/.test(ml) && /&amp;/.test(ml));
 
   // tracklook: pure functions on synthetic frames
   const TL = S('tracklook.mjs');
@@ -1730,6 +1743,29 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
 
   // with ffmpeg only: a real clip with a moving box
   const ff = process.env.ODYSSEUS_FFMPEG || 'ffmpeg';
+  run('lossless: self-test', /ok/, S('lossless.mjs'), 'test');
+  if (!spawnSync(ff, ['-version']).error) { // lossless trim and join: a 6 s clip with a keyframe every 2 s
+    const LS = S('lossless.mjs'), src = path.join(root, 'keys.mp4'), q = f => (spawnSync(process.env.ODYSSEUS_FFPROBE || 'ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration,width,codec_name', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout || '').trim();
+    spawnSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=24', '-f', 'lavfi', '-i', 'sine=f=440', '-t', '6', '-c:v', 'libx264', '-g', '48', '-keyint_min', '48', '-sc_threshold', '0', '-pix_fmt', 'yuv420p', '-c:a', 'aac', src]);
+    run('lossless: keys lists the keyframes at 0, 2 and 4 s', /3 keyframes: 0\.000 2\.000 4\.000/, LS, 'keys', src);
+    run('lossless: a trim on a keyframe copies without a warning', /^wrote [\s\S]*copied, not re-encoded/, LS, 'trim', src, '--from', '2', '--secs', '2', '--out', path.join(root, 'k2.mp4'));
+    run('lossless: a trim off a keyframe warns, names both keyframes and starts at the one before', /not on a keyframe[\s\S]*2\.000 s and 4\.000 s[\s\S]*Starting at 2\.000 s \(1\.000 s early\)/, LS, 'trim', src, '--from', '3', '--to', '5.5', '--out', path.join(root, 'k3.mp4'));
+    T('lossless: the copied trim keeps the source codec and size, about 3.5 s long', () => { const [c, w, d] = q(path.join(root, 'k3.mp4')).split(','); return c === 'h264' && w === '320' && Math.abs(+d - 3.5) < 0.2 });
+    run('lossless: --snap after starts at the keyframe after', /Starting at 4\.000 s \(1\.000 s late\)/, LS, 'trim', src, '--from', '3', '--to', '5.5', '--snap', 'after', '--out', path.join(root, 'k4.mp4'));
+    run('lossless: two matching clips join by copying', /2 clips/, LS, 'join', path.join(root, 'k2.mp4'), path.join(root, 'k3.mp4'), '--out', path.join(root, 'kj.mp4'));
+    spawnSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=24', '-t', '1', '-pix_fmt', 'yuv420p', path.join(root, 'big.mp4')]);
+    refuse('lossless: clips of different sizes are refused with the difference named', /size: 320x240 against 640x360/, LS, 'join', src, path.join(root, 'big.mp4'));
+    refuse('lossless: an end before the start is refused in one line', /must be a time after/, LS, 'trim', src, '--from', '4', '--to', '2');
+    // footage vlog: three clips shot on three days, named against their order, cut to fit 6 s at 3 s each
+    const vd = path.join(root, 'raw clips'); fs.mkdirSync(vd, { recursive: true });
+    for (const [n, day] of [['c', '01'], ['b', '02'], ['a', '03']]) spawnSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=24', '-t', '5', '-pix_fmt', 'yuv420p', '-metadata', `creation_time=2026-12-${day}T10:00:00Z`, path.join(vd, n + '.mp4')]);
+    run('footage vlog: log the raw clips', /3 clips/, S('footage.mjs'), 'log', vd);
+    run('footage vlog: two of three clips fit 6 s, the third named as left out', /2 clips in shooting order, 6\.0 s[\s\S]*1 weaker clip left out/, S('footage.mjs'), 'vlog', vd, '--seconds', '6', '--each', '3', '--edl', path.join(vd, 'cut.edl'));
+    let vp = []; try { vp = JSON.parse(fs.readFileSync(path.join(vd, 'picks.json'), 'utf8')) } catch {}
+    T('footage vlog: picks are 3 s each in shooting order (by creation time, not by name)', () => vp.length === 2 && vp.every(p => Math.abs(p.to - p.from - 3) < 0.01) && ['c.mp4', 'b.mp4', 'a.mp4'].filter(n => vp.some(p => p.file === n)).join() === vp.map(p => p.file).join());
+    T('footage vlog: the EDL is written', () => /FROM CLIP NAME/.test(fs.readFileSync(path.join(vd, 'cut.edl'), 'utf8')));
+    refuse('footage vlog: --each longer than --seconds is refused in one line', /no longer than --seconds/, S('footage.mjs'), 'vlog', vd, '--seconds', '2', '--each', '3');
+  }
   if (!spawnSync(ff, ['-version']).error) {
     const clip = path.join(root, 'box.mp4'), out = path.join(root, 'box tracked.mp4');
     spawnSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=24:d=3', '-f', 'lavfi', '-i', 'color=c=white:s=40x40:r=24:d=3', '-filter_complex', '[0]hue=s=0,eq=brightness=-0.3[b];[b][1]overlay=x=20+t*80:y=100', '-pix_fmt', 'yuv420p', clip]);

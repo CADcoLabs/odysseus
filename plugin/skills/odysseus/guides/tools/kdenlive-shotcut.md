@@ -8,7 +8,7 @@
 
 ## Method
 
-1. Claude writes the rough cut (clips, order, in and out points) as an MLT project, or hands over the finished MP4.
+1. Claude writes the rough cut: `node scripts/handoff.mjs <project> --format mlt` for Shotcut (`edit/cut.mlt`, File > Open) or `--format otio` for Kdenlive, or hands over the finished MP4. Every editor and app: `guides/tools/editors.md`.
 2. The maker trims and adjusts by hand.
 3. Export with a web preset (H.264, the film's size and frame rate).
 4. `qc.mjs` and the loudness check on the export.
