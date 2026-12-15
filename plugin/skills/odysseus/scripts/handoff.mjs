@@ -78,7 +78,7 @@ export function fcpxml(title, clips, r, sound) {
 const xq = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export function mlt(title, clips, r, sound) {
   const w = clips.find(c => c.width)?.width || 1920, h = clips.find(c => c.height)?.height || 1080, total = clips.reduce((a, c) => a + c.frames, 0);
-  const prod = (id, file, frames) => `  <producer id="${id}" in="0" out="${Math.max(0, frames - 1)}">\n    <property name="resource">${xq(file)}</property>\n    <property name="length">${frames}</property>\n  </producer>`;
+  const prod = (id, file, frames) => `  <producer id="${id}" in="0" out="${Math.max(0, frames - 1)}">\n    <property name="resource">${xq(path.resolve(file))}</property>\n    <property name="length">${frames}</property>\n  </producer>`;
   const P = clips.map((c, i) => prod('shot' + i, c.file, c.frames));
   if (sound) P.push(prod('mix', sound.file, total));
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -155,7 +155,7 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
   fs.mkdirSync(path.join(d, 'edit'), { recursive: true });
   const wrote = [];
   for (const f of want) {
-    if (f === 'opencut') { const dir = path.join(d, 'edit', 'opencut'), sh = cutsheet(title, clips, fps, sound); fs.mkdirSync(dir, { recursive: true });
+    if (f === 'opencut') { const dir = path.join(d, 'edit', 'opencut'), sh = cutsheet(title, clips, fps, sound); fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); // only what this run hands over
       clips.forEach((c, i) => fs.copyFileSync(c.file, path.join(dir, sh.names[i]))); if (sound && fs.existsSync(sound.file)) fs.copyFileSync(sound.file, path.join(dir, sound.name));
       fs.writeFileSync(path.join(dir, 'cut.txt'), sh.text); wrote.push(dir); continue; }
     const out = path.join(d, 'edit', 'cut.' + f);

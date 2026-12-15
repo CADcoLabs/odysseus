@@ -87,6 +87,7 @@ run('scroll plan: time words left out of the searches', /searches: +blender anim
   run('lookbook check: 15 cuts on the 120 BPM grid sum to exactly 10.00 s', /15 hard cuts[\s\S]*10\.00 s in all/, S('lookbook.mjs'), 'check');
   refuse('lookbook fits: a carried bag does not fit', /does not fit/, S('lookbook.mjs'), 'fits', 'mini', 'crossbody', 'bag');
   for (const [q, id] of [['make my talking head look multicam', 'multicam'], ['add kinetic text', 'supers'], ['collage reel from my video', 'collage'], ['lookbook ad from this product photo', 'lookbook'], ['trim the start off without losing quality', 'lossless'], ['let me edit it by hand in OpenCut', 'opencut'], ['open the cut in Shotcut', 'shotcut'], ['make it a CapCut draft', 'capcut'], ['I finish in Premiere', 'appplugin'], ['a vlog from my raw clips', 'vlog']]) run(`routing: "${q}" reaches ${id}`, new RegExp(`\\[${id}\\]`), S('ways.mjs'), '--ask', q);
+  for (const q of ['schedule a YouTube premiere', 'each shot cut lands on the beat', 'without losing the viewer', 'no voiceover, music only', 'CapCut style captions']) run(`routing: "${q}" reaches no editor route`, /No named method/, S('ways.mjs'), '--ask', q);
 }
 run('loops: due in the maker\'s timezone, breaker, cadence floor, clean stop, held credit and post steps, finish', /loops self-test: ok/, S('loops.mjs'), '--test');
 { // standing loops from the command line: offered not made, refused when too fast or not a skill script, a clean stop, a printed (never installed) schedule
@@ -1595,6 +1596,7 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
   run('handoff: --format mlt writes cut.mlt for Shotcut', /cut\.mlt[\s\S]*Shotcut/, H, proj, '--format', 'mlt', '--secs', '2', '--fps', '25');
   let ml = ''; try { ml = fs.readFileSync(path.join(ed, 'cut.mlt'), 'utf8') } catch {}
   T('handoff: mlt is well-formed, at the frame rate, with the three newest shots on V1 in order', () => wellFormed(ml) && /frame_rate_num="25" frame_rate_den="1"/.test(ml) && [...ml.matchAll(/<property name="resource">[^<]*?(shot\d+_v\d+)\./g)].map(m => m[1]).slice(0, 3).join() === 'shot01_v02,shot02_v01,shot03_v01' && (ml.match(/<entry producer="shot/g) || []).length === 3);
+  T('handoff: mlt holds full paths (MLT reads a relative one from the edit folder)', () => [...ml.matchAll(/<property name="resource">([^<]*)</g)].every(m => path.isAbsolute(m[1].replace(/&amp;/g, '&'))));
   T('handoff: mlt puts the mix on A1 for the whole cut (3 shots of 2 s at 25 fps: frames 0 to 149)', () => /shotcut:audio">1<[\s\S]*<entry producer="mix" in="0" out="149"\/>/.test(ml) && /&amp;/.test(ml));
 
   // tracklook: pure functions on synthetic frames

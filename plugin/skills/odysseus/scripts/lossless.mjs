@@ -44,7 +44,8 @@ function probe(f) {
 }
 function keyframes(f) {
   const q = run(FP, ['-v', 'error', '-select_streams', 'v:0', '-skip_frame', 'nokey', '-show_entries', 'frame=pts_time,best_effort_timestamp_time', '-of', 'csv=p=0', f]);
-  return q.stdout.split(/\r?\n/).map(l => parseFloat(l.split(',').find(x => x && x !== 'N/A'))).filter(Number.isFinite).sort((a, b) => a - b);
+  const t0 = parseFloat(run(FP, ['-v', 'error', '-show_entries', 'format=start_time', '-of', 'csv=p=0', f]).stdout) || 0; // counted from the file's own start, as --from and -ss are
+  return q.stdout.split(/\r?\n/).map(l => parseFloat(l.split(',').find(x => x && x !== 'N/A')) - t0).filter(Number.isFinite).map(x => +Math.max(0, x).toFixed(6)).sort((a, b) => a - b);
 }
 const done = (r, out) => { if (r.status) throw Error('ffmpeg: ' + String(r.stderr).trim().split('\n').pop()); return out; };
 

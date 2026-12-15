@@ -179,7 +179,7 @@ export function vlogPicks(cars, seconds = 45, each = 3) {
   const dropped = all.filter(x => x.w.none || !(x.c.car.usable || []).length).map(x => x.c.rel);
   let keep = all.filter(x => !dropped.includes(x.c.rel)); const n = Math.max(1, Math.floor(seconds / each + 1e-9));
   if (keep.length > n) keep = keep.slice().sort((a, b) => (b.w.v ?? -1e9) - (a.w.v ?? -1e9)).slice(0, n);
-  const when = x => String((x.c.car.facts && x.c.car.facts.created) || '');
+  const when = x => String((x.c.car.facts && x.c.car.facts.created) || '\uffff'); // undated clips after the dated ones
   keep.sort((a, b) => when(a).localeCompare(when(b)) || a.c.rel.localeCompare(b.c.rel));
   return { picks: keep.map(x => ({ line: '', file: x.c.rel, from: x.w.from, to: x.w.to, why: x.w.short ? 'shorter than --each: its longest usable range' : 'steadiest, sharpest window' })), dropped, left: all.length - dropped.length - keep.length };
 }
