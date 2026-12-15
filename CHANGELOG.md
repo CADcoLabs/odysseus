@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.116.0
+
+- **Fix raw footage in one call.** New `clipfix.mjs`: `steady` (hand shake), `deinterlace`, `denoise`, `straighten --deg` (zoomed to hide the corners), `bars` (finds and crops black bars), `blur --box x,y,w,h --from --to` (a face or plate for a span), `proxy` (never larger than the source) and `reverse`. Each writes a new file and leaves the source alone. Routed by `ways.mjs --ask` ("stabilise my shaky footage", "blur out the number plate"); guide section "Fix raw footage" in `guides/tools/ffmpeg.md`. Only the jobs kajisho5/ffmpeg-skill (MIT, ideas only) had that Odysseus did not; its cuts, joins, captions, loudness, sync and exports were already covered.
+
 ## 3.114.0
 
 - **Hand any cut to a real editor (the editors theme, all 112 finds).** `handoff.mjs --format mlt` writes a Shotcut timeline (shots on V1, the mix on A1, full paths); `--format opencut` gives OpenCut a numbered media folder and `cut.txt`. New guide `guides/tools/editors.md`: which editor and how the cut gets there, CapCut drafts through capcut-cli (download and uploads only with the maker's yes), Resolve live control, Premiere, After Effects, Photoshop, Illustrator, Photopea and Final Cut as optional plug-ins with guards, free still editors, notes, agent traces, and one-line routes for the finds that belong to other stages. Reframing, punch-ins and angles point at `multicam.mjs`; notes pinned to frames at `notes.mjs`. Ideas from OpenCut (MIT), shotcut-mcp, capcut-cli and many others, credited in the guide.
