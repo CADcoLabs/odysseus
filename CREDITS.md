@@ -41,4 +41,6 @@
 
 **The frame check and story logic marks** (3.107.0, scripts/purecheck.mjs, guides/script.md "Story logic marks", guides/tools/raea.md): the ideas come from raea, the Render Anything Engine by Shane Murphy (github.com/shinyobjectz/raea, Functional Source License FSL-1.1-ALv2, Copyright 2026 Shane Murphy): its frame-pure render check and its story check. Licence checked on 2026-12-15. Because FSL forbids copying it into a competing product, only the ideas were taken; no text or code from it is included, and the script is new code.
 
+**Shot-by-shot reverse engineering** (3.107.0, scripts/rea.mjs, vendor/rea-video): rea-video by JuneYaooo (github.com/JuneYaooo/rea-video, Apache License 2.0, Copyright 2026 JuneYaooo), bundled unchanged under vendor/rea-video with its LICENSE and NOTICE; the commit is in vendor/rea-video/SOURCE.md. Licence checked on 2026-12-15. Its VIDEO.md format is the open format at github.com/videomd/videomd.
+
 **Something wrong, or yours?** Open an issue naming the style and it will be fixed or removed.

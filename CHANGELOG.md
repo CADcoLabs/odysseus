@@ -2,6 +2,7 @@
 
 ## 3.107.0
 
+- **Reverse-engineer any video, shot by shot** (`rea.mjs`, asked for by the maker). The bundled rea-video (JuneYaooo, Apache-2.0) says how each shot was made (live action, film footage, AI video, avatar, 3D, 2D, stop-motion, code or template, screen capture, a still with pan and zoom, a held frame), AI edits on live action, the caption timeline with its style, stickers, voice, music and each sound effect with what it lands on, the key frames and a remake route per shot, in its VIDEO.md package. Works on a file or a link. The agent looks at the least certain shots for free (`rea.mjs look`, `merge`); its paid routes stay off. Used first by the remake route and the Lab.
 - **Three ideas from raea** (shinyobjectz/raea, FSL licence: ideas only, nothing copied).
   - **The frame check** (`purecheck.mjs`): plays a code film in order, then jumps cold to the same frames, and fails when one differs. A page that keeps state between frames breaks when a render restarts in pieces.
   - **Story logic marks** in `script.mjs --check --story`: nobody acts on what they cannot know yet (`[LEARNS]`/`[USES]`), no claim before its proof (`[CLAIM]`/`[PROOF]`), the cause comes before its effect (`[EVENT]`/`[BECAUSE]`), and every beat changes something (`[TURN]`). Each runs only when the script uses its marks.
