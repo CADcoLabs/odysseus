@@ -1059,6 +1059,25 @@ spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', \`aevalsrc=\${e}:
   T('team: in make, free renders may run side by side after the pilot; paid shots stay one at a time with the price checked', () => /pilot/i.test(mk.out) && /one at a time/i.test(mk.out) && /spend\.mjs/.test(mk.out));
 }
 { // the playable route: a game brief whose every line is checked by pressing keys in a headless browser, and real play recorded for the trailer
+  // character sheets: three panels on grey; a sheet on white is refused; places get sheets too; older picture names still count
+  {
+    const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+    const P = path.join(root, 'sheets'); fs.mkdirSync(P, { recursive: true });
+    const cs = (...a) => spawnSync(process.execPath, [S('cast.mjs'), ...a], { encoding: 'utf8' });
+    const pic = (f, c) => spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${c}:s=300x120`, '-frames:v', '1', f]);
+    fs.writeFileSync(path.join(P, 'script.txt'), '[1] WHO: Mara\n[2] WHO: Mara\n[3] WHO: Mara\n');
+    cs('new', P, 'Mara', '--role', 'main'); cs('new', P, 'Kitchen', '--role', 'place');
+    for (const f of fs.readdirSync(path.join(P, 'cast')).filter(f => f.endsWith('.md'))) { const p = path.join(P, 'cast', f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/\[[^\]]+\]/g, 'set').replace(/(\*\*(Expressions|Mouth shapes)\*\*: )set/g, '$1none')); }
+    const M = path.join(P, 'cast', 'M1-mara'), L = path.join(P, 'cast', 'L1-kitchen');
+    pic(path.join(M, 'sheet.png'), '0x808080'); pic(path.join(M, 'face.png'), '0x808080'); for (const n of ['wide', 'reverse', 'details']) pic(path.join(L, n + '.png'), '0x6a7a6a');
+    const md = fs.readFileSync(path.join(P, 'cast', 'M1-mara.md'), 'utf8');
+    T('cast: a main sheet asks for three panels (close-up, front, back) and a face sheet, on grey, with the camera named', () => /sheet\.png: three panels[^\n]*close-up[^\n]*front[^\n]*back/.test(md) && /face\.png: two panels/.test(md) && /never white/.test(md) && /film stock/.test(md));
+    T('cast: grey sheets and a place with its wide, reverse and details pass', () => cs('check', P).status === 0);
+    pic(path.join(M, 'sheet.png'), 'white');
+    const w = cs('check', P); T('cast: a sheet on white is refused (white kills the light)', () => w.status === 2 && /on white/.test(w.stdout));
+    fs.rmSync(path.join(M, 'sheet.png')); pic(path.join(M, 'front.png'), '0x707070');
+    T('cast: an older project with front.png still passes', () => cs('check', P).status === 0);
+  }
   // Proton particles (vendor/proton): the same picture for the same t, in order or cold
   {
     const { findBrowser: fb, open: ob, fileUrl: fu } = await import(new URL('../plugin/skills/odysseus/scripts/browser.mjs', import.meta.url));

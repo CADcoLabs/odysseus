@@ -19,10 +19,11 @@ node scripts/cast.mjs check <project>                 no blanks, every picture t
 - Each sheet has a fixed **name and ID** (M1, S2, P3). The script's `WHO:` lines, the storyboard and every pin's `Cast:` line use exactly that name or ID, so each shot points at the same sheet.
 - The **Look** line is one fixed paragraph, pasted word for word into every prompt the character is in.
 - Pictures per role:
-  - **main:** front, three-quarter, profile, back, expressions, mouths;
-  - **side:** front, three-quarter, expressions;
-  - **model:** front, three-quarter, states.
-- All pictures are drawn from one reference, in one style and light, and shown to the maker before any shot is made.
+  - **main:** sheet (close-up, front and back in three panels), face (three-quarter and profile), expressions (unless "none"), mouths;
+  - **side:** sheet, expressions (unless "none");
+  - **model:** sheet, states;
+  - **place:** wide, reverse, details.
+- All pictures are drawn from one reference, in one style and light, on flat mid-grey (never white: it kills the light), and shown to the maker before any shot is made (`guides/characters.md`, "The sheet rules").
 - The board stage will not finish until `cast.mjs check` passes.
 
 ## 2. Pins: every shot, every second
