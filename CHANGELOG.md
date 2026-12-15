@@ -9,8 +9,8 @@
   - **`local.mjs relip`:** new words on the mouth of an existing clip. Only the mouth changes, and the rest of the picture is measured.
   - **`presenter.mjs`:** a library of a presenter's clips, a presenter placed over a film, and a sign-language window that follows broadcast guidance. Machine-made signing is refused as final without a Deaf signer's approval.
   - **`facecap.mjs`:** a recorded face (Live Link Face, MediaPipe, OpenSeeFace, VMC) drives a character.
-- **Changed: `local.mjs talk` now asks whose face it is.** It needs `--project` and `--who`, with that person's consent on the rights sheet ("invented" for a made-up one). `run`, `batch` and templates that use a lip model ask too.
-- Not yet tried for real: a lip model, a filmed signer, a phone face recording, macOS and Linux by hand.
+- **Changed: `local.mjs talk` now asks whose face it is.** It needs `--project` and `--who`, with that person's consent on the rights sheet ("invented" for a made-up one). `run`, `batch`, `sweep` and any graph that drives a face from a picture and a sound ask too, and they also ask whose voice it is (`--voice-of`). Only a plain yes, or one with a date, counts; a yes that names only the face or a photo does not cover the voice, and an end date that has passed is a no.
+- Not yet tried for real: a lip model, a filmed signer, a phone face recording, live mode with a real tracker, OBS or a microphone, macOS and Linux by hand.
 
 ## 3.105.0
 

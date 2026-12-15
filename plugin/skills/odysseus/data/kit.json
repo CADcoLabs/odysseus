@@ -49,17 +49,17 @@
       "outputs": ["film", "interactive"], "interactive": true, "params": true,
       "source": "Odysseus's own cast and code; ideas from mesh-avatar-studio, Rev2D, rigby2d and others, credited in guides/talking-characters.md",
       "needs": ["nothing"],
-      "notes": "who: odile, bram, fennel, wren, moss, or a folder made by puppet.mjs rig. mouth: a mouth.json from node scripts/mouth.mjs make voice.wav. Add the voice with -- --voice voice.wav."
+      "notes": "who: odile, bram, fennel, wren, moss, or a folder made by puppet.mjs rig. mouth: a mouth.json from node scripts/mouth.mjs make voice.wav. Add the voice with -- --voice voice.wav. Other commands: split (one drawing into parts), rig --eyes (a mascot from an outline), talk (two hosts), episode (a written dialogue), sheet (a model sheet)."
     },
     {
       "id": "host3d", "tool": "host3d.mjs", "arrives": "3.106.0", "name": "Talking 3D host",
       "makes": "a 3D presenter who speaks, blinks, looks and gestures, in a studio, on a stage, in a room or on green",
-      "words": ["3d host", "talking host", "3d presenter", "virtual presenter", "virtual host", "talking 3d character", "3d character talking", "3d avatar", "talking avatar", "vrm", "vtuber", "vrm avatar", "news anchor", "cartoon presenter", "mascot host", "host explaining", "lip sync 3d character", "blocky character", "blocky character talking", "two 3d hosts", "stream avatar", "live avatar"],
+      "words": ["3d host", "talking host", "3d presenter", "virtual presenter", "virtual host", "talking 3d character", "3d character talking", "3d avatar", "talking avatar", "vrm", "vtuber", "vrm avatar", "news anchor", "cartoon presenter", "mascot host", "host explaining", "lip sync 3d character", "blocky character", "blocky character talking", "two 3d hosts"],
       "command": "node scripts/host3d.mjs make --out {out} --who {who=marlo} --set studio --framing half --size 1080x1920 --seed 1",
       "outputs": ["film", "interactive"], "interactive": true, "params": true,
       "source": "pixiv/three-vrm, met4citizen/TalkingHead and others (MIT), read and rewritten; notices at vendor/host3d",
       "needs": ["nothing"],
-      "notes": "who: marlo, juno, cobb or dot (blocky), or a .vrm or .glb file. Two hosts: host3d.mjs talk. For a stream: host3d.mjs live. Silent demo line until given --mouth (from mouth.mjs) and --voice after --."
+      "notes": "who: marlo, juno, cobb or dot (blocky), or a .vrm or .glb file. Two hosts: host3d.mjs talk. For a stream: node scripts/host3d.mjs live --who cobb (not this film command). Silent demo line until given --mouth (from mouth.mjs) and --voice after --."
     },
     {
       "id": "glacier", "tool": "glacier.mjs", "name": "Glacier flowline",
