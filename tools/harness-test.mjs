@@ -618,7 +618,7 @@ refuse('missing film to review is refused in plain words', /not found|no file|ca
   const C = decodeURIComponent(new URL('./coverage.mjs', import.meta.url).pathname).replace(/^\/(\w:)/, '$1'), cf = path.join(root, 'coverage test.json'), seed = JSON.parse(fs.readFileSync(new URL('../data/coverage.json', import.meta.url), 'utf8'));
   const put = f => { const r = structuredClone(seed); f(r.rows); fs.writeFileSync(cf, JSON.stringify(r)); };
   const row = (o) => ({ repo: 'test/row', stars: 1, licence: 'MIT', tier: 'gap', theme: 'test', missing: 'x', status: 'built', abilities: [{ name: 'x', where: 'scripts/find.mjs' }], use: 'code', ...o });
-  put(() => {}); run('coverage: the seed is valid and every find is counted', /2464 finds: \d+ open/, C, '--file', cf, '--skill', skill);
+  put(() => {}); run('coverage: the seed is valid and every find is counted', new RegExp(seed.rows.length + ' finds: \\d+ open'), C, '--file', cf, '--skill', skill);
   refuse('coverage: summit mode fails while finds are open', /open/, C, '--file', cf, '--skill', skill, '--summit');
   put(r => r.push(row({ abilities: [{ name: 'x', where: 'scripts/nope.mjs' }] }))); refuse('coverage: a built find pointing at a missing file fails', /nope\.mjs/, C, '--file', cf, '--skill', skill);
   put(r => r.push(row({ abilities: [{ name: 'x', where: 'guides/models.md#No Such Heading' }] }))); refuse('coverage: a built find pointing at a missing guide heading fails', /No Such Heading/, C, '--file', cf, '--skill', skill);
