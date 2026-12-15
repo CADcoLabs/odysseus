@@ -179,6 +179,22 @@ refuse('a gate refuses a bare planned time', /no reason/, S('framegate.mjs'), 'a
 run('drawn film page', /wrote/, S('film.mjs'), 'warli', 'a film', '--draw', 'yes', '--seconds', '2');
 run('still sheet', /wrote/, S('render.mjs'), 'a film/film.html', 'sheet.jpg', '--still', '0.5,1', '--shape', '640x360');
 run('film', /wrote/, S('render.mjs'), 'a film/film.html', 'p.mp4', '--fps', '12', '--shape', '640x360');
+{ // real motion blur: a white block moving 50 px a frame; frame 6 sharp, then smeared by half a frame (180) and a whole frame (360)
+  const yes = (name, c, why = '') => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', name, c ? '' : '\n' + why) };
+  fs.writeFileSync(path.join(root, 'fast.html'), `<!doctype html><body style="margin:0;background:#000"><canvas id=c width=640 height=360></canvas><script>const c=document.getElementById('c').getContext('2d');window.film={seconds:1,ready:Promise.resolve(),draw(t){c.fillStyle='#000';c.fillRect(0,0,640,360);c.fillStyle='#fff';c.fillRect(20+t*600,130,80,100)}}</script>`);
+  const row = f => { const q = spawnSync('ffmpeg', ['-v', 'error', '-i', path.join(root, f), '-vf', 'select=eq(n\\,6),format=gray', '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: 1 << 26 }); const b = q.stdout || Buffer.alloc(0), w = b.length / 360; let grey = 0, lit = []; if (!w) return { grey: -1, from: -1, to: -1, n: 0 };
+    b.subarray(180 * w, 181 * w).forEach((v, i) => { if (v > 40 && v < 215) grey++; if (v > 40) lit.push(i); }); return { grey, from: lit[0], to: lit[lit.length - 1], n: +(((spawnSync('ffprobe', ['-v', 'error', '-count_frames', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_frames', '-of', 'csv=p=0', path.join(root, f)], { encoding: 'utf8' }).stdout || '').match(/\d+/) || ['0'])[0]) }; };
+  const R = (o, ...x) => spawnSync(process.execPath, [S('render.mjs'), 'fast.html', o, '--fps', '12', '--shape', '640x360', ...x], { cwd: root, encoding: 'utf8', timeout: 240000 });
+  R('sharp.mp4'); R('blur180.mp4', '--blur', '8'); R('blur360.mp4', '--blur', '8', '--shutter', '360');
+  const a = row('sharp.mp4'), h = row('blur180.mp4'), f = row('blur360.mp4'), say = JSON.stringify({ a, h, f });
+  yes('motion blur: the film keeps its frame count (12 frames for 1 s at 12 fps, with or without --blur)', a.n === 12 && h.n === 12 && f.n === 12, say);
+  yes('motion blur: without --blur the moving block is sharp (no smeared pixels, 80 px wide at x 320)', a.grey < 4 && Math.abs(a.from - 320) <= 2 && Math.abs(a.to - 399) <= 2, say);
+  yes('motion blur: --blur 8 smears the block by about half a frame of travel (25 px), --shutter 360 by about a whole frame (50 px)', h.grey >= 20 && f.grey >= 1.6 * h.grey && Math.abs(h.to - h.from - 95) <= 8 && Math.abs(f.to - f.from - 111) <= 10, say);
+  yes('motion blur: the smear trails forward from where the block is at the frame\'s time, never ahead of it', h.from >= 318 && f.from >= 318, say);
+}
+refuse('motion blur: --blur with --hold is refused in one line', /held for several frames/, S('render.mjs'), 'fast.html', 'x.mp4', '--blur', '4', '--hold', '2');
+refuse('motion blur: a --blur that is not a whole number from 2 to 64 is refused', /whole number from 2 to 64/, S('render.mjs'), 'fast.html', 'x.mp4', '--blur', '500');
+refuse('motion blur: a shutter over 360 degrees is refused', /at most 360/, S('render.mjs'), 'fast.html', 'x.mp4', '--blur', '4', '--shutter', '720');
 run('sound', /wrote/, S('sound.mjs'), 'a film/film.html', 's.wav');
 run('finish', /wrote/, S('finish.mjs'), 'p.mp4', 'o.mp4', '--style', 'warli', '--audio', 's.wav', '--keepmotion', 'yes');
 run('review', /sound: yes/, S('review.mjs'), 'o.mp4');

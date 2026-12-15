@@ -36,6 +36,7 @@ Each row says what to measure, the line, and what runs it today: a script of thi
 | UI text size | At least 4% of the frame height; about 25 readable words in a frame at most | `ocr.mjs` min text height; eye |
 | One hero per frame | One thing the eye lands on; a frame with two heroes is two shots | eye |
 | Motion on twos | Hand-drawn looks step at 12 changes a second (each drawing held two frames at 24) | `render.mjs --hold 2` |
+| Camera motion blur | A 180-degree shutter: each frame smears half the distance a thing moves in one frame (360 smears all of it) | `render.mjs --blur 8 [--shutter 180]` |
 | A loop seam | The last frame joins the first: the step from last to first is no more than twice the median step between frames, or 1.5 times its neighbours; check frames 0, 1, last and last-but-one | `review.mjs --loop` (the watchdog runs it on edit and finish when the brief says loop) |
 | A cut on a beat | Snapped to the nearest frame; the cut frame is checked at plus and minus 2 frames; a beat the detector is under 0.6 sure of is replaced by a cut on the phrase | `cues.mjs` window; eye |
 | A hit sound on a cut | The whoosh starts 0.2 to 0.6 s before the cut and lands on it; at least 70% of the cuts that matter carry a hit | `cues.mjs` (refuses under half); `cues.mjs --music-led` refuses under 70% and a whoosh starting under 0.2 or over 0.6 s before its cut |
