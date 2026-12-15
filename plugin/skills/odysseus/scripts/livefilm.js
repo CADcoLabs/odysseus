@@ -114,7 +114,7 @@ export const num = (v, name, lo, hi, d, whole = false) => {
   return n;
 };
 export const oneOf = (v, name, list, d) => { if (v === undefined) return d; if (!list.includes(v)) fail(`${name} must be ${list.join(', ').replace(/, ([^,]*)$/, ' or $1')}, not "${v}"`); return v };
-export function sizeOf(s, d = '1920x1080') { const m = /^(\d{2,5})x(\d{2,5})$/.exec(s || d); if (!m || +m[1] < 16 || +m[2] < 16) fail(`--size must look like ${d}, not "${s}"`); return [+m[1], +m[2]] }
+export function sizeOf(s, d = '1920x1080') { const m = /^(\d{2,5})x(\d{2,5})$/.exec(s || d); if (!m || +m[1] < 16 || +m[2] < 16) fail(`--size must look like ${d}, not "${s}"`); if (+m[1] > 8192 || +m[2] > 8192) fail(`--size is at most 8192 on each side, not "${s}"`); return [+m[1], +m[2]] }
 // a param list is valid: 3 to 6 entries, each with a name, label, type, value and live flag, numbers in range, choices listed
 export function validParams(ps) {
   const TYPES = ['number', 'choice', 'color', 'bool', 'text'];
