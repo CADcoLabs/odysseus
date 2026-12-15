@@ -1,4 +1,4 @@
-﻿// node tools/build.mjs : data/styles.json + config.json -> docs/ (the site) and the skill's copy of the data
+// node tools/build.mjs : data/styles.json + config.json -> docs/ (the site) and the skill's copy of the data
 import fs from 'fs';import path from 'path';import {fileURLToPath} from 'url';
 import * as V from './video.mjs';
 import * as Q from './seo.mjs';
