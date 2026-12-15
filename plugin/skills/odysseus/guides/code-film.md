@@ -8,6 +8,10 @@ node scripts/make.mjs --code script.txt --style <slug> --shape 9:16 --bpm 120 --
 
 This writes one prompt from a board script. Each SEE/HEAR/TEXT block becomes a scene with its own times. With `--bpm`, every scene is rounded to whole bars. Fill in each `[YOU: ...]` and paste the prompt to the model in one go. Then record the page frame by frame (HyperFrames, `guides/tools/hyperframes.md`, or a browser recording), and edit, add sound and finish it like any other shot.
 
+<!-- contents -->
+**Contents:** What the good ones have in common · The working loop · Recording without surprises · A film from a real page · Tested · Particles · Kinetic type that moves · Fits with the rest of the road
+<!-- /contents -->
+
 ## What the good ones have in common
 
 This list comes from reading the 703 prompts collected in [awesome-opus5-5-videos](https://github.com/yihui-dev/awesome-opus5-5-videos) (MIT, December 2026):
