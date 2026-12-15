@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.107.0
+## 3.108.0
 
 - **The advisor no longer offers Real-ESRGAN to speed up renders** (it was tried and rejected: slower than rendering, painted faces waxy); it is offered for enlarging a small picture, as `guides/clean.md` already said.
 - **Cut-outs in one command** (`cutout.mjs`): rembg with the model picked for a person, a drawing or a thing, a check sheet on dark and light, and a fail when the edge keeps the old background's colour.
@@ -11,6 +11,10 @@
   - **The frame check** (`purecheck.mjs`): plays a code film in order, then jumps cold to the same frames, and fails when one differs. A page that keeps state between frames breaks when a render restarts in pieces.
   - **Story logic marks** in `script.mjs --check --story`: nobody acts on what they cannot know yet (`[LEARNS]`/`[USES]`), no claim before its proof (`[CLAIM]`/`[PROOF]`), the cause comes before its effect (`[EVENT]`/`[BECAUSE]`), and every beat changes something (`[TURN]`). Each runs only when the script uses its marks.
   - **raea as an optional engine** (`guides/tools/raea.md`, `guides/engines.md`): when to pick it, its licence, and that Windows and Linux builds are still rough. Never installed by Odysseus.
+
+## 3.107.0
+
+- **The voice-splice check reads every fitting plan.** `voicecheck.mjs` only knew pieces stretched with `atempo`, so a voice fitted with `rubberband` (cleaner on speech) or one whose lines play at their natural speed, with no stretch at all, made it stop with "no pieces found" and the delivery gate could not pass. It now reads each piece's speed from `atempo=` or `rubberband=tempo=`, and takes 1.0 when there is none. Found on Ramayana Part 1, 2026-12-11: the maker heard the voice as distorted after many edits, so it was re-voiced with a fresh Fish take, and 17 of its 23 lines now play unstretched.
 
 ## 3.106.0
 
