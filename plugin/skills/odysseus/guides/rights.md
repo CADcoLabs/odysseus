@@ -48,7 +48,9 @@ From safest to riskiest:
 - **The Consent cell** is read by `rights.mjs --check` and by every tool that uses a face or a voice, all in the same way. Write `yes, 2026-12-01`, the day they agreed, or `invented` for a made-up person.
   - You may add how (signed release, email, by phone, on file), a link, what it covers (face only, this film only) and an end (until 30 June 2027).
   - "Email", "written" and "release" need a date, or a yes, with them.
-  - A yes that names what it covers covers only that. "yes, face", "yes, photo" or "signed release, face and photo" is no yes for their voice; "yes, voice" is no yes for their face. A plain yes, or one that names both, "all uses" or "everything", covers both.
+  - A yes that names what it covers covers only that. "yes, face", "yes, photo" or "signed release, face and photo" is no yes for their voice; "yes, voice" is no yes for their face. A plain yes, one that names both, or a bare "all uses" or "everything" covers both; "all" next to a face word ("all photos", "face, all ads") stays with the face.
+  - A face and a voice made together by one model (the voice is not their recording) need a yes that names "voice" itself: `yes, face and voice, 2026-12-01`. A plain yes or "all uses" is not enough there.
+  - Dates: the day they agreed, or a span with its end (2026-12-01 - 2027-06-30, or until 2027-06-30). A span that has ended is a no. Two dates that are not a span, or a date still ahead, make the answer unclear.
   - An unknown word, a condition ("yes if", "once") or an end date it cannot read makes the answer unclear, and that is never a yes. Notes go in another column.
   - A yes past its end date counts as no.
 - **Crowds in public** are usually fine to film in many countries; a person who is the subject of a shot is not a crowd.

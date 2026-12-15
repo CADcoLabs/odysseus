@@ -657,14 +657,15 @@ function personIn(o, g, file) {
   const voice = textOnly ? madeVoice(o) : voiceGate(o); if (!o.quiet) console.log(`voice: ${voice}`); return { person, voice };
 }
 // a person made to speak, or whose voice is used: a real person's yes, or a row that says they are invented. Their weakest row counts
-const SCOPE = /\b(face|photos?|pictures?|likeness|images?|body|voice|sound|everything|all)\b/i, COVERS = { voice: /\b(voice|sound|everything|all)\b/i, face: /\b(face|photos?|pictures?|likeness|images?|body|everything|all)\b/i };
+// what a yes names: a face word, a voice word. All or everything widens only a yes that names neither ("all uses"), never "all photos" or "face, all ads"
+const NAMES = { face: /\b(face|photos?|pictures?|likeness|images?|body)\b/i, voice: /\b(voice|sound)\b/i }, SCOPE = /\b(face|photos?|pictures?|likeness|images?|body|voice|sound)\b/i;
 export function personGate(project, who, what) {
   const need = what === 'voice' ? 'The voice needs its owner' : 'A face made to speak needs its person', flag = what === 'voice' ? '--voice-of' : '--who';
   if (!project || !who) throw Error(`${need} on the rights sheet: add --project <folder> ${flag} "<their name>", with a row for them under People and voices in rights.md (Consent for a real person: ${WRITE}; for a made-up one: invented)`);
   const f = path.join(project, 'rights.md'), a = answerOf(project, who), v = what === 'voice' ? ' (the voice)' : '';
   const other = what === 'voice' ? 'face' : 'voice', only = new RegExp('\\b' + other + ' only\\b|\\bonly (the |her |his |their |my )?' + other + '\\b', 'i');
   // a yes that names what it covers covers only that: "yes, face" or "yes, photo" is not a yes for the voice. A plain yes, all uses or everything covers both
-  const yes = a.rows.filter(r => r.says === 'yes'), named = yes.filter(r => SCOPE.test(r.answer)), covers = r => !SCOPE.test(r.answer) || COVERS[what].test(r.answer);
+  const yes = a.rows.filter(r => r.says === 'yes'), named = yes.filter(r => SCOPE.test(r.answer)), covers = r => NAMES[what].test(r.answer) || !NAMES[other].test(r.answer);
   if (a.says === 'yes' && (a.rows.some(r => only.test(r.answer)) || !yes.some(covers))) throw Error(`No consent for ${who}${v}: their row in ${f} says yes to ${named.length ? 'only what it names (' + named.map(r => r.answer).join('; ') + ')' : 'their ' + other + ' only'}. Their ${what} needs its own yes, like this: yes, face and voice, 2026-12-01`);
   if (a.says === 'yes') return 'real person, consent on the sheet'; if (a.says === 'invented') return 'invented';
   if (a.says === 'no') throw Error(`No consent for ${who}${v}: a row in ${f} says no (${a.row.join(' | ')}). Their ${what} is not used until that row is settled`);
