@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { textWidth, imageSize } from './carousel.mjs';
 
 class Use extends Error {}
@@ -70,9 +70,10 @@ export function sayable(name) {
   return flat.length >= 4 && flat.length <= 16 && !/\d/.test(name) && !/[bcdfghjklmnpqrstvwxz]{4,}/.test(flat) && String(name).split(/\s+/).reduce((s, w) => s + syllables(w), 0) <= 5;
 }
 export function names(topic, words = [], count = 12) {
-  const seeds = [...new Set([...String(topic).split(/[^A-Za-z]+/), ...words.flatMap(w => String(w).split(/[^A-Za-z]+/))]
+  const plain = t => String(t).normalize('NFD').replace(/\p{M}/gu, ''); // café -> cafe, über -> uber
+  const seeds = [...new Set([...plain(topic).split(/[^A-Za-z]+/), ...words.flatMap(w => plain(w).split(/[^A-Za-z]+/))]
     .map(w => w.toLowerCase()).filter(w => w.length >= 3 && !STOP.has(w)))];
-  if (!seeds.length) throw new Use('Give a topic with at least one real word: node scripts/channelkit.mjs names "space facts" --words "tiny,orbit"');
+  if (!seeds.length) throw new Use('Give a topic with at least one word in Latin letters: node scripts/channelkit.mjs names "space facts" --words "tiny,orbit". For a name in another script, write it yourself and draw it with mark --name "..." --initials AB.');
   const out = new Map(), add = (n, why) => { n = n.replace(/\s+/g, ' ').trim(); if (sayable(n) && !out.has(n.toLowerCase())) out.set(n.toLowerCase(), { name: n, why }); };
   for (const s of seeds) {
     for (const x of SUFFIX) add(`${cap(s)} ${x}`, 'topic word + a short ending');
@@ -244,13 +245,15 @@ export function check(dir) {
 const BROWSERS = () => [process.env.ODYSSEUS_BROWSER, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge'].filter(Boolean);
-export function findBrowser() { for (const b of BROWSERS()) { if (b.includes('/') ? fs.existsSync(b) : has(b)) return b; } return null; }
+export function findBrowser() { for (const b of BROWSERS()) { if (path.isAbsolute(b) || /[\\/]/.test(b) ? fs.existsSync(b) : has(b)) return b; } return null; }
+let FF = true;
 function renderer() {
+  FF = has('ffmpeg');
   const b = findBrowser(); if (!b) throw new Use('No Edge or Chrome found to draw the SVGs as PNG. Install one, or set ODYSSEUS_BROWSER to its path. The SVGs are written either way.');
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'channelkit-browser-'));
   const shot = (svgFile, png, w, h) => { try { fs.unlinkSync(png); } catch {}
     run(b, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1', '--default-background-color=00000000', '--no-first-run',
-      `--user-data-dir=${prof}`, `--screenshot=${path.resolve(png)}`, `--window-size=${w},${h}`, 'file:///' + path.resolve(svgFile).replace(/\\/g, '/')], { timeout: 90000 });
+      `--user-data-dir=${prof}`, `--screenshot=${path.resolve(png)}`, `--window-size=${w},${h}`, pathToFileURL(path.resolve(svgFile)).href], { timeout: 90000 });
     return fs.existsSync(png); };
   return { shot, done: () => { try { fs.rmSync(prof, { recursive: true, force: true }); } catch {} } };
 }
@@ -294,7 +297,7 @@ export function fanout(src, o = {}) {
     for (const { s, L } of plans) {
       const png = path.join(out, s.id + '.png'), svg = path.join(svgDir, s.id + '.svg');
       fs.writeFileSync(svg, sizeSvg(s, art, L, { colors, font, name, tagline }));
-      const k = Math.max(s.w, s.h) < 300 ? Math.ceil(512 / Math.min(s.w, s.h)) : 1; // tiny sizes: draw big, then shrink cleanly
+      const k = Math.max(s.w, s.h) < 300 && FF ? Math.ceil(512 / Math.min(s.w, s.h)) : 1; // tiny sizes: draw big, then shrink cleanly (ffmpeg); without it, drawn at size
       if (k === 1) { if (!R.shot(svg, png, s.w, s.h)) throw new Use(`The browser could not draw ${s.id}.`); }
       else { const big = path.join(svgDir, s.id + '@big.svg'), bigPng = path.join(svgDir, s.id + '@big.png');
         fs.writeFileSync(big, sizeSvg(s, art, L, { colors, font, name, tagline, scale: k }));
@@ -352,7 +355,8 @@ function selfTest() {
   ok(N.every(n => sayable(n.name)), 'every name sayable');
   ok(clash('Disney Daily').includes('disney') && clash('Tiny Orbit').length === 0 && clash('Ted Talks Lab').includes('ted') && clash('Tedious Lab').length === 0, 'brand clash list');
   ok(!sayable('Strngth Lab') && !sayable('Lab 42') && sayable('Tiny Orbit'), 'sayable');
-  let msg = ''; try { names('the of a'); } catch (e) { msg = e.message; } ok(/real word/.test(msg), 'empty topic refused');
+  let msg = ''; try { names('the of a'); } catch (e) { msg = e.message; } ok(/Latin letters/.test(msg), 'empty topic refused');
+  ok(names('café über facts').some(n => /Cafe/.test(n.name)), 'accented words stay whole');
   ok(initials('The Tiny Orbit') === 'TO' && initials('orbit') === 'O', 'initials');
   const b = parseBrandMd('# Brand: X\n## Colours\n- Base #FAF7F2: backgrounds\n- Ink #1F1A17: text\n- Accent #C2410C: one thing\n## Type (free fonts)\n- Headings: Fraunces (Google Fonts)\n');
   ok(b.colors.base === '#FAF7F2' && b.colors.ink === '#1F1A17' && b.colors.accent === '#C2410C' && b.font === 'Fraunces', 'brand.md parse ' + JSON.stringify(b));
@@ -399,7 +403,7 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
     else if (cmd === 'fanout') {
       const r = fanout(pos[1], o), c = check(r.out);
       console.log(`${r.files.length} files in ${r.out}: ${r.files.map(f => f.id).join(', ')}.\nContact sheet: ${r.sheet}\nkit.md lists each file, its size and where it goes.`);
-      console.log(c.problems.length ? `Check found ${c.problems.length} problem(s):\n- ${c.problems.join('\n- ')}` : 'Check: every size right, avatars inside the circle, banner text inside the safe area.');
+      console.log(c.problems.length ? `Check found ${c.problems.length} problem(s):\n- ${c.problems.join('\n- ')}` : 'Check: every size right, avatars inside the circle, banner text inside the safe area' + (c.pixels ? '.' : ' (ffmpeg not found: the pixels were not checked, and the small sizes were drawn at size; install ffmpeg for both).'));
       console.log('Nothing was posted or uploaded. Upload calendar: node scripts/upload.mjs queue'); process.exit(c.problems.length ? 1 : 0);
     } else if (cmd === 'check') {
       if (!pos[1]) usage(); const c = check(pos[1]);
