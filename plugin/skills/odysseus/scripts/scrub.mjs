@@ -106,7 +106,7 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
     if (!has('ffmpeg') || !has('ffprobe')) throw new Use(NEED);
     if (o.check && !o.out) { const c = check(pos[0]); console.log(`${path.basename(pos[0])}: ${c.tags.length} tags${c.c2pa ? ', and Content Credentials (C2PA): scrub will not rewrite it' : ''}\n${show(c.tags)}`); }
     else {
-      const out = o.out && o.out !== true ? o.out : pos[0].replace(/(\.\w+)$/, '.clean$1'), s = scrub(pos[0], out), gone = s.before.filter(t => t.kind !== 'ai');
+      const out = o.out && o.out !== true ? o.out : pos[0].replace(/(\.\w+)$/, '.clean$1'), s = scrub(pos[0], out), left = new Set(s.after.map(t => `${t.where}|${t.key}|${t.value}`)), gone = s.before.filter(t => !left.has(`${t.where}|${t.key}|${t.value}`));
       console.log(`Removed ${gone.length} tags:\n${show(gone)}\nKept (AI labels): ${s.kept.length ? '\n' + show(s.kept) : 'none'}\n${o.check ? `After:\n${show(s.after)}\n` : ''}Wrote ${path.resolve(out)} (picture and sound copied, not re-encoded). Still label it as AI where the platform asks.`);
     }
   } catch (e) { if (e instanceof Use) { console.error(e.message); process.exit(1); } throw e; }

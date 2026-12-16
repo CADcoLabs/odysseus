@@ -22,6 +22,17 @@ run('megamind: capture, tray till the yes, broken promise sent back, recall, lad
 }
 run('see: rolling captions merged, frame budget, pinned seconds, near-identical frames dropped, a real clip read', /see self-test: ok/, S('see.mjs'), 'test');
 run('demand: rising, steady and falling readers, the busiest day, ASKED/NICHE/QUIET from search completions', /demand self-test: ok/, S('demand.mjs'), 'test');
+run('listen: search, rising topics, new repos, mentions and imports, offline', /listen self-test: ok/, S('listen.mjs'), 'test');
+run('carousel: slides from a script or a finished video at each platform size, checked', /carousel self-test: ok/, S('carousel.mjs'), 'test');
+run('stats: private analytics to a measure CSV, every missing number said so', /stats self-test: ok/, S('stats.mjs'), 'test');
+run('upload: private drafts only, public refused, queue and DM drafts never send', /upload self-test: ok/, S('upload.mjs'), 'test');
+run('repurpose: blog, newsletter, Telegram post and web keywords from a script', /repurpose self-test: ok/, S('repurpose.mjs'), 'test');
+run('geo: AI-search site audit, llms.txt draft, mention check with paid calls as a dry run', /geo self-test: ok/, S('geo.mjs'), 'test');
+run('wiki: cited passages, verse and page locations, changed-page check', /wiki self-test: ok/, S('wiki.mjs'), 'test');
+run('gpx: a GPS track to a route the route film reads, with camera keys', /gpx self-test: ok/, S('gpx.mjs'), 'test');
+run('planettex: seamless gas giant, rocky and ice textures', /planettex self-test: ok/, S('planettex.mjs'), 'test');
+run('mascot: layered SVG mascot, turnaround and expression sheet', /mascot self-test: ok/, S('mascot.mjs'), 'test');
+run('stills: index stills by prompt and find them again', /stills self-test: ok/, S('stills.mjs'), 'test');
 { // grow: demand offline, papers by DOI, channel turns, Chinese platform checklists
   const G = path.join(root, 'grow'); fs.mkdirSync(G, { recursive: true });
   const ex = (a, env = {}) => { const q = spawnSync(process.execPath, a, { cwd: root, encoding: 'utf8', timeout: 120000, env: { ...process.env, ...env } }); return { code: q.status, out: q.stdout + q.stderr } };
