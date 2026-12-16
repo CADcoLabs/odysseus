@@ -333,6 +333,8 @@ if ((() => { try { createRequire(path.join(os.homedir(), '.odysseus', 'x.js'))('
 // never invent a date (UNRELEASED-DATES): only the maker's date, with their words; too tight gives a smaller version, never a later date
 { const dv = path.join(root, 'dates'); fs.mkdirSync(dv, { recursive: true });
   refuse('date: a post date with no words from the maker is refused at new', /only with the maker's own words[\s\S]*when do you want to post/, S('project.mjs'), 'new', 'made up date', '--in', dv, '--post', '2027-01-06');
+  refuse('date: an impossible day (2027-02-30) is refused, never rolled into March', /a date \(YYYY-MM-DD\)/, S('project.mjs'), 'new', 'bad day', '--in', dv, '--post', '2027-02-30', '--said', 'end of February');
+  refuse('date: --said must be the maker\'s words, not a flag value', /maker's own words about when to post/, S('project.mjs'), 'new', 'no words', '--in', dv, '--post', '2027-03-01', '--said', 'true');
   run('date: the maker\'s date is kept with their words', /Made /, S('project.mjs'), 'new', 'their date', '--in', dv, '--post', '2027-01-18', '--said', 'post it on the 18th');
   const td = fs.readdirSync(dv).map(x => path.join(dv, x)).find(x => /their-date/.test(x)) || path.join(dv, 'none'), tj = (() => { try { return JSON.parse(fs.readFileSync(path.join(td, 'project.json'), 'utf8')) } catch { return {} } })();
   if (!(tj.post && tj.post.date === '2027-01-18' && tj.post.said === 'post it on the 18th')) { bad++; console.log('FAIL date: project.json holds { date, said }', JSON.stringify(tj.post)); } else console.log('ok   date: project.json holds { date, said }');

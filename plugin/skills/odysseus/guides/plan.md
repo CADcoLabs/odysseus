@@ -62,7 +62,7 @@ seconds: 60
 
 ## The schedule, worked back from the post date
 
-Pick the post date first (when your viewers are online, see `guides/publishing.md`), then work backwards:
+Start from the maker's own post date (ask once, "when do you want to post?"; "as soon as it's good" is a fine answer, and a date is never one you pick). Then work backwards in hours and days, not film weeks. If the work does not fit, offer a smaller version (shorter, stills instead of full animation, one review round), never a later date:
 
 ```sh
 node scripts/brief.mjs --schedule --post 2026-12-20 --for shorts --seconds 60 --way code --level first --hours 2
@@ -145,7 +145,7 @@ One folder per video, the same layout every time:
 
 ## Levels
 
-**First video.** Fill in the brief's first sentence and the five answers from `guides/lifecycle.md` stage 0. One way of making, free tools, one look. Pick a post date two weeks away and run `--schedule` with `--level first`.
+**First video.** Fill in the brief's first sentence and the five answers from `guides/lifecycle.md` stage 0. One way of making, free tools, one look. Ask when they want to post, and run `--schedule` back from their date with `--level first`.
 
 **Getting good.** The full brief, checked. A budget with tries and 20% for fixes. A look test and a test of the hardest shot before anything else. A schedule you compare with your real hours afterwards.
 

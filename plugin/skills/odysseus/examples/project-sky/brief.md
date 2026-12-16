@@ -56,7 +56,7 @@ This is for curious adults scrolling Shorts who want one everyday thing finally 
 **Backup:** The computer voice if Kokoro fails; fewer, longer shots if a painted sky shimmers in the render.
 <!-- What you do if the paid or risky step fails -->
 
-**Post date:** 2026-12-15 (guess, for the maker's yes; the maker posts). Agents make it this week.
+**Post date:** as soon as it is good (the maker: "as soon as it's good"; the maker posts). Agents make it this week.
 <!-- Day and hour, from brief.mjs --schedule -->
 
 **Done means:** Facts match facts.md, no hold over 2.5 s without movement, no silence over 0.3 s, about -14 LUFS, captions spelled right, frames.mjs shows no flagged frame left unexplained, title and thumbnail claim nothing the video does not show.
