@@ -4,6 +4,8 @@
 
 **Licence and install.** Free and open source (MIT): https://github.com/DanielSWolf/rhubarb-lip-sync/releases. One program, no install.
 
+**Start with `mouth.mjs`.** `node scripts/mouth.mjs make voice.wav --text script.txt --out mouth.json` runs Rhubarb when it is here and its own built-in way when it is not, checks the result, and feeds `puppet.mjs`, `host3d.mjs` and Blender (`guides/talking-characters.md`).
+
 **How Claude drives it.** The command line: `rhubarb -f json -d script.txt -o mouth.json vo.wav`. Giving it the script (`-d`) makes it far more accurate. The JSON lists mouth cues (A to H, plus X for rest) with start and end times.
 
 ## Method

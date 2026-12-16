@@ -45,6 +45,11 @@ Every scene page keeps one contract: `window.film = { seconds, ready, draw(t), p
 | A typewriter typing a title, with key sounds | `typewriter.mjs` | platen |
 | A visualiser that hits on the song's beats | `audioviz.mjs` | 7g3n/phase-viz |
 | Interface sounds (clicks, toggles, chimes) on cue | `foley.mjs` | eakbulut/foley |
+| A house or set from a floor plan: walk-through, dollhouse orbit, top view, corner shot (`guides/3d-recipes.md`) | `room.mjs`, `rig3d.mjs` | laanlabs/openPlan3D, viettranx/3dviz-pro-max (ideas) |
+| A machine cutaway or exploded view with timed labels and flow arrows (`guides/cutaway.md`) | `cutaway.mjs` | wheresryan22/anatomy (ideas) |
+| Volumetric clouds, a sky timelapse or a flight through clouds, from a real day's weather if wanted (`guides/clouds.md`) | `clouds.mjs` | lovisdotio/cloud-lab (ideas) |
+| A look check of any three.js film: sheet, verdict, 20 art directions (`guides/three-quality.md`) | `worldcheck.mjs` | StarKnightt/world-taste |
+| A photoreal path traced pass on a three.js film (`guides/three-quality.md`) | `pathtrace.mjs` | gkjohnson/three-gpu-pathtracer |
 
 Each vendor folder keeps its licence and a `SOURCE.md` with the pinned commit, what was left out, and why.
 
