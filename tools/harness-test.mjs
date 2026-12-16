@@ -28,6 +28,7 @@ run('scrub: location and device tags removed, AI labels kept, C2PA files refused
 run('framecite: cited times checked against the video and pulled as frames', /framecite self-test: ok/, S('framecite.mjs'), 'test');
 run('listen: search, rising topics, new repos, mentions and imports, offline', /listen self-test: ok/, S('listen.mjs'), 'test');
 run('carousel: slides from a script or a finished video at each platform size, checked', /carousel self-test: ok/, S('carousel.mjs'), 'test');
+{ const q = spawnSync(process.execPath, [S('carousel.mjs'), 'test'], { cwd: root, encoding: 'utf8', timeout: 240000, env: { ...process.env, ODYSSEUS_NO_DRAWTEXT: '1' } }), ok = q.status === 0 && /carousel self-test: ok/.test(q.stdout); if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', 'carousel: with no drawtext in ffmpeg (Homebrew on a Mac) the text is drawn in the browser instead', ok ? '' : '\n' + (q.stdout + q.stderr).slice(-600)); }
 run('stats: private analytics to a measure CSV, every missing number said so', /stats self-test: ok/, S('stats.mjs'), 'test');
 run('upload: private drafts only, public refused, queue and DM drafts never send', /upload self-test: ok/, S('upload.mjs'), 'test');
 run('repurpose: blog, newsletter, Telegram post and web keywords from a script', /repurpose self-test: ok/, S('repurpose.mjs'), 'test');

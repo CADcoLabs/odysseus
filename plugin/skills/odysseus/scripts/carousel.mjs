@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { hasDrawtext } from './drawtext.mjs';
 
 export const PLATFORMS = {
   instagram: { w: 1080, h: 1350, max: 20, safe: { x: 80, top: 90, bottom: 130 } },
@@ -100,22 +101,53 @@ function pickFont(brand, texts) {
   if (!f) throw new Error('no font file found. Put a .ttf path in brand.json as "font"');
   return f;
 }
+// text without ffmpeg's drawtext (Homebrew's ffmpeg has no freetype): each line drawn with the brand font in a headless
+// browser onto a transparent picture the size of the card, which ffmpeg lays over the background. Same lines, sizes and places.
+// items: [{ text, x, w, align: 'left'|'center', y, size, color, box: { color, alpha, border } }]
+function textLayer(out, file, W, H, items, fontFile) {
+  const job = path.join(out, '.layer.json'); fs.writeFileSync(job, JSON.stringify({ file: path.join(out, file), W, H, items, font: path.resolve(out, fontFile) }));
+  const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'layer', job], { encoding: 'utf8', timeout: 120000 });
+  fs.rmSync(job, { force: true });
+  if (r.status !== 0 || !fs.existsSync(path.join(out, file))) throw new Error(`this ffmpeg has no drawtext, and the text could not be drawn in a browser either: ${((r.stderr || r.stdout || '').trim().split('\n').pop() || 'no browser').slice(0, 200)}. Install Chrome or Edge, or an ffmpeg built with freetype`);
+}
+async function drawLayer(jobFile) {
+  const J = JSON.parse(fs.readFileSync(jobFile, 'utf8')), { openPage } = await import('./browser.mjs');
+  const page = await openPage('about:blank', J.W, J.H);
+  try {
+    const font = fs.readFileSync(J.font).toString('base64'), fmt = /\.otf$/i.test(J.font) ? 'opentype' : 'truetype';
+    const png = await page.run(`(async () => {
+      const J = ${JSON.stringify({ W: J.W, H: J.H, items: J.items })};
+      const ff = new FontFace('card', 'url(data:font/${fmt};base64,${font})'); await ff.load(); document.fonts.add(ff);
+      const c = document.createElement('canvas'); c.width = J.W; c.height = J.H; const g = c.getContext('2d'); g.textBaseline = 'top';
+      for (const it of J.items) {
+        g.font = it.size + 'px card'; const w = g.measureText(it.text).width, x = it.align === 'center' ? it.x + (it.w - w) / 2 : it.x;
+        if (it.box) { g.fillStyle = it.box.color; g.globalAlpha = it.box.alpha; g.fillRect(x - it.box.border, it.y - it.box.border, w + 2 * it.box.border, it.size + 2 * it.box.border); g.globalAlpha = 1; }
+        g.fillStyle = it.color; g.fillText(it.text, x, it.y);
+      }
+      return c.toDataURL('image/png').split(',')[1];
+    })()`);
+    fs.writeFileSync(J.file, Buffer.from(png, 'base64'));
+  } finally { await page.close(); }
+}
+
 // draw one card with ffmpeg: background, accent bar, each line its own drawtext from a text file (no escaping), optional logo
 function drawCard(out, file, blocks, P, brand, fontName) {
-  const tmp = [], f = [];
+  const tmp = [], f = [], layer = [], dt = hasDrawtext();
   blocks.forEach((b, bi) => {
     const fit = fitText(b.text, { w: b.box.w, h: b.box.h, max: b.max, min: b.min });
     const total = fit.lines.length * fit.lineH, yTop = Math.round(b.box.y + (b.box.h - total) / 2);
     if (b.bar) f.push(`drawbox=x=${b.box.x}:y=${Math.max(0, yTop - 60)}:w=140:h=12:color=${hex(brand.colors.accent)}:t=fill`);
     fit.lines.forEach((l, li) => {
+      if (!dt) { layer.push({ text: l || ' ', x: Math.round(b.box.x), w: Math.round(b.box.w), align: b.align === 'center' ? 'center' : 'left', y: yTop + li * fit.lineH, size: fit.size, color: '#' + hex(b.color).slice(2) }); return; }
       const tf = `.t_${bi}_${li}.txt`; fs.writeFileSync(path.join(out, tf), l || ' '); tmp.push(tf);
       const xs = b.align === 'center' ? `${b.box.x}+(${Math.round(b.box.w)}-text_w)/2` : String(Math.round(b.box.x));
       f.push(`drawtext=fontfile=${fontName}:textfile=${tf}:expansion=none:fontsize=${fit.size}:fontcolor=${hex(b.color)}:x=${xs}:y=${yTop + li * fit.lineH}`);
     });
   });
-  const logo = brand.logo && fs.existsSync(brand.logo) ? brand.logo : null;
-  const chain = `[0]${f.join(',') || 'null'}[bg]` + (logo ? `;[1]scale=140:-1[lg];[bg][lg]overlay=W-w-${P.safe.x}:${P.safe.top}` : '');
-  const r = run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${hex(brand.colors.background)}:s=${P.w}x${P.h}`, ...(logo ? ['-i', path.resolve(logo)] : []),
+  const logo = brand.logo && fs.existsSync(brand.logo) ? brand.logo : null, lay = layer.length ? '.layer.png' : null;
+  if (lay) { textLayer(out, lay, P.w, P.h, layer, fontName); tmp.push(lay); }
+  const li = lay ? 2 : 1, chain = `[0]${f.join(',') || 'null'}${lay ? '[b0];[b0][1]overlay=0:0' : ''}[bg]` + (logo ? `;[${li}]scale=140:-1[lg];[bg][lg]overlay=W-w-${P.safe.x}:${P.safe.top}` : '');
+  const r = run('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${hex(brand.colors.background)}:s=${P.w}x${P.h}`, ...(lay ? ['-i', lay] : []), ...(logo ? ['-i', path.resolve(logo)] : []),
     '-filter_complex', chain, ...(logo ? [] : ['-map', '[bg]']), '-frames:v', '1', file], { cwd: out });
   tmp.forEach(t => fs.rmSync(path.join(out, t), { force: true }));
   if (r.status !== 0) throw new Error(`ffmpeg could not draw ${file}: ${(r.stderr || '').split('\n')[0]}`);
@@ -198,9 +230,12 @@ export function fromVideo(film, o) {
     if (!fitText(o.hook, { ...box, max: 96, min: brand.minFont || 44 })) throw new Error('slide 1 hook is too long to stay readable. Use fewer words');
     const font = pickFont(brand, [o.hook]), fontName = '.font' + path.extname(font), fit = fitText(o.hook, { ...box, max: 96, min: brand.minFont || 44 });
     fs.copyFileSync(font, path.join(out, fontName)); const y = Math.round(box.y + (box.h - fit.lines.length * fit.lineH) / 2);
-    const f = fit.lines.map((l, li) => { fs.writeFileSync(path.join(out, `.h${li}.txt`), l); return `drawtext=fontfile=${fontName}:textfile=.h${li}.txt:expansion=none:fontsize=${fit.size}:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=18:x=(w-text_w)/2:y=${y + li * fit.lineH}`; });
-    const r = run('ffmpeg', ['-v', 'error', '-y', '-i', slides[0].file, '-vf', f.join(','), '.hook.png'], { cwd: out });
-    if (r.status === 0) fs.renameSync(path.join(out, '.hook.png'), path.join(out, slides[0].file));
+    const dt = hasDrawtext(); if (!dt) textLayer(out, '.hooklayer.png', P.w, P.h, fit.lines.map((l, li) => ({ text: l, x: 0, w: P.w, align: 'center', y: y + li * fit.lineH, size: fit.size, color: '#ffffff', box: { color: '#000000', alpha: 0.55, border: 18 } })), fontName);
+    const f = !dt ? [] : fit.lines.map((l, li) => { fs.writeFileSync(path.join(out, `.h${li}.txt`), l); return `drawtext=fontfile=${fontName}:textfile=.h${li}.txt:expansion=none:fontsize=${fit.size}:fontcolor=white:box=1:boxcolor=black@0.55:boxborderw=18:x=(w-text_w)/2:y=${y + li * fit.lineH}`; });
+    const r = dt ? run('ffmpeg', ['-v', 'error', '-y', '-i', slides[0].file, '-vf', f.join(','), '.hook.png'], { cwd: out }) : run('ffmpeg', ['-v', 'error', '-y', '-i', slides[0].file, '-i', '.hooklayer.png', '-filter_complex', '[0][1]overlay=0:0', '.hook.png'], { cwd: out });
+    fs.rmSync(path.join(out, '.hooklayer.png'), { force: true });
+    if (r.status !== 0) throw new Error(`ffmpeg could not draw the hook on ${slides[0].file}: ${(r.stderr || '').split('\n')[0]}`);
+    fs.renameSync(path.join(out, '.hook.png'), path.join(out, slides[0].file));
     fit.lines.forEach((_, li) => fs.rmSync(path.join(out, `.h${li}.txt`), { force: true })); fs.rmSync(path.join(out, fontName), { force: true });
     slides[0].caption = o.hook; slides[0].boxes = [box];
   }
@@ -312,6 +347,7 @@ function selfTest() {
 
 if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)) === fs.realpathSync(b) } catch { return path.resolve(a) === b } })(process.argv[1], fileURLToPath(import.meta.url))) {
   const a = process.argv.slice(2), cmd = a.shift(); if (cmd === 'test') { selfTest(); process.exit(0); }
+if (cmd === 'layer') { await drawLayer(a[0]); process.exit(0); }
   const opt = k => { const i = a.indexOf(k); return i < 0 ? null : a.splice(i, 2)[1]; };
   const o = { for: opt('--for') || 'instagram', brand: opt('--brand'), out: opt('--out'), slides: opt('--slides'), hook: opt('--hook'), fit: opt('--fit'), year: opt('--year'), width: opt('--width') };
   const src = a[0], usage = () => { console.log('node scripts/carousel.mjs from-video <film> | from-script <script> | long <film|folder> --out long.png | recap data.csv --year 2026 | check <folder> [--for instagram]'); process.exit(1); };
