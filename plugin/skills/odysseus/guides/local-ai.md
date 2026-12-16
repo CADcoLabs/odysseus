@@ -5,7 +5,7 @@ Read this when the maker wants AI pictures, video or music with no credits, when
 **Checked: 2026-12-10** against the ComfyUI server code (v0.48.0), the model cards on Hugging Face and the stable-diffusion.cpp release notes. Models and licences change every few weeks: re-check a model card before a monetised video, and refresh this page with `models.md` every 30 days.
 
 <!-- contents -->
-**Contents:** When to use it · What this computer can run · First model · Run a workflow · Templates and batches · stable-diffusion.cpp · Character LoRA · Fixing one part of a still · Upscale last · Acting it yourself · Talking heads · Recast a person · Singing voices · Faster and smaller · Licences · Safety · Takes, prompts and where a picture came from · No graphics card · What it does not fix
+**Contents:** When to use it · What this computer can run · First model · Run a workflow · Templates and batches · stable-diffusion.cpp · Character LoRA · Fixing one part of a still · Upscale last · Acting it yourself · Talking heads · Relip a clip · A presenter over a film · Sign language · Your own face drives a character · Recast a person · Singing voices · Faster and smaller · Licences · Safety · Takes, prompts and where a picture came from · No graphics card · What it does not fix
 <!-- /contents -->
 
 ## When to use it
@@ -157,9 +157,50 @@ Built from: [ArnavGow/motion-mirror](https://github.com/ArnavGow/motion-mirror) 
 
 ## Talking heads
 
-`node scripts/local.mjs talk --still face.png --voice line.wav --mouth 0.42,0.30,0.16,0.10 --out talk.mp4` turns one character still and a voice into a lip-synced clip of any length on the maker's card. The voice is cut at its pauses into pieces no longer than the model takes (`--max`, 10 s by default), each piece starts on the last frame of the one before, and the pieces are joined at their exact lengths with the original voice laid back. `--mouth` (the mouth box) runs `sync.mjs` on the result and refuses lips more than a frame off. The template is the maker's own talking-head add-on, with image, audio and seconds slots. The seeds of every piece are kept in `talk.json`, so one bad piece can be made again.
+`node scripts/local.mjs talk --still face.png --voice line.wav --mouth 0.42,0.30,0.16,0.10 --project . --who "Ava" --out talk.mp4` turns one character still and a voice into a lip-synced clip of any length on the maker's card. The voice is cut at its pauses into pieces no longer than the model takes (`--max`, 10 s by default), each piece starts on the last frame of the one before, and the pieces are joined at their exact lengths with the original voice laid back. `--mouth` (the mouth box) runs `sync.mjs` on the result and refuses lips more than a frame off. No template ships with Odysseus: the maker exports their own talking-head workflow, with image, audio and seconds slots, and with none saved the error prints the exact `templates add` command and the models that may be used for paid work. The seeds of every piece are kept in `talk.json`, so one bad piece can be made again. A film that fails its checks stays in the pieces folder; nothing is written to `--out`.
 
-Built from: [Alibaba-Quark/LiveAvatar](https://github.com/Alibaba-Quark/LiveAvatar) (Apache-2.0), long avatars piece by piece; [rookiestar28/ComfyUI-LongCat-Avatar](https://github.com/rookiestar28/ComfyUI-LongCat-Avatar) (MIT); [latent-variable/deep-learning-birthday](https://github.com/latent-variable/deep-learning-birthday) (MIT), InfiniteTalk on a home card; [VisualFrisson/ComfyUI-OneShotMV](https://github.com/VisualFrisson/ComfyUI-OneShotMV) (MIT), a song cut on the beat; [walkskysu/digital-human-koubo-comfyui](https://github.com/walkskysu/digital-human-koubo-comfyui) (MIT); [animede/Realtime_Narration_Video](https://github.com/animede/Realtime_Narration_Video) (Apache-2.0, 48 GB cards); ideas only: [ShmuelRonen/ComfyUI-LatentSyncWrapper](https://github.com/ShmuelRonen/ComfyUI-LatentSyncWrapper), [yuvraj108c/ComfyUI-FLOAT](https://github.com/yuvraj108c/ComfyUI-FLOAT) and [Zzz1phyrf/ComfyUI-H3-LongVideo](https://github.com/Zzz1phyrf/ComfyUI-H3-LongVideo) (no licence stated), [PedroMarinhoDev/ComfyUI-LongCat-Avatar](https://github.com/PedroMarinhoDev/ComfyUI-LongCat-Avatar) (GPL-3.0).
+- **Whose face:** `--who` must be a name in the Who column of People and voices in `rights.md`, and the Consent column must say `yes, 2026-12-01` (the day they agreed) for a real person, or `invented` for a made-up one. Other plain forms pass too, such as "signed release, this film only" or "email 2026-01-01, no time limit" (guides/rights.md, "People and voices"). Any word the reader does not know makes the answer unclear, and unclear is refused. When a person has several rows, the weakest answer counts. A yes that names only their face or a photo does not cover their voice (and "yes, voice" does not cover their face): write `yes, face and voice, 2026-12-01`, or a plain yes.
+- **Whose voice:** the same person, unless `--voice-of "<name>"` says another, who needs their own yes. `--voice-of stock` is for a computer or library voice. The voice it took is printed and kept in the job file.
+- **No way round:** `run`, `batch` and `sweep` ask both questions, whose face and whose voice, of any lip model, of a template named after talk or relip, and of any workflow that feeds a picture or video and a sound to a model. The sound is followed along the wires, speech nodes and a second video's sound included. A song that a save node only lays on the finished film is not asked about. If nobody is in it (a song that moves landscapes), add `--no-person yes`; the job record keeps it. It does not open a known lip model. Odysseus cannot see inside a `--command` program, so that road always asks.
+- **Face and voice made together** (MOVA, Hallo-Live): `--says "the line" --mouth x,y,w,h` instead of `--voice`, with a template that has a text slot and no audio slot, or a `--command` with {text}. Long lines are cut at sentences, the pieces keep the sound they came with, and the result is checked for sound and for lips that follow it. Listen to the words yourself: they are not checked. The voice is the model's, never the person's, so a real person's Consent must name their voice too ("yes, face and voice, 2026-12-01").
+- **Look at one piece first:** `--pilot yes` makes only the first piece. `--redo 3` makes piece 3 and those after it again, and is refused when the still, the voice, the words or the mouth box changed since.
+- **Any other model:** `--command "python infer.py --image {image} --audio {audio} --out {out}"` runs the maker's own program instead of ComfyUI.
+
+Built from, for the pilot, the redo and the maker's own program: ideas from [fudan-generative-vision/Hallo-Live](https://github.com/fudan-generative-vision/Hallo-Live) (MIT) and [OpenMOSS/MOVA](https://github.com/OpenMOSS/MOVA) (Apache-2.0); looked at only: [TaekyungKi/AvatarForcing](https://github.com/TaekyungKi/AvatarForcing) (non-commercial). For the rest: [Alibaba-Quark/LiveAvatar](https://github.com/Alibaba-Quark/LiveAvatar) (Apache-2.0), long avatars piece by piece; [rookiestar28/ComfyUI-LongCat-Avatar](https://github.com/rookiestar28/ComfyUI-LongCat-Avatar) (MIT); [latent-variable/deep-learning-birthday](https://github.com/latent-variable/deep-learning-birthday) (MIT), InfiniteTalk on a home card; [VisualFrisson/ComfyUI-OneShotMV](https://github.com/VisualFrisson/ComfyUI-OneShotMV) (MIT), a song cut on the beat; [walkskysu/digital-human-koubo-comfyui](https://github.com/walkskysu/digital-human-koubo-comfyui) (MIT); [animede/Realtime_Narration_Video](https://github.com/animede/Realtime_Narration_Video) (Apache-2.0, 48 GB cards); ideas only: [ShmuelRonen/ComfyUI-LatentSyncWrapper](https://github.com/ShmuelRonen/ComfyUI-LatentSyncWrapper), [yuvraj108c/ComfyUI-FLOAT](https://github.com/yuvraj108c/ComfyUI-FLOAT) and [Zzz1phyrf/ComfyUI-H3-LongVideo](https://github.com/Zzz1phyrf/ComfyUI-H3-LongVideo) (no licence stated), [PedroMarinhoDev/ComfyUI-LongCat-Avatar](https://github.com/PedroMarinhoDev/ComfyUI-LongCat-Avatar) (GPL-3.0).
+
+## Relip a clip
+
+`node scripts/local.mjs relip --video clip.mp4 --voice new.wav --mouth 0.42,0.40,0.16,0.14 --project . --who "Ava" --out new.mp4` puts new words on the mouth of a clip that exists, through a template called `relip` (LatentSync, MuseTalk, with video and audio slots) or the maker's own program (`--command` with {video} {audio} {out}, or `$ODYSSEUS_RELIP`).
+
+- The voice is cut at its pauses like `talk`. Only the mouth box comes from the model, through a soft edge; the rest is the original picture, measured after (34 dB or the film is refused).
+- The same consent gate, `--voice-of` included. A yes to being filmed is not a yes to new words: ask for that, and write it on the row.
+- The lips are measured with `sync.mjs`. A model that gives the old mouth back is caught.
+- Best on a frontal face with small head moves, nothing crossing the mouth, and a box with room for an open jaw. `--fill pingpong` or `hold` stretches a clip shorter than the voice; `--from` picks the start.
+
+Built from: [cclank/lanshu-infinite-stream-koubo](https://github.com/cclank/lanshu-infinite-stream-koubo) and [cclank/lanshu-create-ai-presenter-video](https://github.com/cclank/lanshu-create-ai-presenter-video) (MIT), [lipku/LiveTalking](https://github.com/lipku/LiveTalking) (Apache-2.0); ideas only: [Zz-ww/SadTalker-Video-Lip-Sync](https://github.com/Zz-ww/SadTalker-Video-Lip-Sync) and [ajay-sainy/Wav2Lip-GFPGAN](https://github.com/ajay-sainy/Wav2Lip-GFPGAN) (no licence), [Rudrabha/Wav2Lip](https://github.com/Rudrabha/Wav2Lip) (non-commercial).
+
+## A presenter over a film
+
+`node scripts/presenter.mjs` needs only ffmpeg, no model.
+
+- **Reuse takes:** `library add take.mp4 --who "Ava" --project . --says "..." --mood warm --framing mcu`, then `library pick --script words.json --project . --voice full.wav` gives a clip per line, keeps repeats apart, and prints the relip command for each line that needs one.
+- **Place them:** `over presenter.webm --background film.mp4 --place right|left|circle|full --who "Ava" --project . --out out.mp4`. Alpha, a green or blue screen (found by itself) or `--matte`. The place of the captions stays clear.
+- HeyGen and other avatar services are paid, and the maker's choice. Their finished clips go through the same commands and the same gate. `--background` takes a file or a colour name ffmpeg knows.
+
+Built from ideas in: [Upload-Post/avatar-mix](https://github.com/Upload-Post/avatar-mix), [heygen-com/skills](https://github.com/heygen-com/skills), [0xMomo-NGClubs/ai-digital-human](https://github.com/0xMomo-NGClubs/ai-digital-human), [PunithVT/ai-avatar-system](https://github.com/PunithVT/ai-avatar-system) (MIT), [beatra-ai/talking-avatar-video-skill](https://github.com/beatra-ai/talking-avatar-video-skill) (MIT-0) and [jiahao6635/HeyGemWeb](https://github.com/jiahao6635/HeyGemWeb) (Apache-2.0).
+
+## Sign language
+
+`node scripts/presenter.mjs sign film.mp4 --signer signer.mp4 --kind person --who "Sam Lee" --project . --out signed.mp4` lays a signer over the whole film: one sixth of the picture, on the right, inside the safe area, above the captions, never cropped. When the picture under the window is busy it stops and shows what would be hidden; `--layout beside` covers nothing.
+
+- **The numbers** (read 2026-12-11): one sixth, on the right, is Ofcom's, as quoted in [ITU-R BT.2448-1](https://www.itu.int/dms_pub/itu-r/opb/rep/R-REP-BT.2448-1-2025-PDF-E.pdf) (09/2025); `--standard ami` takes the one eighth of [AMI's 2026 specifications](https://www.ami.ca/sites/default/files/2026-07/AMI_ASL_Technical%20Specifications%202026.pdf) (Canada). Ofcom revised its code in April 2024 and its pages could not be opened here: check the current text before a UK broadcast delivery.
+- **Signing made by a machine is refused as a finished track** until a Deaf signer has watched it and has a row saying so (`--approved-by`). Sign languages carry meaning in the face, body and space, and a hearing maker cannot see the mistakes ([WFD and WASLI statement](https://wfdeaf.org/wp-content/uploads/WFD-and-WASLI-Statement-on-Avatar-FINAL-14032018-Updated-14042018.pdf), 2018). `--draft yes` makes a red-framed copy to show them.
+
+Looked at for ideas only: [DFKI-SignLanguage/MMS-Player](https://github.com/DFKI-SignLanguage/MMS-Player) (GPL-3.0), which plays signing on a 3D figure; its output is a draft for a Deaf signer to judge, never the finished track.
+
+## Your own face drives a character
+
+`node scripts/facecap.mjs read take.csv --mine yes --out performance.json` turns a recorded face into the `face` part of performance.json. It reads Live Link Face (iPhone, free), MediaPipe, OpenSeeFace and VMC recordings. `check performance.json --voice voice.wav` finds flicker, frozen stretches and a face that runs late. Hold a resting face for a second at the start, and clap once. `track video.mp4` works where MediaPipe is installed. Live, `node scripts/host3d.mjs live --track vmc|openseeface` drives a host from a tracker already running on this computer; it has not yet been tried with a real tracker. VMC turns are read the same way by both tools (Unity's left-handed turns made ours, the head counted from the neck). [open-vt](https://github.com/erodozer/open-vt) (MIT) is a free stand-alone alternative.
 
 ## Recast a person
 
@@ -218,6 +259,24 @@ The program is free; the model has its own licence, and the licence follows the 
 | HunyuanVideo, 1.5 | Tencent Hunyuan Community | Not in the EU, the UK or South Korea |
 | MiniMax H3 (open weights) | MiniMax H3 Community | Not in the EU, the UK, South Korea or the USA, outputs included; credit shown in commercial products. Do not use it for a maker there |
 | stable-diffusion.cpp, ComfyUI (programs) | MIT, GPL-3.0 | Yes |
+
+Talking and lip-sync models, each read on its own page 2026-12-11:
+
+| Model | Licence | For a monetised channel |
+|---|---|---|
+| InfiniteTalk, MultiTalk, LiveAvatar, Wan2.2-S2V-14B, MOVA-720p | Apache-2.0 | Yes |
+| LongCat-Video-Avatar, Hallo2, Hallo3 | MIT on the card | Yes; check the parts they are built on |
+| MuseTalk | MIT, "even commercially" | Yes; the owner of its HDTF training clips is not settled, so a client may ask |
+| LatentSync 1.5, 1.6 | Code Apache-2.0, weights OpenRAIL++ | Yes, within its use rules |
+| SadTalker | Apache-2.0, with third-party parts under their own terms | Yes for its own part; read the list |
+| LivePortrait | MIT, but its InsightFace detector is for non-commercial research | Only with the detector replaced |
+| GFPGAN (face clean-up) | Apache-2.0, with parts under non-commercial terms | Doubtful: ask, or leave it out |
+| **Wav2Lip, and tools using its weights** | Personal, research, non-commercial | **No** |
+| **FLOAT, AvatarForcing** | CC BY-NC 4.0 | **No** |
+| **CodeFormer (face clean-up)** | S-Lab 1.0, non-commercial | **No** |
+| HunyuanVideo-Avatar | None stated on the card | Not until it is stated |
+
+Lip-sync add-ons often bundle a face clean-up step: switch off CodeFormer and GFPGAN on work that earns.
 
 A LoRA has its own licence too, and so does any face in it: a LoRA of a real person needs that person's yes.
 

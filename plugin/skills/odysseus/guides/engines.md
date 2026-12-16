@@ -13,8 +13,8 @@ Licences and prices change; these were checked on the date in `scripts/fresh.jso
 Each has when to use it and not, the licence and install, how Claude drives it, the method step by step, the pitfalls, and the styles it makes best. Read the one for the tool the maker picked before the first step.
 
 - 3D: `guides/tools/blender.md` (and `guides/blender.md` for one filmed shot), `guides/tools/unreal.md`, `guides/tools/godot.md`, `guides/tools/bevy.md`, `guides/tools/threejs.md` (the built-in route: HTML canvas, JavaScript, a headless browser, ffmpeg) with `guides/tools/three-quarks.md` for sparks, smoke and trails, `guides/tools/unity.md`
-- 2D and motion graphics: `guides/remotion.md`, `guides/tools/hyperframes.md`, `guides/tools/motion-canvas.md`, `guides/tools/manim.md`, `guides/tools/synfig.md`, `guides/tools/opentoonz.md`, `guides/tools/krita.md`, `guides/tools/pencil2d.md`, `guides/tools/grease-pencil.md`, `guides/tools/rough.md`, `guides/tools/lottie.md`, `guides/tools/line-art-animation.md`, `guides/tools/sakuga-vfx.md`, `guides/tools/gsap.md`, `guides/tools/theatre.md`
-- Editing and finishing: `guides/tools/ffmpeg.md`, `guides/tools/resolve.md`, `guides/tools/kdenlive-shotcut.md`, `guides/tools/natron.md`, `guides/tools/video-use.md`, `guides/tools/scarlet.md`, `guides/tools/openscreen.md`
+- 2D and motion graphics: `guides/remotion.md`, `guides/tools/hyperframes.md`, `guides/tools/raea.md`, `guides/tools/effectcraft.md`, `guides/tools/motion-canvas.md`, `guides/tools/manim.md`, `guides/tools/synfig.md`, `guides/tools/opentoonz.md`, `guides/tools/krita.md`, `guides/tools/pencil2d.md`, `guides/tools/grease-pencil.md`, `guides/tools/rough.md`, `guides/tools/lottie.md`, `guides/tools/line-art-animation.md`, `guides/tools/sakuga-vfx.md`, `guides/tools/gsap.md`, `guides/tools/theatre.md`
+- Editing and finishing: `guides/tools/ffmpeg.md`, `guides/tools/resolve.md`, `guides/tools/kdenlive-shotcut.md`, `guides/tools/opencut.md`, `guides/tools/editors.md` (every editor and app, free first), `guides/tools/natron.md`, `guides/tools/video-use.md`, `guides/tools/scarlet.md`, `guides/tools/openscreen.md`
 - Sound and music by hand: `guides/tools/ardour.md` (mix the film's sound in layers), `guides/tools/lmms.md` (write your own score), `guides/tools/audacity.md` (optional: hand-edit one recording)
 - Props and stills: `guides/tools/blockbench.md` (quick low-poly props), `guides/tools/gimp-darktable.md` (optional: real photos, thumbnails), `guides/tools/storyboarder.md` (optional: boards with no AI image tool)
 - AI on the maker's own graphics card (ComfyUI, stable-diffusion.cpp; open image, video and music models, no credits): `guides/local-ai.md`
@@ -22,7 +22,7 @@ Each has when to use it and not, the licence and install, how Claude drives it, 
 - Looks and kits from other skills and connectors (each guide says what it makes and how Odysseus hands it the build): `guides/tools/directing-stickman-videos.md` (stickman and whiteboard, 20 looks), `guides/tools/papercraft.md` (pop-up paper worlds), `guides/tools/pixelcore.md` and `guides/tools/pixelfx.md` (lit pixel art and pixel effects), `guides/tools/holo-card-studio.md` (foil and lenticular cards), `guides/tools/openmotion.md` (a motion-film studio), `guides/tools/roblox-in-this-town.md` (Roblox story Shorts)
 - 3D helpers: `guides/tools/3dviz-pro-max.md` (measured 3D decisions), `guides/tools/scales-blender-mcp.md` (a Blender connector that builds, checks and renders a shot), `guides/tools/sculta.md` (exact mechanical props from text), `guides/tools/gamefactory-3a.md` (game assets and playable scenes)
 - Paid model hub and code reading: `guides/tools/scenario.md` (many paid AI models in one connector; opt-in, quote first), `guides/tools/rea.md` (how a website or app works, read from its code; not a video tool)
-- Characters and motion: `guides/tools/mpfb.md`, `guides/tools/meshy.md`, `guides/tools/mixamo.md`, `guides/tools/metahuman.md`, `guides/tools/rhubarb.md`
+- Characters and motion: `guides/tools/mpfb.md`, `guides/tools/meshy.md`, `guides/tools/mixamo.md`, `guides/tools/metahuman.md`, `guides/tools/rhubarb.md`; a character that talks, drawn, 3D or filmed: `guides/talking-characters.md`
 
 ## 3D: worlds, characters, cameras
 
@@ -79,6 +79,7 @@ Model in Blender, animate and render in three.js. The characters, props and sets
 | Tool | Licence | Best for |
 |---|---|---|
 | **Remotion** | Free for people and small companies; larger companies need a company licence | 2D motion, captions, maps, charts and explainers written as React, rendered exactly. `guides/remotion.md` |
+| **raea** | Free engine (FSL licence: free for the maker's own work, becomes Apache 2.0 after two years); paid cloud plans | Films, motion graphics, 3D and small games from one React and TypeScript file, rendered fast on the maker's own graphics card. Young, and rough on Windows and Linux. `guides/tools/raea.md` |
 | **HyperFrames** | Free | HTML pages turned into video, quick motion graphics |
 | **A code model writes the film** | Free with the model you have | One HTML page per film written by a code model from `make.mjs --code` (one material, one idea per scene, cut to the bar), recorded to video: `guides/code-film.md` |
 | **Motion Canvas** | Open source (MIT) | Code-made explainer animation in TypeScript, precise timing to a voice |
@@ -130,6 +131,7 @@ Licences checked on 2026-12-10 on each tool's official repository or site. `node
 | **ffmpeg** | Open source | Every join, encode and level in this skill; the assistant runs it |
 | **DaVinci Resolve (free)** | Free, not open source | A hand edit, colour grade and sound mix at a professional level |
 | **Kdenlive**, **Shotcut** | Open source (GPL) | A lighter free editor for a hand pass |
+| **OpenCut** | Open source (MIT), in the browser or on the desktop | A free, CapCut-like hand pass on a reel; handed the shots as a numbered folder (`handoff.mjs --format opencut`) |
 | **Ardour** | Open source (GPL-2.0); ready-made builds are pay-what-you-want, source free | The film's sound built and mixed by hand in layers: voice, room tone, footsteps, hits, music |
 | **LMMS** | Open source (GPL-2.0) | Your own score on a piano roll; plays `compose.mjs`'s `score.mid` on built-in instruments |
 | **Audacity** (optional) | Open source (GPL-3.0) | Hand-editing one recording; ffmpeg and `mix.mjs` already do this in code |

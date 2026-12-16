@@ -39,19 +39,77 @@ export function rightsRows(project) {
   const f = path.join(project, 'rights.md'); if (!fs.existsSync(f)) return [];
   return fs.readFileSync(f, 'utf8').split(/\r?\n/).filter(l => l.trim().startsWith('|') && !/^\|[\s|:-]+\|?$/.test(l.trim())).map(l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
 }
-// any word saying no makes the whole row a no: a gate fails safe
-export const SAYS_NO = /\b(no|not|none|never|un\w+|refused|declined|denied|pending|withdrawn|revoked|expired|without|awaiting|tbc|tbd)\b/i;
-// a real person's yes: a row whose name cell is exactly them, one cell that starts with a yes, and no word saying no
-export function consented(project, name) {
-  const n = String(name || '').trim().toLowerCase(); if (!n) return false;
-  return rightsRows(project).some(c => c.some(x => x.toLowerCase() === n) && c.some(x => /^(yes|signed|written|email|release)\b/i.test(x)) && !c.some(x => SAYS_NO.test(x)));
+// words that say no, or not yet: a gate fails safe. Whole words only, so Una, under and until are none of them
+export const SAYS_NO = /\b(no|not|none|never|nobody|refused?|refuses|declined?|denied|rejected|pending|waiting|awaiting|awaits|withdrawn|withdrew|revoked|cancell?ed|expired|without|maybe|tbc|tbd|todo|unsigned|unclear|unknown|undecided|unconfirmed|unsure|uncertain|unanswered|unresolved|unapproved|unwilling|unable|unlicen[cs]ed|uncleared|unauthori[sz]ed)\b|n['’]t\b|\?/i;
+// the People and voices tables of a rights sheet, each row as { name, shot, answer }: the name from the Who column (else the first), the answer
+// from the Consent column (else the last). Only a table under a People and voices heading, or one with a Consent column, holds people: crew lists,
+// music cues, assets and labels do not, nor do comments and code blocks
+export function peopleIn(text) {
+  const clean = c => c.replace(/\\\|/g, '|').replace(/\[([^\]]*)\]\(([^)]*)\)/g, '$1').replace(/[*_`\u200b-\u200f\u2060\ufeff\u00ad]/g, '').replace(/\s+/g, ' ').trim().normalize('NFC'), out = []; let head = null, first = true, section = '', rows = [];
+  const close = () => { const h = head || [], who = h.findIndex(c => /^(who|person|people|name|speaker|signer)\b/i.test(c)), exact = [/^consent$/i, /^consent\b/i].map(re => h.findIndex(c => re.test(c))).find(i => i >= 0) ?? -1, yes = exact >= 0 ? exact : h.findIndex(c => /consent|permission|agreed/i.test(c)), people = /\b(people|voices?)\b/i.test(section) || exact >= 0, W = Math.max(0, who); if (people) for (const c of rows) out.push({ name: c[W] || '', shot: W ? '' : c[1] || '', answer: (yes >= 0 ? c[yes] : c[(h.length || c.length) - 1]) || '', cells: c }); head = null; first = true; rows = [] };
+  for (const l of String(text).replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/^ *(```|~~~)[\s\S]*?(^ *\1|(?![\s\S]))/gm, '').split(/\r?\n/).map(x => x.trim())) {
+    if (!l.startsWith('|')) { if (!first) close(); if (/^#+\s/.test(l)) section = l; continue }
+    if (/^\|[\s|:-]+\|?$/.test(l) && l.includes('-') && !head && rows.length === 1) { head = rows.pop(); continue }
+    rows.push(l.replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map(clean)); first = false;
+  }
+  if (!first) close(); return out;
 }
+export function peopleRows(project) { const f = path.join(project, 'rights.md'); return fs.existsSync(f) ? peopleIn(fs.readFileSync(f, 'utf8')) : [] }
+export const WRITE = 'yes, 2026-12-01'; // the form every refusal shows
+// dates, found in the ways people write them. Each becomes one mark, and gives the moment it is over; 31 June, or a year in two digits, is no date
+const MON = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?', D = '\ue000', N = '\ue001';
+const DATE = new RegExp(`(?<![\\p{L}\\d])(?:(20\\d\\d)[-/.](\\d\\d?)[-/.](\\d\\d?)|(20\\d\\d)-(\\d\\d?)|(\\d\\d?)(?:st|nd|rd|th)? (?:of )?(${MON})\\.?,? (20\\d\\d)|(${MON})\\.? (\\d\\d?)(?:st|nd|rd|th)?,? (20\\d\\d)|(${MON})\\.?,? (20\\d\\d)|(\\d\\d?)[-/.](\\d\\d?)[-/.](20\\d\\d)|(\\d\\d?)[-/.](20\\d\\d)|(20\\d\\d))(?![\\p{L}\\d]|[-/.]\\d)`, 'gu');
+const startAt = (y, m, d) => { m = m === undefined ? 1 : isNaN(m) ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m.slice(0, 3)) / 3 + 1 : +m; return Date.UTC(+y, m - 1, d === undefined ? 1 : +d) };
+function overAt(y, m, d) { // m and d may be missing: the whole month, or the whole year
+  if (m === undefined) return Date.UTC(+y + 1, 0, 1); m = isNaN(m) ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m.slice(0, 3)) / 3 + 1 : +m; if (!(m >= 1 && m <= 12)) return NaN;
+  if (d === undefined) return Date.UTC(+y, m, 1); const t = new Date(Date.UTC(+y, m - 1, +d)); return t.getUTCMonth() === m - 1 && +d > 0 ? +t + 864e5 : NaN;
+}
+// what a Consent cell may be made of. Anything else in it makes the answer unclear, so a sentence nobody thought of is never a yes
+const THING = 'film|video|project|channel|series|reel|shorts?|ads?|campaign', LIMITS = new RegExp(`\\b(?:only (?:(?:for|in) )?(?:(?:this|the|her|his|their|my) )?(?:${THING}|face and voice|voice and face|face|voice)|(?:(?:this|the) (?:${THING})|face and voice|voice and face|face|voice) only)\\b`, 'g');
+const FINE = /\b(no (time |end )?(limits?|date)|no (expiry|restrictions?|payment|fee|charge|problem)|never expires|without (time )?limits?)\b/g;
+const KNOWN = new RegExp(`\\b(yes|signed|agreed|written|e-?mail|release|form|contract|agreement|consent|permission|message|text|phone|paper|letter|copy|scan|link|and|the|this|all|any|both|her|his|their|my|face|voice|photos?|pictures?|images?|body|sound|everything|name|likeness|${THING}|uses?|full|paid|unpaid)\\b`, 'g');
+const EMPTY = /^[\s,.;:()&+"'!/|✓✔–—-]*$/;
+const UNREAL = /\b(not (based on|of) (anyone|anybody|any (real )?person|a real (living )?person)( real)?|(not|no)( an?)? real( living)? (person|face|model)|not real|(no ?one|nobody) real|ai[- ](generated|made))\b/g;
+// what one Consent cell says: yes (a real person agreed), invented (nobody has this face), no (a no, a not yet, or a yes that has run out), or none
+// (empty or unclear). name is whose row it is: their own name in the cell says nothing new
+export function readAnswer(cell, name = '') {
+  const ends = [], starts = [], esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), low = x => String(x || '').normalize('NFC').toLowerCase().replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim();
+  let s = low(cell).replace(/[\ue000\ue001]/g, '?').replace(/(https?:\/\/|www\.)[^\s|<>]+/g, ' ');
+  s = s.replace(DATE, (all, y1, m1, d1, y2, m2, d3, m3, y3, m4, d4, y4, m5, y5, p, q, y6, m7, y7, y8) => {
+    const t = y1 ? overAt(y1, m1, d1) : y2 ? overAt(y2, m2) : y3 ? overAt(y3, m3, d3) : y4 ? overAt(y4, m4, d4) : y5 ? overAt(y5, m5) : y6 ? Math.min(...[overAt(y6, q, p), overAt(y6, p, q)].filter(x => x)) : y7 ? overAt(y7, m7) : overAt(y8);
+    const st = y1 ? startAt(y1, m1, d1) : y2 ? startAt(y2, m2) : y3 ? startAt(y3, m3, d3) : y4 ? startAt(y4, m4, d4) : y5 ? startAt(y5, m5) : y6 ? Math.max(startAt(y6, q, p), startAt(y6, p, q)) : y7 ? startAt(y7, m7) : startAt(y8);
+    return isFinite(t) ? (ends.push(t), starts.push(st), D) : all; // 03/04/2027 is read as the earlier of its two meanings, and starts at the later
+  });
+  const who = low(name), words = [who, ...who.split(/[^\p{L}\p{N}']+/u)].filter(w => w.length > 1 && !SAYS_NO.test(w) && !/^(yes|signed|agreed|written|e-?mail|release|on|file|only|until)$/.test(w)).sort((a, b) => b.length - a.length);
+  for (const w of words) s = s.replace(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?![\\p{L}\\p{N}])`, 'gu'), N);
+  const bare = x => x.replace(/[\ue000\ue001]/g, ' ');
+  s = s.replace(new RegExp(`^[${N}\\s:,]+`), '');
+  const made = /^(yes\b[\s,(:–—-]*)?(an? )?(invented|made[- ]up|fictional)\b( (person|character|presenter|host)\b)?/.exec(s) || /^(not a|no) real (living )?person\b/.exec(s);
+  if (made) { const rest = s.slice(made[0].length).replace(UNREAL, ' ').replace(new RegExp(D, 'g'), ' '); return SAYS_NO.test(rest) ? 'no' : EMPTY.test(rest) ? 'invented' : 'none' }
+  s = s.replace(FINE, ' '); if (SAYS_NO.test(s)) return 'no';
+  // an end: a date after until, through, expires or ends, or the second of two joined by a dash, a slash or "to". Two dates otherwise, or one ahead of today, is unclear
+  const now = Date.now(); let at = -1, over = false, plain = 0, ahead = false;
+  s = s.replace(new RegExp(`${D}(?:\\s*[-/\u2013\u2014]\\s*|\\s+to\\s+)(${D})|${D}|\\b(?:until|till|through|expires?(?: on)?|valid (?:to|until|till)|ends?(?: on)?) (?:the )?(${D})`, 'g'), (m, range, end) => {
+    at++; if (end) { if (ends[at] <= now) over = true; return ' ' }
+    if (starts[at] > now) ahead = true; if (!range) { plain++; return m } at++; if (ends[at] <= now) over = true; return ' ';
+  }); if (over) return 'no'; if (plain > 1 || ahead) return 'none';
+  s = s.replace(/^[\s,.:;"'(✓✔–—-]+/, ''); const strong = /^(yes|signed|agreed)\b/.test(s), weak = /^(written|e-?mail|release)\b/.test(s) && (s.includes(D) || /\b(yes|agreed|signed|on file)\b/.test(s)); if (!strong && !weak) return 'none';
+  s = s.replace(LIMITS, ' ').replace(new RegExp(`\\b(from|by) ${N}`, 'g'), ' ').replace(/\b(by (e-?mail|message|text|phone|paper|letter)|on (file|paper)|in writing)\b/g, ' ').replace(new RegExp(`\\b(for|in) (?=(this|the|all|any|both|her|his|their|my|face|voice|photos?|pictures?|${THING})\\b)`, 'g'), ' ');
+  return EMPTY.test(bare(s).replace(KNOWN, ' ')) ? 'yes' : 'none';
+}
+// a person's answer over all their rows, the weakest winning: no, then none (an empty or unclear cell), then yes or invented; absent when nobody has that name
+export function answerOf(project, name) {
+  const key = x => String(x || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase(), n = key(name), rows = n ? peopleRows(project).filter(r => key(r.name) === n).map(r => ({ ...r, says: readAnswer(r.answer, r.name) })) : [];
+  for (const says of ['no', 'none', 'yes', 'invented']) { const r = rows.find(x => x.says === says); if (r) return { says, row: r.cells, rows } } return { says: 'absent', row: null, rows };
+}
+// a real person's yes, and no row of theirs that says less
+export const consented = (project, name) => answerOf(project, name).says === 'yes';
 
 function dataset(o) {
   const [, project, id] = o._; if (!project || !id) throw Error('node scripts/lora.mjs dataset <project> <cast id> [--trigger word]');
   const c = castFolder(project, id), trigger = o.trigger || ('ody' + id.toLowerCase().replace(/[^a-z0-9]/g, ''));
   const real = o.real === 'yes' || (c.sheet && /real person|likeness of|the maker (themself|themselves)|based on a real/i.test(fs.readFileSync(c.sheet, 'utf8')));
-  if (real && !consented(project, c.name)) throw Error(`${c.name} is a real person: a LoRA of a face needs their yes. Add a row for ${c.name} under People and voices in ${path.join(project, 'rights.md')} with the consent (yes, signed, written or email), then run this again`);
+  if (real && !consented(project, c.name)) throw Error(`${c.name} is a real person: a LoRA of a face needs their yes. Add a row for ${c.name} under People and voices in ${path.join(project, 'rights.md')} with the consent written like this: ${WRITE}. Then run this again`);
   const files = [c.pics, o.from].filter(Boolean).flatMap(d => fs.readdirSync(d).filter(f => PIC.test(f)).map(f => path.join(d, f)));
   const seen = new Set(), keep = [], dropped = [];
   for (const f of files) {

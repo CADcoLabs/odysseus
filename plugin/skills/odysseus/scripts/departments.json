@@ -9,6 +9,20 @@
    "greats": "producers"
   },
   {
+   "role": "executive producer",
+   "duty": "Where the money and the rights come from, and the whole job from start to release: the promise kept, each stage moving, and somebody stepping in when one is not (oversee.mjs <project>, run by every agents.mjs go). Call the ghost director on a stage sent back twice; bring the maker in when its orders fail too.",
+   "catches": "a stage that goes round and round with nobody stopping it",
+   "greats": "producers"
+  },
+  {
+   "role": "co-producer",
+   "duty": "The hand-overs between stages: every open note has an owner, every hand-in gets its review, and what one stage promised the next one receives.",
+   "catches": "a note everybody thought somebody else had",
+   "also": [
+    "associate producer"
+   ]
+  },
+  {
    "role": "development executive",
    "duty": "Say in one line why this is worth making now and what it costs if it fails.",
    "catches": "a project that should have been a note"
@@ -79,6 +93,11 @@
    "greats": "producers"
   },
   {
+   "role": "line producer",
+   "duty": "The day-to-day money and time on every project, filmed or not: a cap before the first paid call, spend against the cap at every stage (oversee.mjs), and the dear shot made first.",
+   "catches": "a budget gone before the last shot"
+  },
+  {
    "role": "production manager",
    "duty": "Every tool and account the film needs, which are here, which are missing, and the free fallback for each.",
    "catches": "a stage that stops for a tool nobody checked"
@@ -109,6 +128,18 @@
    "role": "payroll",
    "duty": "Who is paid, how much, when, and the paper that says so.",
    "catches": "an unpaid person, a dispute"
+  },
+  {
+   "role": "unit production manager",
+   "duty": "On a shoot, the crew hired, the kit booked and the spending of each day signed off against the line producer's budget.",
+   "catches": "a hire nobody budgeted",
+   "also": [
+    "UPM"
+   ],
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
   }
  ],
  "rights": [
@@ -148,7 +179,10 @@
   {
    "role": "wardrobe",
    "duty": "The outfit written once and worn in every shot; its dirt level per scene.",
-   "catches": "a shirt that changes colour between cuts"
+   "catches": "a shirt that changes colour between cuts",
+   "also": [
+    "wardrobe supervisor"
+   ]
   },
   {
    "role": "hair and make-up",
@@ -163,12 +197,19 @@
    "duty": "The script from the maker's raw material, no [YOU:] left open, every fact sourced, every name in say.md.",
    "light": true,
    "catches": "a model's words sold as the maker's",
-   "greats": "writers"
+   "greats": "writers",
+   "also": [
+    "screenwriter"
+   ]
   },
   {
    "role": "script editor",
    "duty": "Read the first eight seconds aloud: do they earn the ninth? The triple hook present; the arc labelled line by line.",
-   "catches": "a dead first line"
+   "catches": "a dead first line",
+   "also": [
+    "story editor",
+    "script doctor"
+   ]
   },
   {
    "role": "cold reader",
@@ -222,7 +263,10 @@
   {
    "role": "props master",
    "duty": "A props list with a home for every prop, where it comes from and where it goes back.",
-   "catches": "a hammer that appears in the hand"
+   "catches": "a hammer that appears in the hand",
+   "also": [
+    "prop master"
+   ]
   }
  ],
  "look": [
@@ -259,12 +303,64 @@
   {
    "role": "location manager",
    "duty": "Each place scouted with light, sound, power, parking and permission; shoot.mjs --check locations passes.",
-   "catches": "a shoot sent home by a neighbour"
+   "catches": "a shoot sent home by a neighbour",
+   "also": [
+    "location scout"
+   ]
   },
   {
    "role": "location sound scout",
    "duty": "The room's noise at the shooting hour (traffic, fridge, air) and how it is beaten.",
    "catches": "dialogue under a hum"
+  },
+  {
+   "role": "production sound mixer",
+   "duty": "The sound recorded on set: levels, a backup recorder, room tone for every place, and a line marked for replacement the moment it is spoiled.",
+   "catches": "a take nobody can hear",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "boom operator",
+   "duty": "Where the microphone is for every shot: as close as the frame allows, out of the picture and its shadow.",
+   "catches": "a microphone in the frame",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "construction coordinator",
+   "duty": "Anything built for the place: the drawing, who builds it, that it stands safely, and when it comes down.",
+   "catches": "a set that is not ready, or not safe",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "scenic artist and greensman",
+   "duty": "Paint, backdrops and plants that match the look and the season, the same on every day of the shoot.",
+   "catches": "spring leaves in a winter scene",
+   "also": [
+    "scenic artist",
+    "greensman"
+   ],
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "transportation captain",
+   "duty": "How people and kit reach each place: vehicles, drivers, parking and the time it takes.",
+   "catches": "a crew that arrives after the light",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
   }
  ],
  "camera": [
@@ -273,7 +369,11 @@
    "duty": "A SHOT line per shot from the storyboard; camera.mjs --check passes; every move serves a beat.",
    "light": true,
    "catches": "a move with no reason",
-   "greats": "cinematographers"
+   "greats": "cinematographers",
+   "also": [
+    "director of photography",
+    "DP"
+   ]
   },
   {
    "role": "camera operator",
@@ -283,16 +383,23 @@
   {
    "role": "focus puller",
    "duty": "What is sharp in every shot and what is soft, written; the subject never softer than the background.",
-   "catches": "a face out of focus"
+   "catches": "a face out of focus",
+   "also": [
+    "first assistant camera",
+    "1st AC"
+   ]
   },
   {
    "role": "steadicam and grip",
    "duty": "How the camera is held: locked, slow push, hand-held with intent; no two-ease fight, no float.",
-   "catches": "a jittering hold"
+   "catches": "a jittering hold",
+   "also": [
+    "steadicam operator"
+   ]
   },
   {
    "role": "second unit director",
-   "duty": "Inserts, cutaways and action shot apart from the main shots, matched to the main lens, light and colour; a list of every insert the edit needs.",
+   "duty": "Takes the scenes the director hands over, by name: the action shots, inserts, cutaways and places. One list says which unit makes each shot (main or second); the second unit's shots match the main lens, light and colour, and the director approves each beside its neighbour.",
    "catches": "an insert that looks like another film",
    "greats": "secondunit"
   },
@@ -306,12 +413,119 @@
   {
    "role": "1st assistant director",
    "duty": "The order of scenes, the day that slips and what happens when it does; shoot.mjs --check schedule passes.",
-   "catches": "a day with no plan B"
+   "catches": "a day with no plan B",
+   "also": [
+    "first AD"
+   ]
   },
   {
    "role": "2nd assistant director",
    "duty": "Call sheets: who, where, when, with what, the night before.",
-   "catches": "a crew that does not know where to be"
+   "catches": "a crew that does not know where to be",
+   "also": [
+    "second AD",
+    "background actors"
+   ]
+  },
+  {
+   "role": "production coordinator",
+   "duty": "One place for every message, booking and document; everyone has today's version.",
+   "catches": "two people working from different plans",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "production assistants",
+   "duty": "The small jobs of the day, each with a name beside it.",
+   "catches": "a job left to nobody",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "2nd assistant camera",
+   "duty": "The slate on every take, the media labelled and changed, the camera report filled in.",
+   "catches": "a take nobody can find",
+   "also": [
+    "clapper loader",
+    "2nd AC"
+   ],
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "digital imaging technician",
+   "duty": "On the day: exposure and colour checked on a proper screen, cards copied twice and verified before they are wiped.",
+   "catches": "a wiped card",
+   "also": [
+    "DIT"
+   ],
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "drone and specialty operators",
+   "duty": "Aerial and special moves: the licence, the permission, the weather limit and a safe place to land, before take-off.",
+   "catches": "a drone with no permission",
+   "also": [
+    "drone operator"
+   ],
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "key grip",
+   "duty": "Everything that holds a camera or shapes light: rigged, weighted and checked before anyone stands under it.",
+   "catches": "a stand that falls",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "best boy grip and dolly grip",
+   "duty": "The grip crew and kit; the dolly track level and the push rehearsed to the actor's pace.",
+   "catches": "a bump in the move",
+   "also": [
+    "best boy grip",
+    "dolly grip",
+    "grips"
+   ],
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "electricians",
+   "duty": "Power for every lamp: the load worked out, cables taped down, nothing live in the wet.",
+   "catches": "a blown fuse in the best take",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
+  },
+  {
+   "role": "craft services and catering",
+   "duty": "Food, water and a break at least every six hours, with everyone's allergies asked for first.",
+   "catches": "a tired crew making mistakes",
+   "also": [
+    "craft services",
+    "catering"
+   ],
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
   }
  ],
  "light": [
@@ -324,7 +538,10 @@
   {
    "role": "best boy",
    "duty": "Light is the same side and quality in every shot of a scene unless the ledger says why.",
-   "catches": "a sun that jumps across the room"
+   "catches": "a sun that jumps across the room",
+   "also": [
+    "best boy electric"
+   ]
   },
   {
    "role": "plain-light keeper",
@@ -399,6 +616,15 @@
    "role": "re-time guard",
    "duty": "Any change of voice, script or edit list re-opens every cut, not only the moved ones (project.mjs editPrint).",
    "catches": "the re-timed film that shipped with skips"
+  },
+  {
+   "role": "post-production supervisor",
+   "duty": "All of post on one page: the order of cut, effects, sound, grade and export, what each waits for, and the day each is due.",
+   "catches": "a mix made on an old cut",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
   }
  ],
  "sound": [
@@ -415,7 +641,10 @@
     "check: sounddesign.mjs check passes (coverage, layers, sameness, pan, silences)",
     "review: report to the head of sound"
    ],
-   "greats": "sound"
+   "greats": "sound",
+   "also": [
+    "supervising sound editor"
+   ]
   },
   {
    "role": "voice director",
@@ -457,7 +686,10 @@
     "check: soundcheck.mjs bed under the voice 12 to 26 dB; sounddesign.mjs pocket >= 3 dB",
     "review: report to the head of sound"
    ],
-   "greats": "sound"
+   "greats": "sound",
+   "also": [
+    "re-recording mixer"
+   ]
   },
   {
    "role": "mastering engineer",
@@ -471,6 +703,15 @@
     "review: report to the head of sound"
    ],
    "greats": "sound"
+  },
+  {
+   "role": "ADR mixer",
+   "duty": "Replacement dialogue: which lines need it and why, recorded to the picture, matched to the room of the original. With no dialogue on screen: not needed.",
+   "catches": "a line that sounds like another room",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
   }
  ],
  "finish": [
@@ -484,7 +725,10 @@
    "role": "colourist",
    "duty": "Every clip matched to one hero clip; one frame rate; skin that is skin; no clip over-sharp or over-saturated.",
    "catches": "two clips that look like two films",
-   "greats": "colourists"
+   "greats": "colourists",
+   "also": [
+    "colorist"
+   ]
   },
   {
    "role": "caption and title designer",
@@ -556,12 +800,24 @@
   {
    "role": "distribution manager",
    "duty": "Each version to each screen, played through once on that screen; shoot.mjs --check deliver passes.",
-   "catches": "a file that will not play where it is sent"
+   "catches": "a file that will not play where it is sent",
+   "also": [
+    "distributor"
+   ]
   },
   {
    "role": "QC operator",
    "duty": "Every delivered file opened and played from end to end on the target device, not only checked by a tool.",
    "catches": "the file that passed every check and would not open"
+  },
+  {
+   "role": "sales agent",
+   "duty": "Where else it can be sold or licensed, by country and by platform, with the rights still free written down before any talk.",
+   "catches": "the same right sold twice",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
   }
  ],
  "publish": [
@@ -597,6 +853,18 @@
    "role": "social editor",
    "duty": "Each cut-down shaped for its platform (export.mjs) with its own hook, caption and thumbnail.",
    "catches": "a Short that is a crop"
+  },
+  {
+   "role": "publicist",
+   "duty": "Who should hear about it outside the platform (press, communities, partners), what each is sent and when, written for the maker to send.",
+   "catches": "a good film nobody heard of",
+   "also": [
+    "marketing team"
+   ],
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
   }
  ],
  "measure": [
@@ -646,6 +914,13 @@
    "role": "audience stand-in",
    "duty": "Answer as the person the brief names, not as a colleague: would they watch to the end, would they trust it, would they come back?",
    "catches": "a film made for the crew"
+  }
+ ],
+ "ghost": [
+  {
+   "role": "ghost director",
+   "duty": "The one thing the work drifted from, what is good and stays, and at most five orders that bring it back to its own vision (ghost/<stage>.md; oversee.mjs close).",
+   "catches": "a director who has stopped seeing the film"
   }
  ],
  "watchdog": [
@@ -722,6 +997,45 @@
    "catches": "a film that feels like five films stitched together"
   }
  ],
+ "showrunner": [
+  {
+   "role": "showrunner",
+   "duty": "The series as one story: what every episode must carry (the promise paid, the question left open, the running rules of the world), checked on this script against the series bible (series.mjs check) and the episodes before it.",
+   "catches": "an episode from a different series"
+  },
+  {
+   "role": "season planner",
+   "duty": "Where this episode sits in the season: what it opens, what it closes, and what is kept for later.",
+   "catches": "the big reveal spent in episode two"
+  },
+  {
+   "role": "writers' room",
+   "duty": "Three stronger turns pitched against the script's weakest beat; the best one offered to the writer.",
+   "catches": "the first idea kept because it came first"
+  }
+ ],
+ "safety": [
+  {
+   "role": "safety coordinator",
+   "duty": "Every risk of the day written down with what stops it: heights, water, fire, vehicles, tools, electricity, weather and public places. Anything without an answer does not happen.",
+   "catches": "an accident everybody saw coming"
+  },
+  {
+   "role": "set medic",
+   "duty": "Who treats an injury, the first-aid kit, the nearest hospital and how long it takes to get there; on every call sheet. A trained medic on set for any stunt, fire, water or height.",
+   "catches": "nobody knowing where the hospital is"
+  },
+  {
+   "role": "intimacy coordinator",
+   "duty": "Any kissing, undressing or distressing scene: what is agreed in writing beforehand, who is in the room, and a stop word that always works. Never a child, never a surprise on the day.",
+   "catches": "a person pushed past what they agreed to"
+  },
+  {
+   "role": "children and animals",
+   "duty": "Their hours, guardian or handler, and the law of the place, before they are booked.",
+   "catches": "a child working past the legal hours"
+  }
+ ],
  "performance": [
   {
    "role": "lead performance",
@@ -790,19 +1104,28 @@
    "duty": "The face per scene: sweat, dust, wounds and age that grow with the story and never reset.",
    "catches": "a clean face after the fight",
    "light": true,
-   "greats": "makeup"
+   "greats": "makeup",
+   "also": [
+    "key makeup artist"
+   ]
   },
   {
    "role": "hair stylist",
    "duty": "Parting, length and state per scene, the same across cuts; flyaways where the work is hard.",
    "catches": "a parting that swaps sides",
-   "greats": "makeup"
+   "greats": "makeup",
+   "also": [
+    "key hair stylist"
+   ]
   },
   {
    "role": "prosthetics and character effects",
    "duty": "Ageing, creatures and injuries checked frame by frame against the face gate.",
    "catches": "a wound that moves",
-   "greats": "makeup"
+   "greats": "makeup",
+   "also": [
+    "special effects makeup artist"
+   ]
   }
  ],
  "vfx": [
@@ -822,12 +1145,24 @@
   {
    "role": "compositor",
    "duty": "Edges, light direction, shadows, grain and colour matched to the plate; checked frame by frame (fit.mjs ghosts, score.mjs).",
-   "catches": "a halo round a cut-out"
+   "catches": "a halo round a cut-out",
+   "also": [
+    "VFX artists"
+   ]
   },
   {
    "role": "simulation",
    "duty": "Fluids, cloth, smoke and debris with weight and the right speed.",
    "catches": "water that moves like jelly"
+  },
+  {
+   "role": "VFX producer",
+   "duty": "Every effects shot on one list with its price or render time, its owner and its state, so none is found missing at the end.",
+   "catches": "an effects shot nobody started",
+   "tasks": [
+    "do: the duty above, with where it is written down",
+    "review: read it back as the head of the department; anything open goes back"
+   ]
   }
  ],
  "score": [

@@ -8,6 +8,10 @@ node scripts/make.mjs --code script.txt --style <slug> --shape 9:16 --bpm 120 --
 
 This writes one prompt from a board script. Each SEE/HEAR/TEXT block becomes a scene with its own times. With `--bpm`, every scene is rounded to whole bars. Fill in each `[YOU: ...]` and paste the prompt to the model in one go. Then record the page frame by frame (HyperFrames, `guides/tools/hyperframes.md`, or a browser recording), and edit, add sound and finish it like any other shot.
 
+<!-- contents -->
+**Contents:** What the good ones have in common · The working loop · Recording without surprises · A film from a real page · Tested · Kinetic type that moves · Fits with the rest of the road
+<!-- /contents -->
+
 ## What the good ones have in common
 
 This list comes from reading the 703 prompts collected in [awesome-opus5-5-videos](https://github.com/yihui-dev/awesome-opus5-5-videos) (MIT, December 2026):
@@ -55,10 +59,28 @@ How to work while a film is made in code, as opposed to what the film should loo
 - No blank gap over 0.3 s between scenes.
 - Give temp folders the time and process id in their names, and run batch renders one at a time (two at most).
 - Check frame 0 and the last frame of every render.
+- **Every frame from t alone.** Before the full render, `node scripts/purecheck.mjs film.html` plays the film in order, then jumps cold to the same frames and fails when one differs. A page that keeps a counter, moves a list a step per draw or reads the clock looks right played once, and breaks when a render restarts in pieces or one range is fixed. Idea from raea's frame-pure check.
 
 From huashu-design (MIT)
 
 - **Keep a list of every drawn word.** Draw all text through one helper that registers each piece: its box after the camera moves it, its opacity and its role (title, label, caption, stamp). The list can be asked for at any time t, so a check can find words on words, words off the edge and words shown before they are said without reading pixels. From explainer-video (MIT).
+
+## A film from a real page
+
+For a product, an app or a site, the page itself is the best material: nothing redrawn looks as true.
+
+1. **Fill it with made-up data.** No real customer's name, email or number is ever filmed.
+2. **Capture it:** `node scripts/pageshots.mjs http://localhost:3000 --out shots --pick ".card,#cta"` writes the whole page at twice its size, each card or button cut out with nothing behind it, the same page with those places empty, and `layout.json` with where each one sits.
+3. **Move over it.** Put `page.png` in a box at page size and move the box, not the page: `zoom: z` (CSS zoom, not scale), then `translate(960/z - x, 540/z - y)` to bring page point x, y to the centre of a 1920x1080 frame, tilt with `rotateX` and `rotateY` round that point, perspective about 1400. Ease with (0.33, 0, 0.15, 1).
+4. **Fly pieces into their own slots:** `empty.png` underneath, the cut-outs on top, each landing on its x and y from `layout.json`.
+5. **Pace:** the main action gets 3 s or more, anything to be read stays 1 s or more, and the frame rests 0.5 s after a batch lands.
+6. **Soft text in a close-up** means too few pixels: capture again with `--scale 4`. Never hide it with blur.
+
+Moves made for pages: `camera.mjs --shot list`, group interface (page-skim, deck-deal, type-and-filter, theme-sweep, strip-away and others).
+
+**Can it be read?** `node scripts/textfit.mjs film.html --ignore ".caption"` steps through the film and refuses words that leave before they can be read, run off the frame or are cut by their own box.
+
+From video-shotcraft (Apache-2.0) and motionforge (MIT), in our own words.
 
 ## Tested
 

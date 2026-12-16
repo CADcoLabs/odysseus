@@ -1,8 +1,149 @@
 # Changelog
 
+## 3.117.0
+
+- **Scale journeys.** `guides/scale.md` covers films that lay things side by side from small to huge (a grain of sand to a mountain, an asteroid to the universe): each thing beside the one before, an even zoom in log space, true-scale comparisons with a point and a magnifier when one is too small, units said in everyday terms, and music that grows with size. `scripts/ladder.mjs` plans the ladder from a list of names, sizes and sources (`plan`), refuses a missing source, a jump too wide to feel or two near-identical sizes (`check`), gives width and volume ratios (`compare`) and the frame widths for an even zoom (`zoom`). It plans any topic from your own list; `scale.mjs make` stays the maker of the cosmic film. Ideas from Size of Space (MIT), credited in CREDITS.md.
+
+## 3.116.0
+
+- **Fix raw footage in one call.** New `clipfix.mjs`: `steady` (hand shake), `deinterlace`, `denoise`, `straighten --deg` (zoomed to hide the corners), `bars` (finds and crops black bars), `blur --box x,y,w,h --from --to` (a face or plate for a span), `proxy` (never larger than the source) and `reverse`. Each writes a new file and leaves the source alone. Routed by `ways.mjs --ask` ("stabilise my shaky footage", "blur out the number plate"); guide section "Fix raw footage" in `guides/tools/ffmpeg.md`. Only the jobs kajisho5/ffmpeg-skill (MIT, ideas only) had that Odysseus did not; its cuts, joins, captions, loudness, sync and exports were already covered.
+
+## 3.115.0
+
+- **A floor plan as a 3D house, walked through** (`room.mjs`, ideas from laanlabs/openPlan3D and viettranx/3dviz-pro-max, both MIT, our own code). A `plan.json` in metres becomes walls with thickness, doors and windows cut into them, floors, ceilings, simple furniture and plain light, filmed four ways: an eye-height walk that visits each room once with straight verticals, a dollhouse orbit with capped cut walls, a top view and a level corner shot. `room.mjs check` finds walls that miss or cross, openings that do not fit, a door that swings into the furniture and a walk through a wall, each with the fix; `room.mjs plan` writes a labelled 2D plan as SVG; `--interactive yes` adds a page to drag the walls and save the plan. `room.mjs example` starts from a furnished two-bedroom flat.
+- **Camera and shadow helpers for any three.js film** (`rig3d.mjs`): a camera path sampled by distance so it keeps one speed, a walk that eases in and out, a sun shadow box fitted round everything the shot will see (no shadows popping or crawling), and the three-quarter rest view. **`guides/3d-recipes.md`** gathers twenty short recipes (camera, light and shadow, plans and sets, materials, checks before render).
+- **Machine cutaways** (`cutaway.mjs`, `guides/cutaway.md`, ideas from wheresryan22/anatomy, MIT). Isometric technical drawings of real machines that assemble, open their casing and explode, with labels on leader lines timed to cues and flow arrows for air, fuel, current or blood, shaded and inked in code. Three ready machines (jet engine, phone, heart pump) or your own JSON spec; 16:9 and 9:16 lay the labels out differently. `cutaway.mjs check` walks the film and fails on parts off the frame, labels overlapping or leaving it, crossing leaders, a label pointing at something hidden, and a machine too small for the frame; `make` also writes `poster.svg`.
+- **Volumetric clouds and real skies** (`clouds.mjs`, `guides/clouds.md`, ideas from lovisdotio/cloud-lab, MIT, and Schneider's Horizon Zero Dawn clouds). Raymarched clouds over a curved earth under a scattered sky, in raw WebGL 2: cumulus, stratus, storm, sunset, overcast or clear, held still, drifting, flown through or as a sky timelapse with the sun moving. `--weather` takes a day saved by `weather.mjs --json` and sets the cover, wind, kind of sky and the true sun for that place and hour. `--alpha` writes cloud-only and matte pages and the ffmpeg line for a ProRes 4444 layer to lay over another film. Seekable and seeded: no clock, no history.
+- **A look check for three.js films** (`worldcheck.mjs`, `guides/three-quality.md`, from StarKnightt/world-taste, MIT). Opens any film page, draws fixed times from the film's own camera and from cameras circling the subject, and gives a sheet and a plain verdict: FAIL for page errors, blank frames, a `draw(t)` that is not repeatable and blinking pixels; LOOK for flat light, crushed blacks, clipped whites, banding, an empty frame, no depth, one colour everywhere, oversaturation and objects floating over the ground. `--preset` compares with one of world-taste's 20 measured art directions (`worldcheck.mjs presets` gives their three.js numbers), `--refs` with reference photos. `threehook.mjs` finds the renderer and scenes inside any page, iframes too.
+- **An optional path traced pass** (`pathtrace.mjs`, three-gpu-pathtracer 0.0.23 and three-mesh-bvh 0.8.3, MIT, bundled in `vendor/pathtrace`). `wrap` writes a copy of a film page whose every frame is path traced on the film's own scene and camera (bounced light, soft shadows, glass and reflections) with fixed noise per frame, so the film does not crawl; `compare` draws one time both ways with the time each took. Slow on purpose; standard and physical materials only.
+- **The kit and the router know them.** `kit.mjs find` and `ways.mjs --ask` send "floor plan to 3D", "house tour walk-through", "exploded view of an engine", "flying through clouds", "sky timelapse", "check my 3D film looks right" and "path traced render" to the new tools, and leave "cloud storage", "a cutaway shot in my interview" and "path tracing in Blender" alone. `ways.mjs` methods can now carry `not` (words that rule the method out; the path tracer uses it). `methodsFor` also reads `unless` (a method drops out when another named method matched too), the same rule the lipsync branch brings with its talking-character method; no method on this branch sets `unless` yet.
+- **Fixed after review:** the room page opens from a skill folder with an apostrophe in its path; the walk turns to the open side instead of filming a wall up close, and no longer doubles back through a room's middle; `rig3d.mjs` rounds a path's corners inside the corner (the old curve swung up to 22 cm outside a right angle); plans with walls, doors, windows, rooms or furniture that are not lists, or a wall with no "to", are refused in plain words; `--size` stops at 7680 in room and cutaway. The assembled phone no longer shows its display through the cover glass: thin layers stacked on each other are painted whole, far one first. A cutaway spec's "seconds" (and each step's "at" and "dur") must be a number up to 600. `clouds.mjs --weather` reads text numbers, checks every range, skips junk rows and refuses a file with no clock times or a bad date. Sunset and cumulus skies: shaded sides take the sky's light (mauve-grey at dusk, not brown), more light scattered inside the cloud, ozone keeps the dusk zenith blue, heaps of mixed sizes, no lone specks. `worldcheck.mjs` no longer calls a room's floors over a big ground z-fighting (the gap allowed scales with the smaller face, and the faces must really share a point), and a pan carrying edges and thin bars across the frame is no longer counted as blinking (the camera's own shift is taken out first). `pathtrace.mjs wrap` reads the film's size and frame rate, prints the FILM_GPU line for PowerShell and cmd on Windows, and refuses pages that are not films. The self-tests of these tools fail, not skip, when a browser is there and a page will not open.
+- Not yet tried for real: full-length mp4 renders of cutaway and room, a real weather download into clouds, path tracing on films other than heart, worldcheck on 9:16 and 4K, macOS/Linux by hand.
+
+## 3.114.0
+
+- **Hand any cut to a real editor (the editors theme, all 112 finds).** `handoff.mjs --format mlt` writes a Shotcut timeline (shots on V1, the mix on A1, full paths); `--format opencut` gives OpenCut a numbered media folder and `cut.txt`. New guide `guides/tools/editors.md`: which editor and how the cut gets there, CapCut drafts through capcut-cli (download and uploads only with the maker's yes), Resolve live control, Premiere, After Effects, Photoshop, Illustrator, Photopea and Final Cut as optional plug-ins with guards, free still editors, notes, agent traces, and one-line routes for the finds that belong to other stages. Reframing, punch-ins and angles point at `multicam.mjs`; notes pinned to frames at `notes.mjs`. Ideas from OpenCut (MIT), shotcut-mcp, capcut-cli and many others, credited in the guide.
+- **Trim and join without losing quality.** `lossless.mjs trim` copies instead of re-encoding; a cut that is not on a keyframe is said plainly, with the keyframes either side (`--snap after` for the later one); `join` refuses clips that differ and names the difference; keyframes count from the file's own start time, so camcorder .ts and .mts files cut where asked. Ideas from mifi/lossless-cut (GPL-2.0, our own code).
+- **A vlog from raw clips with no script.** `footage.mjs vlog <folder> --seconds 45` takes the steadiest, sharpest seconds of each logged clip in shooting order and leaves the weakest out to fit, with `--edl`. Idea from znyupup/ai-video-editing-skill (MIT).
+- Four new routes in `ways.mjs --ask` (Shotcut, CapCut, the maker's own app, vlog) that leave everyday phrases alone. The harness counts coverage rows from the file instead of a fixed number.
+
+## 3.113.0
+
+- **Characters that talk** (45 finds from the gap report). New guide `guides/talking-characters.md`: pick the face, then one road from the voice to the film. Ask in plain words ("make my cartoon character talk") and `ways.mjs --ask` or `kit.mjs find` names the tool.
+  - **`mouth.mjs`:** mouth shapes, loudness and word times from any voice, free and offline, with Rhubarb when it is installed and without it when it is not. `blender` writes the mouth and blink keys for a character's shape keys. `sounds` lists every sound with its time. On two English computer voices it was right 84% of the time with word times and 62% from the sound alone, less on new texts (`tools/mouth-accuracy.mjs` measures it); no other language has been measured.
+  - **`puppet.mjs`:** a drawn character that talks. Five original characters in five looks, your own layers, or one flat drawing (`split` cuts it into moving parts, `rig --eyes` turns an outline into a mascot); two hosts in conversation, or two heads with captions; `episode` makes a two-host film from a written dialogue; `sheet` draws a model sheet; a cue timeline for acting by hand; a see-through export to lay over a film.
+  - **`host3d.mjs`:** a 3D host. Four original characters (two soft, two blocky), or your own VRM or GLB, with gestures that stay in frame. `talk` films two hosts with cuts to the speaker; `live` is a host for streams, driven by the microphone or a face tracker. `inspect` reads the licence inside a model; `blender` writes a Rigify rig for a VRM.
+  - **`local.mjs relip`:** new words on the mouth of an existing clip. Only the mouth changes, and the rest of the picture is measured.
+  - **`presenter.mjs`:** a library of a presenter's clips, a presenter placed over a film, and a sign-language window that follows broadcast guidance. Machine-made signing is refused as final without a Deaf signer's approval.
+  - **`facecap.mjs`:** a recorded face (Live Link Face, MediaPipe, OpenSeeFace, VMC) drives a character.
+- **Changed: `local.mjs talk` now asks whose face it is.** It needs `--project` and `--who`, with that person's consent on the rights sheet ("invented" for a made-up one). `run`, `batch`, `sweep` and any graph that drives a face from a picture and a sound ask too, and they also ask whose voice it is (`--voice-of`). Only a plain yes, or one with a date, counts; a yes that names only the face or a photo does not cover the voice, and an end date that has passed is a no.
+- Not yet tried for real: a lip model, a filmed signer, a phone face recording, live mode with a real tracker, OBS or a microphone, macOS and Linux by hand.
+
+## 3.112.0
+
+- **Hint text you can read.** The grey hint in the site's search and form boxes (`tools/site.css`, `docs/site.css`) was too faint on the cream page; it is now #6f5d49, above the 4.5:1 reading minimum. The search box hint on the Megamind graph page now has its own lighter grey instead of the browser's default, which was too faint on the black field.
+
+## 3.111.0
+
+- **Real motion blur for code films.** `render.mjs --blur N` draws each frame N times across the shutter and blends them (`--shutter`, degrees, 180 by default, at most 360), the way a film camera smears fast motion. A block at 600 px/s measures about 95 px wide at 180° and 111 px at 360°, against 80 px sharp. `--blur` with `--hold` is refused (a held drawing has no motion), and `estimate.mjs --blur N` multiplies the time per frame. Ideas from ft-motion, flowith-agents-film and html-explainer.
+- **A ping when a long render ends.** `watch.mjs --ping <address>` (or `ODYSSEUS_PING`) posts one line (finished, not started, or stopped, with the time it took) to an ntfy-style address. Only http and https; a failed ping is logged and never changes the job's result. Idea from ntfy-me-mcp.
+
+## 3.110.0
+
+- **The advisor no longer offers Real-ESRGAN to speed up renders** (it was tried and rejected: slower than rendering, painted faces waxy); it is offered for enlarging a small picture, as `guides/clean.md` already said.
+- **Cut-outs in one command** (`cutout.mjs`): rembg with the model picked for a person, a drawing or a thing, a check sheet on dark and light, and a fail when the edge keeps the old background's colour.
+- **EffectCraft, driven by the agent** (`guides/tools/effectcraft.md`): its MCP and CLI, ids over names, keys in film time, the render queue read back; the advisor notices it once installed.
+- **taste-skill** in the advisor for a film's or channel's website (installed, not bundled: it is 36 MB); `toolbox.mjs pick` hands page work to it once it is here.
+- **Reverse-engineer any video, shot by shot** (`rea.mjs`, asked for by the maker). The bundled rea-video (JuneYaooo, Apache-2.0) says how each shot was made (live action, film footage, AI video, avatar, 3D, 2D, stop-motion, code or template, screen capture, a still with pan and zoom, a held frame), AI edits on live action, the caption timeline with its style, stickers, voice, music and each sound effect with what it lands on, the key frames and a remake route per shot, in its VIDEO.md package. Works on a file or a link. The agent looks at the least certain shots for free (`rea.mjs look`, `merge`); its paid routes stay off. Used first by the remake route and the Lab.
+- **Three ideas from raea** (shinyobjectz/raea, FSL licence: ideas only, nothing copied).
+  - **The frame check** (`purecheck.mjs`): plays a code film in order, then jumps cold to the same frames, and fails when one differs. A page that keeps state between frames breaks when a render restarts in pieces.
+  - **Story logic marks** in `script.mjs --check --story`: nobody acts on what they cannot know yet (`[LEARNS]`/`[USES]`), no claim before its proof (`[CLAIM]`/`[PROOF]`), the cause comes before its effect (`[EVENT]`/`[BECAUSE]`), and every beat changes something (`[TURN]`). Each runs only when the script uses its marks.
+  - **raea as an optional engine** (`guides/tools/raea.md`, `guides/engines.md`): when to pick it, its licence, and that Windows and Linux builds are still rough. Never installed by Odysseus.
+
+## 3.109.0
+
+- **A skill made for the job, found and vetted** (ideas from vercel-labs/skills find-skills, MIT). `toolbox.mjs find "<the job>"` searches the open skills directory (skills.sh) when nothing installed fits, checks each result against its real GitHub repo (stars, licence, last change, a fork or a re-published copy, the never-use list), marks the ones already installed, and names the best with its `vet` and install commands. Nothing is installed without vet and the maker's yes; only the job's words leave the machine.
+- **`see.mjs`: watch a video for free** (ideas from bradautomates/claude-video, MIT, written fresh). Captions first, whisper.cpp only when there are none; frames at every cut plus even fill within a budget (`--detail transcript|light|balanced|full`, `--max`), near-identical frames dropped, `--from`/`--to` and `--at`; frames and words on one page, `see.md`.
+- **AI UGC ads** (`guides/ugc.md`): rules first (facts only, show don't testify, never copy a real person, label AI, price first), then the script, person, face and product sheets, base clip, formats, voice, phone look, transcript checks and one ad into ten.
+- **Journal story Shorts look** in `guides/style-kits.md`: six beats, frame positions, palette, Kokoro voice mix, loudness and export.
+- **Cowboy shot** named in `guides/camera.md` (the MFS row).
+
+## 3.108.0
+
+- **A finished film in another language, free, on the maker's own machine** (the dub theme: 29 finds, ideas only, no code taken). New `scripts/dub.mjs` and `guides/dub.md`. Until now Odysseus stopped at subtitles or handed the lines to a paid voice tool.
+  - **`voice`** says each translated line with any local voice model (`ODYSSEUS_VOICE_CMD`) or the computer's own voice for that language, and writes a review page with every take. Only changed lines are voiced again; `--only` and `--takes` redo one line, `pick` goes back to an earlier take.
+  - **Several speakers, and copied voices**, from one `voices.json`. A voice is never copied from a sample without that person's yes on file.
+  - **`join`** fits each line to the original's time (it may use the pause after it, 15% faster at most, never cut off), lays it over the film's own music and effects, and puts it on the film at -14 LUFS without touching the picture. The bed is the maker's own mix, or the film with its old voice lifted out by Demucs, or the original kept quietly underneath. `--keep yes` keeps the original sound as a second track.
+  - **`cover`** hides burned-in captions only while they are there, from an `ocr.mjs` reading, so the new language's captions can take their place.
+  - **`batch`** runs a list of films and languages; one bad row does not stop the rest.
+- **`ocr.mjs --overlap` fixed.** Run on real clips for the first time, the check added in 3.93.0 never caught two labels colliding, and it could refuse tight line spacing that was fine. Colliding words come back garbled or missing, not as overlapping boxes, so it now looks for a line that stops reading when another meets it.
+- **`ocr.mjs` no longer refuses good words read without their space** ("bronzearrives"), and checks a saved reading again without the model.
+- **Fixed on macOS:** `dub.mjs` did nothing when its folder was reached through a link (the Mac temp folder); it now compares real paths, like the other scripts.
+
+## 3.107.0
+
+- **The voice-splice check reads every fitting plan.** `voicecheck.mjs` only knew pieces stretched with `atempo`, so a voice fitted with `rubberband` (cleaner on speech) or one whose lines play at their natural speed, with no stretch at all, made it stop with "no pieces found" and the delivery gate could not pass. It now reads each piece's speed from `atempo=` or `rubberband=tempo=`, and takes 1.0 when there is none. Found on Ramayana Part 1, 2026-12-11: the maker heard the voice as distorted after many edits, so it was re-voiced with a fresh Fish take, and 17 of its 23 lines now play unstretched.
+
+## 3.106.0
+
+- **The whole film crew, and someone to oversee it** (asked for by the maker).
+  - **The ghost director**, the 29th agent: fresh eyes when the director has lost track. A stage sent back twice goes to it before anyone tries again; it writes what drifted, what stays and at most five orders, and the stage cannot be handed in until it has. Failing after that, the maker decides. The maker can call it at any time (`oversee.mjs call`).
+  - **Executive, line and co-producer** report on the whole job with every `agents.mjs go`: stages that will not hold, money against the cap, open notes and waiting reviews (`oversee.mjs`).
+  - **Every credit on a crew list is a role**: 27 added, from the unit production manager and key grip to the ADR mixer, VFX producer, publicist and sales agent. A check fails if one goes missing. Set-only jobs stay off films that are not shot.
+  - **Two new heads:** the showrunner (on a series) and the safety officer (on a shoot: safety coordinator, set medic, intimacy coordinator), who answers to no schedule.
+- **Load balancing** (`load.mjs`). A guide over 3,000 words is given as a map of its sections, so an agent opens the ones its film needs: the first stage now reads 678 words, not 4,320. A check fails when one agent is given too much to read or fill in.
+- **What six installed skills had that Odysseus lacked:**
+  - `cutjoin.mjs` makes the cuts `tighten.mjs` lists, with no click and no lost length (from ghost-editor).
+  - 109 recorded sound effects, all CC0, in `vendor/sound-effects`; `sounddesign.mjs bind` finds each cue's file (from motion-graphics).
+  - `soundcheck.mjs --effects` measures each effect against the voice; `beats.mjs fit` slides the music to fixed cuts.
+  - `pageshots.mjs` and "A film from a real page": a product film from the real web page, plus twelve interface shots (from video-shotcraft).
+  - `textfit.mjs` refuses words that leave before they can be read or are cut off (from motionforge).
+  - `adcheck.mjs` checks a playable ad for seven ad networks; game feel in numbers; a balance test (from openmotion-game).
+  - animation-styles: checked, all 39 looks were already here.
+- **Fixed:** a game whose page threw an error could still be marked BUILT; `play.mjs test` now marks it BROKEN, and tries every game at phone size. `sound.md` said effects are as loud as the voice while two other guides said under it; all now say under.
+
 ## 3.105.0
 
-- **Scale journeys.** `guides/scale.md` covers films that lay things side by side from small to huge (a grain of sand to a mountain, an asteroid to the universe): each thing beside the one before, an even zoom in log space, true-scale comparisons with a point and a magnifier when one is too small, units said in everyday terms, and music that grows with size. `scripts/scale.mjs` plans the ladder from a list of names, sizes and sources (`plan`), refuses a missing source, a jump too wide to feel or two near-identical sizes (`check`), gives width and volume ratios (`compare`) and the frame widths for an even zoom (`zoom`). Ideas from Size of Space (MIT), credited in CREDITS.md.
+- **Code-made scenes and interactive videos from a plain request** (29 open-source repos sent by the maker, each bundled in `vendor/` with its licence, a `SOURCE.md` and a pinned commit). New guide `guides/scenes.md`.
+  - **The kit.** `scripts/kit.mjs` with `data/kit.json` (53 scenes) answers plain requests.
+    - `find` ranks the scenes that fit, and returns nothing for requests none fits.
+    - `make` runs a scene with sensible defaults.
+    - `interactive` writes a player page: play, scrub, loop, speed and live sliders. `--export yes` makes one file that opens by double-click; `--serve yes` opens it on a local address.
+    - `check` keeps every command and flag in step with the real tools.
+    - The tool advisor now lists matching scenes for a problem.
+  - **One page contract for every scene:** `window.film = { seconds, ready, draw(t), params, set() }`. Frames are deterministic and seekable, with 3 to 6 live settings.
+  - **Earth and sky:**
+    - `planet.mjs`: six kinds of turning planet.
+    - `earthdata.mjs`: live feeds and data on a globe or chart, with a source file beside every fetch.
+    - `sun.mjs`: NREL SPA sun position, shadows and light for Blender and three.js.
+    - `glacier.mjs`: a live glacier model.
+    - `terrain.mjs rivers`: landscape erosion.
+    - `terrainviewer.mjs`: a live terrain as tile, fly-over or planet.
+    - `osm.mjs voxel` and `flyover`: a real place in voxels, with coast and trees.
+    - `ocean.mjs`: seas at any hour, a storm, under the water.
+  - **Maps and history:**
+    - `route.mjs`: sea journeys on real shipping lanes, with a finer coast for regional trips and labels that never collide.
+    - `battle.mjs`: a battle on real terrain.
+    - `scale.mjs`: the size of 79 objects, from moons to black holes.
+    - `kingdom.mjs`: a medieval realm living out its history.
+  - **Life and motion:**
+    - `flock.mjs`: starlings, birds, fish, insects, crowds and particle life.
+    - `tidepool.mjs`: evolving creatures.
+    - `scene.mjs`: any interactive three.js page filmed frame-exact; the koi pond is bundled.
+    - `airliner.mjs`: an A380 at the gate, taking off, or in cutaway.
+    - `heart.mjs`: a beating heart under a scanner, with its sound. The model is CC BY 4.0, by neshallads, and is credited on every make.
+    - `yarn.mjs`: a knitted island knitting itself.
+  - **Science explainers:**
+    - `llmatlas.mjs`: how an LLM works.
+    - `losslands.mjs`: optimisers on nine cited loss surfaces.
+    - `mie.mjs`: Mie scattering and the moon's colour. It matches PyMieScatt and uses the official CIE tables.
+  - **Looks and sound:**
+    - `ascii.mjs`: ASCII portraits and a black-hole lens.
+    - `blinkreveal.mjs`: a photon-by-photon reveal.
+    - `typewriter.mjs`: a title typed on camera with key sounds.
+    - `audioviz.mjs`: a visualiser on the song's beats.
+    - `foley.mjs`: interface sounds.
+  - **The installed plugin leaves out files over 256 KiB.** Every new tool then works or says in one line what is missing and how to get it; `tools/installed-copy.mjs` checks this.
 
 ## 3.104.0
 

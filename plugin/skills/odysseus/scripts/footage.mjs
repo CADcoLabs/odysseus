@@ -26,6 +26,11 @@
 //        best, then the best usable window of the line's speaking length (words / 2.5 a second, at least 2 s) inside it.
 //        A clip is not used twice while another one matches. Writes picks.json [{ line, file, from, to, why }] (default:
 //        beside the script) and, with --edl, a CMX 3600 EDL like scripts/handoff.mjs writes.
+//   node scripts/footage.mjs vlog <folder> [--seconds 45] [--each 3] [--out picks.json] [--edl cut.edl] [--edl-fps 24]
+//        a vlog from raw clips with no script or voice: the steadiest, sharpest --each seconds of every clip, in the order
+//        they were shot (creation time, then name); when they do not all fit in --seconds, the weakest clips are left out.
+//        Clips with no usable seconds are left out and named. Writes picks.json in the same shape as pick, and --edl.
+//        Idea from znyupup/ai-video-editing-skill (MIT), our own code.
 //   node scripts/footage.mjs verify <clip or picture>
 //        a checklist for footage someone else filmed: the file's own facts (creation time, device, encoder, GPS, re-encodes
 //        hinted by the encoder tag), frames saved to <name>.verify/ for a reverse image search (Google Lens, Bing Visual
@@ -168,6 +173,16 @@ export function window(car, len) {
 }
 // narration lines: blank lines and [stage notes] skipped, notes inside a line removed
 export const scriptLines = text => String(text).split(/\r?\n/).map(l => l.replace(/\[[^\]]*\]/g, '').trim()).filter(Boolean);
+// a vlog with no script: the best each-second window of every clip in shooting order, the weakest dropped to fit
+export function vlogPicks(cars, seconds = 45, each = 3) {
+  const all = cars.map(c => ({ c, w: window(c.car, each) }));
+  const dropped = all.filter(x => x.w.none || !(x.c.car.usable || []).length).map(x => x.c.rel);
+  let keep = all.filter(x => !dropped.includes(x.c.rel)); const n = Math.max(1, Math.floor(seconds / each + 1e-9));
+  if (keep.length > n) keep = keep.slice().sort((a, b) => (b.w.v ?? -1e9) - (a.w.v ?? -1e9)).slice(0, n);
+  const when = x => String((x.c.car.facts && x.c.car.facts.created) || '\uffff'); // undated clips after the dated ones
+  keep.sort((a, b) => when(a).localeCompare(when(b)) || a.c.rel.localeCompare(b.c.rel));
+  return { picks: keep.map(x => ({ line: '', file: x.c.rel, from: x.w.from, to: x.w.to, why: x.w.short ? 'shorter than --each: its longest usable range' : 'steadiest, sharpest window' })), dropped, left: all.length - dropped.length - keep.length };
+}
 // one clip range per line; cars: [{ rel, car }]
 export function pickLines(lines, cars) {
   const used = new Set(), usableLen = c => (c.usable || []).reduce((a, [x, y]) => a + y - x, 0);
@@ -338,6 +353,18 @@ function cmdPick(pos, o) {
   console.log(`${picks.length} lines, ${new Set(picks.map(p => p.file)).size} clips: wrote ${out}`);
   if (o.edl) { fs.writeFileSync(o.edl, edl(path.basename(sf).replace(/\.\w+$/, ''), picks, +(o['edl-fps'] || 24))); console.log(`wrote ${o.edl}: import the clips from ${dir} first, then the EDL (Resolve: File > Import > Timeline)`) }
 }
+function cmdVlog(pos, o) {
+  const dir = needFolder(pos[0]), cars = loadCars(dir); if (!cars.length) throw new Stop(`no sidecars in ${dir}: run node scripts/footage.mjs log ${dir} first`);
+  const seconds = +(o.seconds || 45), each = +(o.each || 3);
+  if (!(seconds > 0) || !(each > 0) || each > seconds) throw new Stop('--seconds and --each are seconds above 0, and --each is no longer than --seconds');
+  const r = vlogPicks(cars, seconds, each), picks = r.picks.map(p => ({ ...p, file: p.file.replace(/\\/g, '/') }));
+  if (!picks.length) throw new Stop(`no clip in ${dir} has usable seconds (all blurred, shaking or dark): nothing to cut`);
+  const out = o.out || path.join(dir, 'picks.json'); fs.writeFileSync(out, JSON.stringify(picks, null, 1));
+  picks.forEach((p, i) => console.log(`${String(i + 1).padStart(2)}. ${p.file} ${p.from}-${p.to} s  (${p.why})`));
+  const total = picks.reduce((a, p) => a + p.to - p.from, 0);
+  console.log(`${picks.length} clips in shooting order, ${total.toFixed(1)} s: wrote ${out}` + (r.left ? `; ${r.left} weaker clip${r.left > 1 ? 's' : ''} left out to fit --seconds ${seconds}` : '') + (r.dropped.length ? `; no usable seconds in ${r.dropped.join(', ')}` : ''));
+  if (o.edl) { fs.writeFileSync(o.edl, edl(path.basename(path.resolve(dir)), picks, +(o['edl-fps'] || 24))); console.log(`wrote ${o.edl}: import the clips from ${dir} first, then the EDL`); }
+}
 function cmdVerify(file) {
   if (!file || !fs.existsSync(file) || fs.statSync(file).isDirectory()) throw new Stop('node scripts/footage.mjs verify <clip or picture> (a file that exists)');
   needFfmpeg();
@@ -390,9 +417,10 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
     else if (cmd === 'describe') cmdDescribe(pos[0]);
     else if (cmd === 'search') cmdSearch(pos, o);
     else if (cmd === 'pick') cmdPick(pos, o);
+    else if (cmd === 'vlog') cmdVlog(pos, o);
     else if (cmd === 'verify') cmdVerify(pos[0]);
     else if (cmd === 'test') selfTest();
-    else throw new Stop('node scripts/footage.mjs <log|describe|search|pick|verify|test> ... (see the top of the file)');
+    else throw new Stop('node scripts/footage.mjs <log|describe|search|pick|vlog|verify|test> ... (see the top of the file)');
   } catch (e) {
     console.error(e instanceof Stop ? e.message : String(e && e.message || e).split('\n')[0].replace(/\.$/, ''));
     process.exit(e instanceof Stop ? e.code : 1);

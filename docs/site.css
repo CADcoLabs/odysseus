@@ -444,7 +444,7 @@ dialog { border-radius: 4px; background: #160f14; }
 .page > :is(.wrap.read, article.read) .btn[aria-pressed=true] { background: var(--parch-ink); color: var(--parch); }
 .page > :is(.wrap.read, article.read) :is(label input, label select) { background: #f6eedd; color: var(--parch-ink); border-color: rgba(34,24,15,.28); }
 .page > :is(.wrap.read, article.read) label select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2322180f' stroke-width='1.6'/%3E%3C/svg%3E"); }
-.page > :is(.wrap.read, article.read) ::placeholder { color: #8a7660; }
+.page > :is(.wrap.read, article.read) ::placeholder { color: #6f5d49; }
 .page > :is(.wrap.read, article.read) summary::marker { color: var(--bronze-deep); }
 .page > :is(.wrap.read, article.read) img { border-radius: 2px; }
 .page > :is(.wrap.read, article.read) .held { background: var(--parch-2); color: var(--parch-soft); border-color: rgba(34,24,15,.16); }

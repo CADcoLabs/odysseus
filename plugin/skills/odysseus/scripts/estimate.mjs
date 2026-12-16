@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // How long a render will take, measured before it starts, so no one waits eight hours for a broken film.
-//   node scripts/estimate.mjs film.html [--fps 24] [--seconds 30] [--shape 9:16] [--probe 10]   times --probe frames, projects the whole film
+//   node scripts/estimate.mjs film.html [--fps 24] [--seconds 30] [--shape 9:16] [--probe 10] [--blur 8]   times --probe frames, projects the whole film (--blur: 8 drawings a frame)
 //   node scripts/estimate.mjs scene.blend --frames 720 [--probe 1]                              times one frame in Blender, projects --frames
 //   node scripts/estimate.mjs --minutes 95                                                        the rule alone: over 30 minutes needs the maker's yes
 // Writes <file>.estimate.json; watch.mjs reads it and refuses a render over 30 minutes without --ok (the maker's yes, with the number said).
@@ -30,7 +30,8 @@ if (/\.html?$/i.test(file)) {
   const r = spawnSync(process.execPath, [path.join(here, 'render.mjs'), file, out, '--still', ts, ...(o.shape ? ['--shape', String(o.shape)] : [])], { encoding: 'utf8' });
   fs.rmSync(out, { force: true });
   if (r.status) { console.error('The probe render failed: ' + (r.stderr || r.stdout).trim().slice(0, 300)); process.exit(1); }
-  perFrame = (Date.now() - t0) / 1000 / probe; how = `${probe} frames drawn in the browser`;
+  const blur = Math.max(1, Math.round(+(o.blur || 1)));
+  perFrame = (Date.now() - t0) / 1000 / probe * blur; how = `${probe} frames drawn in the browser` + (blur > 1 ? `, times ${blur} drawings a frame for motion blur` : '');
 } else if (/\.blend$/i.test(file)) {
   frames = +(o.frames || 0); if (!frames) { console.error('Say how many frames the job renders: --frames 720'); process.exit(1); }
   const probe = +(o.probe || 1), bl = o.blender || 'blender';

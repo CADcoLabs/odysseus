@@ -21,7 +21,7 @@ It uses **RIFE** when it is installed (rife-ncnn-vulkan, free, MIT: one program,
 
 ## Cut out without Python
 
-- **Stills**: rembg with BiRefNet is the default (`guides/tools/gimp-darktable.md`). Without Python, bg0 (Apache-2.0) removes backgrounds inside the browser, privately, with nothing uploaded; @imgly/background-removal is AGPL, so an optional install only, never bundled.
+- **Stills**: rembg with BiRefNet is the default: `node scripts/cutout.mjs <picture or folder> --kind person|drawn|thing` picks the model, writes each cut-out with a check sheet on dark and light, and fails when the edge still carries the old background (`--matting` for hair and fur). Without Python, bg0 (Apache-2.0) removes backgrounds inside the browser, privately, with nothing uploaded; @imgly/background-removal is AGPL, so an optional install only, never bundled.
 - **Whole clips**: keying a still frame by frame makes the edge crawl. A video matting model keeps edges steady across frames; for several objects through one shot, track each with SAM 2 in the maker's ComfyUI and export the mattes (the idea MatteDesk wraps in an app). BEN3's code has no licence, so it is not used.
 - **Check the edges** in motion at normal speed, against a dark and a light ground (`guides/vfx.md`).
 

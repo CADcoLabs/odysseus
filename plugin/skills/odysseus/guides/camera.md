@@ -41,7 +41,7 @@ If you cannot say why you chose any one of them, choose the plainest: eye level,
 | EWS | A person tiny in a big place | Where we are, loneliness, scale | `extreme-wide-shot`, `establishing-shot` |
 | WS | Whole body and the room | Geography, comedy, action | `wide-shot` |
 | FS | Head to feet | Walk, clothes, posture | `full-shot` |
-| MFS | Knees up | Two people standing, westerns | `medium-full-shot` |
+| MFS | Knees up; the cowboy shot cuts at mid-thigh, holster in frame | Two people standing, westerns, a stand-off | `medium-full-shot` |
 | MS | Waist up | Talk, gestures, explainers with a host | `medium-shot` |
 | MCU | Chest up | Interviews, talking heads | `medium-close-up` |
 | CU | Face | Feeling, the line that matters | `close-up-shot` |
@@ -227,7 +227,7 @@ From GameFactory-3A (Apache-2.0) and 3dviz-pro-max (MIT).
 - Pull camera moves into nearby voice pauses, only earlier and by at most 0.8 s.
 - End with a short pull-out (about 0.55 s) and at least 0.8 s held wide, never pushed in.
 - Parallax layers at about 0.35, 0.7 and 1.4 of the camera speed, each at least twice as fast as the layer behind, four layers at most.
-- Motion blur only above about 0.6 screens a second, at min(10, speed × 5) px. A 2D fake dolly zoom grows the background 1 to 2–2.5 over at least 1.2 s.
+- Motion blur only above about 0.6 screens a second, at min(10, speed × 5) px. For real blur on everything that moves, render with `render.mjs film.html out.mp4 --blur 8` (8 drawings averaged across a 180-degree shutter, as a film camera; `--shutter 360` for a heavier smear). It costs 8 drawings a frame: time it with `estimate.mjs film.html --blur 8`. Not with `--hold` (a held drawing has no motion), and drop any blur the page fakes, or fast moves smear twice. A 2D fake dolly zoom grows the background 1 to 2–2.5 over at least 1.2 s.
 - Route lines on maps keep a constant width at every zoom. When unsure, move less.
 
 From huashu-design (MIT)

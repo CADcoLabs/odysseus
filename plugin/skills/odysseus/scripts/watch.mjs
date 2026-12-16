@@ -5,6 +5,9 @@
 //       and runs it again, up to --tries times. --done N: the job is finished once the folder holds N files.
 //       It never starts on an edit list that fails framegate.mjs edl (--edl edit.json, or the project's edit/edit.json).
 //       It never starts with less than --min-free GB free on that drive. A restart runs the command again: it carries on from where it stopped only if the command skips work already done.
+//       Off unless asked: with ODYSSEUS_PING set to the maker's own address (an ntfy.sh topic, or any webhook that takes a POST)
+//       or --ping <address>, one short line goes there when the job ends (finished, gave up or refused), so a long render can run while they are away.
+//       The line names the output folder (its last part only) and the time taken; no path, file or account detail is sent.
 //   node scripts/watch.mjs --clean            lists Blender, ffmpeg and background browser programs still running, with memory and age (reads only)
 //   node scripts/watch.mjs --clean --close 1234,5678   closes those, after the maker said yes; only programs the list showed
 //   node scripts/watch.mjs test
@@ -48,6 +51,16 @@ export async function watch(command, out, { idleMs, tries, done, pollMs, minFree
   log(`Gave up after ${tries} tries. Nothing is left running. Tell the maker in one line, and look at the last frames before trying again.`); return 1;
 }
 
+// one short line to the maker's own address when a long job ends; a ping that fails never changes the job's result
+export async function ping(url, text, log = console.log) {
+  if (!url || url === true) return false;
+  try { const u = new URL(String(url)); if (!/^https?:$/.test(u.protocol)) throw Error('not a web address');
+    const r = await fetch(u, { method: 'POST', body: text, headers: { 'Content-Type': 'text/plain; charset=utf-8', Title: 'Odysseus' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw Error('answered ' + r.status); return true; }
+  catch (e) { log(`The ping was not sent (${e.message}); the job itself is unaffected.`); return false; }
+}
+const took = ms => { const m = Math.round(ms / 60000); return m < 1 ? 'under a minute' : m < 90 ? m + ' min' : (m / 60).toFixed(1) + ' h'; };
+
 function running() { // Blender, ffmpeg and browsers started without a window (headless): the usual leftovers of a render
   let rows = [];
   if (WIN) { const r = spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.Name -match '^(blender|ffmpeg|chrome|msedge|chromium)\\.exe$' } | Select-Object ProcessId,ParentProcessId,Name,WorkingSetSize,CreationDate,CommandLine | ConvertTo-Json -Compress"], { encoding: 'utf8' });
@@ -73,6 +86,12 @@ if (pos[0] === 'test') {
   const r3 = await watch([process.execPath, '-e', 'process.exit(0)'], tmp, { idleMs: 5000, tries: 1, pollMs: 100, log: quiet }); ok(r3 === 0, 'a job that ends well is finished');
   ok(await watch([process.execPath, '-e', 'process.exit(0)'], tmp, { idleMs: 5000, tries: 1, pollMs: 100, minFree: 1e9, log: quiet }) === 2, 'a full drive stops the job before it starts');
   ok(Array.isArray(running()), 'the tidy-up list reads');
+  { const http = await import('node:http'), got = []; const srv = http.createServer((q, r) => { let b = ''; q.on('data', c => b += c); q.on('end', () => { got.push({ m: q.method, b }); r.end('ok'); }); });
+    await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${srv.address().port}/topic`;
+    ok(await ping(url, 'Render finished: odyssey (12 min)', quiet) === true && got[0] && got[0].m === 'POST' && got[0].b === 'Render finished: odyssey (12 min)', 'the ping posts one line to the address given');
+    ok(await ping(undefined, 'x', quiet) === false && got.length === 1, 'no address, no ping (it is off unless the maker sets one)');
+    ok(await ping('file:///etc/passwd', 'x', quiet) === false && got.length === 1, 'only a web address is pinged');
+    srv.close(); ok(await ping(url, 'x', quiet) === false, 'an address that does not answer is reported, never a crash'); }
   fs.rmSync(tmp, { recursive: true, force: true }); console.log('watch self-test: ok'); process.exit(0);
 }
 if (o.clean) {
@@ -95,10 +114,13 @@ const idle = +(o.idle && o.idle !== true ? o.idle : 20) * 60000;
 { const fg = cmd.find(x => /\.(html?|blend)$/i.test(x)); let minutes = o.minutes && o.minutes !== true ? +o.minutes : null;
   const est = fg && fs.existsSync(fg + '.estimate.json') ? JSON.parse(fs.readFileSync(fg + '.estimate.json', 'utf8')) : null;
   if (minutes === null && est) minutes = est.minutes;
-  if (minutes === null && fg && /\.html?$/i.test(fg)) { const r = spawnSync(process.execPath, [decodeURIComponent(new URL('./estimate.mjs', import.meta.url).pathname).replace(/^\/(\w:)/, '$1'), fg, ...cmd.flatMap((x, i) => ['--fps', '--shape'].includes(x) ? [x, cmd[i + 1]] : [])], { encoding: 'utf8' }); process.stdout.write(r.stdout); if (fs.existsSync(fg + '.estimate.json')) minutes = JSON.parse(fs.readFileSync(fg + '.estimate.json', 'utf8')).minutes; }
+  if (minutes === null && fg && /\.html?$/i.test(fg)) { const r = spawnSync(process.execPath, [decodeURIComponent(new URL('./estimate.mjs', import.meta.url).pathname).replace(/^\/(\w:)/, '$1'), fg, ...cmd.flatMap((x, i) => ['--fps', '--shape', '--blur'].includes(x) ? [x, cmd[i + 1]] : [])], { encoding: 'utf8' }); process.stdout.write(r.stdout); if (fs.existsSync(fg + '.estimate.json')) minutes = JSON.parse(fs.readFileSync(fg + '.estimate.json', 'utf8')).minutes; }
   const renderLike = !fg && cmd.some(x => /remotion|blender|ffmpeg|render|export|hyperframes|manim|resolve|unreal/i.test(path.basename(String(x))));
   if (minutes === null && renderLike) { console.log('Render refused: this looks like a render and no one has said how long it will take. Time a few frames first, then --minutes N (and --ok if over 30).'); process.exit(2); }
   if (minutes === null && fg) { console.log(`Render refused: no one knows how long it will take. Time it first (node scripts/estimate.mjs ${fg} --frames N), or say it: --minutes N.`); process.exit(2); }
   if (minutes !== null && minutes > 30 && !o.ok) { console.log(`Render refused: about ${minutes >= 90 ? (minutes / 60).toFixed(1) + ' hours' : Math.round(minutes) + ' minutes'}, over 30. First a ten-frame test the maker has looked at, then tell them the time and ask; on their yes run this again with --ok.`); process.exit(2); }
   if (minutes !== null) console.log(`Expected: about ${minutes >= 90 ? (minutes / 60).toFixed(1) + ' hours' : Math.round(minutes) + ' minutes'}${o.ok ? ' (the maker said yes)' : ''}.`); }
-process.exit(await watch(cmd, String(o.out), { idleMs: idle, tries: +(o.tries && o.tries !== true ? o.tries : 3), done: +(o.done && o.done !== true ? o.done : 0), minFree: +(o['min-free'] && o['min-free'] !== true ? o['min-free'] : 5), pollMs: Math.min(30000, Math.max(1000, idle / 4)) }));
+const pingTo = o.ping && o.ping !== true ? o.ping : process.env.ODYSSEUS_PING, began = Date.now(), name = path.basename(path.resolve(String(o.out)));
+const code = await watch(cmd, String(o.out), { idleMs: idle, tries: +(o.tries && o.tries !== true ? o.tries : 3), done: +(o.done && o.done !== true ? o.done : 0), minFree: +(o['min-free'] && o['min-free'] !== true ? o['min-free'] : 5), pollMs: Math.min(30000, Math.max(1000, idle / 4)) });
+if (pingTo) await ping(pingTo, code === 0 ? `Render finished: ${name} (${took(Date.now() - began)}).` : code === 2 ? `Render not started: ${name}. Open the chat to see why.` : `Render stopped: ${name}, gave up after ${took(Date.now() - began)}. Open the chat to see why.`);
+process.exit(code);
