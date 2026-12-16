@@ -12,7 +12,8 @@
 // AlephAITech/moyuxl-ecom-image-prompt, the idea only; helloianneo/ian-xhs-carousel (MIT), ythx-101/huatu-skill (MIT) and
 // social-media-skills/instagram-carousel-skill (MIT), the carousel cut from a script; trunghaiy/appshot (MIT) and
 // zaferayan/store-screenshots-panorama-skill (MIT), the store sizes. The code is our own.
-import './oops.js'; // plain-English errors
+import './oops.js';
+import { writeNew } from './ads.mjs'; // plain-English errors
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,7 +31,7 @@ export const SHOPS = {
 function listing(o) {
   const p = o._[1], s = SHOPS[String(o.shop || 'amazon').toLowerCase()]; if (!p) throw Error('node scripts/adsets.mjs listing "<product>" --shop amazon|shopee|tiktok|etsy'); if (!s) throw Error(`--shop is one of ${Object.keys(SHOPS).join(', ')}`);
   const out = o.out && o.out !== true ? o.out : 'listing.md';
-  fs.writeFileSync(out, `# ${s.name} listing pictures: ${p}\n\nRules read ${READ}; check the shop's seller help once before upload. Main picture: ${s.main}. Longest side at least ${s.size} px.\n\n| # | Job of the picture | Shot | Words on it (added in the edit, every fact from the maker) | Done |\n|---|---|---|---|---|\n${s.slots.map((j, i) => `| ${i + 1} | ${j} |  | ${i === 0 ? 'none' : ''} |  |`).join('\n')}\n\nEvery picture starts from a real photo of the real product; a model may place it in a scene, never change its shape, colour, label or what comes in the box.\nNo claim without its proof (a test, a certificate, a measurement): write [NEEDS FACT] and ask.\nCheck the main one: node scripts/adsets.mjs main <picture> --shop ${Object.keys(SHOPS).find(k => SHOPS[k] === s)}\n`);
+  writeNew(out, `# ${s.name} listing pictures: ${p}\n\nRules read ${READ}; check the shop's seller help once before upload. Main picture: ${s.main}. Longest side at least ${s.size} px.\n\n| # | Job of the picture | Shot | Words on it (added in the edit, every fact from the maker) | Done |\n|---|---|---|---|---|\n${s.slots.map((j, i) => `| ${i + 1} | ${j} |  | ${i === 0 ? 'none' : ''} |  |`).join('\n')}\n\nEvery picture starts from a real photo of the real product; a model may place it in a scene, never change its shape, colour, label or what comes in the box.\nNo claim without its proof (a test, a certificate, a measurement): write [NEEDS FACT] and ask.\nCheck the main one: node scripts/adsets.mjs main <picture> --shop ${Object.keys(SHOPS).find(k => SHOPS[k] === s)}\n`);
   console.log(`${s.slots.length} pictures planned for ${s.name}: ${out}`);
 }
 const probe = f => { const q = spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height:format=duration', '-of', 'json', f], { encoding: 'utf8' }); if (q.error) throw q.error; if (q.status) throw Error(`${path.basename(f)} is not a picture or video ffprobe can read`); const j = JSON.parse(q.stdout); return { w: j.streams?.[0]?.width, h: j.streams?.[0]?.height, dur: Number(j.format?.duration) || 0 } };

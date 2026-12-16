@@ -18,25 +18,42 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { csv } from './ads.mjs';
+import { csv, writeNew } from './ads.mjs';
 
 // ---------- reading an export from any of the three ad managers ----------
 const COLS = {
-  ad: /^(ad name|ad|ad_name|creative name|campaign name|campaign)$/,
+  // the finest level wins: an ad, else an ad set or ad group, else a campaign (an ad export also has a campaign column)
+  ad: [/^(ad name|ad|ad_name|creative name|ad creative)$/, /^(ad set name|ad set|adset name|adgroup name|ad group name|ad group)$/, /^(campaign name|campaign)$/],
   day: /^(day|date|reporting starts|date start|stat_time_day|by day)$/,
   spend: /^(amount spent.*|cost|spend|total cost|cost \(.*\))$/,
   impr: /^(impressions|impr\.?|impression)$/,
-  clicks: /^(link clicks|clicks( \(all\))?|clicks)$/,
+  clicks: [/^(link clicks|clicks \(destination\)|clicks)$/, /^clicks \(all\)$/],
   results: /^(results|conversions|conv\.?|leads|calls|purchases|website purchases)$/,
   freq: /^(frequency)$/,
 };
-const num = s => { const n = Number(String(s ?? '').replace(/[^0-9.\-]/g, '')); return Number.isFinite(n) ? n : 0 };
+// a number as ad managers write it: $1,200.50, 1.234,56 (Europe), 12.000 views, (12.50) for a minus, 3% . whole says the column holds counts
+export function num(v, whole = false) {
+  let t = String(v ?? '').trim(); const neg = /^\(.*\)$/.test(t) || /^-|-$/.test(t.replace(/[^0-9.,-]/g, '')); t = t.replace(/[^0-9.,]/g, ''); if (!t) return 0;
+  const lc = t.lastIndexOf(','), ld = t.lastIndexOf('.');
+  if (lc >= 0 && ld >= 0) t = lc > ld ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, '');
+  else if (lc >= 0) t = /^\d{1,3}(,\d{3})+$/.test(t) ? t.replace(/,/g, '') : t.replace(/,/g, '.').replace(/\.(?=.*\.)/g, '');
+  else if (ld >= 0 && (/^\d{1,3}(\.\d{3}){2,}$/.test(t) || whole && /^\d{1,3}(\.\d{3})+$/.test(t))) t = t.replace(/\./g, '');
+  const n = Number(t); return Number.isFinite(n) ? (neg ? -n : n) : 0;
+}
+// a day as a number to sort by: 2026-12-08, 12/8/2026 (as US exports write it), 8.12.2026, Dec 8, 2026. NaN when it cannot be read
+export function dayNum(d) {
+  const t = String(d || '').trim(); let m;
+  if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t))) return Date.UTC(+m[1], m[2] - 1, +m[3]);
+  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t))) return Date.UTC(+m[3], m[1] - 1, +m[2]);
+  if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(t))) return Date.UTC(+m[3], m[2] - 1, +m[1]);
+  const p = Date.parse(t); return Number.isFinite(p) ? p : NaN;
+}
 export function readExport(text) {
   const rows = csv(text); if (!rows.length) throw Error('The export has no rows under its header');
-  const keys = Object.keys(rows[0]), pick = re => keys.find(k => re.test(k));
+  const keys = Object.keys(rows[0]), pick = re => { for (const r of [].concat(re)) { const k = keys.find(x => r.test(x)); if (k) return k } };
   const c = Object.fromEntries(Object.entries(COLS).map(([k, re]) => [k, pick(re)]));
   const miss = ['ad', 'spend', 'impr'].filter(k => !c[k]); if (miss.length) throw Error(`This export has no ${miss.map(k => ({ ad: 'ad or campaign name', spend: 'amount spent / cost', impr: 'impressions' }[k])).join(', ')} column. Export by ad with spend, impressions, clicks and results (by day, to see tired ads)`);
-  return rows.filter(r => r[c.ad] && !/^total/i.test(r[c.ad])).map(r => ({ ad: r[c.ad], day: c.day ? r[c.day] : '', spend: num(r[c.spend]), impr: num(r[c.impr]), clicks: c.clicks ? num(r[c.clicks]) : 0, results: c.results ? num(r[c.results]) : 0, freq: c.freq ? num(r[c.freq]) : 0 }));
+  return rows.filter(r => r[c.ad] && !/^total/i.test(r[c.ad])).map(r => ({ ad: r[c.ad], day: c.day ? r[c.day] : '', spend: num(r[c.spend]), impr: num(r[c.impr], true), clicks: c.clicks ? num(r[c.clicks], true) : 0, results: c.results ? num(r[c.results], true) : 0, freq: c.freq ? num(r[c.freq]) : 0, order: 0 })).map((r, i) => ({ ...r, order: i }));
 }
 export function auditRows(rows, min = 1000) {
   const by = new Map(); for (const r of rows) (by.get(r.ad) || by.set(r.ad, []).get(r.ad)).push(r);
@@ -44,7 +61,7 @@ export function auditRows(rows, min = 1000) {
   const total = ads.reduce((a, x) => a + x.spend, 0), done = ads.filter(x => x.results > 0), cpa = done.length ? done.reduce((a, x) => a + x.spend, 0) / done.reduce((a, x) => a + x.results, 0) : null;
   for (const x of ads) {
     x.ctr = x.impr ? x.clicks / x.impr : 0; x.cpa = x.results ? x.spend / x.results : null;
-    const d = x.days.filter(r => r.day).sort((a, b) => String(a.day).localeCompare(String(b.day))), h = Math.floor(d.length / 2);
+    const dd = x.days.filter(r => r.day), dated = dd.every(r => Number.isFinite(dayNum(r.day))), d = dd.sort((a, b) => dated ? dayNum(a.day) - dayNum(b.day) : a.order - b.order), h = Math.floor(d.length / 2); // days that cannot be read keep the file's order
     if (d.length >= 4) { const ctr = p => { const i = p.reduce((a, r) => a + r.impr, 0); return i ? p.reduce((a, r) => a + r.clicks, 0) / i : 0 }, a = ctr(d.slice(0, h)), b = ctr(d.slice(h)); x.drop = a ? 1 - b / a : 0; x.freqUp = d[d.length - 1].freq > d[0].freq }
     if (x.impr < min) x.call = 'too early', x.why = `${x.impr} views; judge it after ${min}`;
     else if (!x.results && cpa && x.spend >= 2 * cpa) x.call = 'cut', x.why = `spent ${x.spend.toFixed(2)} with no result, twice what a result costs elsewhere (${cpa.toFixed(2)})`;
@@ -66,13 +83,13 @@ function audit(o) {
 
 // ---------- did the variant really win ----------
 export function compareRates(a, b) {
-  const [x1, n1] = a, [x2, n2] = b; if (!(n1 > 0 && n2 > 0) || x1 > n1 || x2 > n2 || x1 < 0 || x2 < 0) throw Error('Give each as successes/trials, like 12/400 (clicks out of views)');
+  const [x1, n1] = a, [x2, n2] = b; if (a.length !== 2 || b.length !== 2 || ![x1, n1, x2, n2].every(Number.isInteger) || !(n1 > 0 && n2 > 0) || x1 > n1 || x2 > n2 || x1 < 0 || x2 < 0) throw Error('Give each as successes/trials, like 12/400 (clicks out of views)');
   const p1 = x1 / n1, p2 = x2 / n2, se = Math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2), d = p2 - p1, lo = d - 1.96 * se, hi = d + 1.96 * se;
   const sure = lo > 0 || hi < 0, gap = Math.abs(d) || 0.001, need = Math.ceil(7.84 * (p1 * (1 - p1) + p2 * (1 - p2) || 0.0001) / gap ** 2);
   return { p1, p2, d, lo, hi, winner: sure ? (d > 0 ? 'B' : 'A') : null, need: sure ? 0 : Math.max(0, need - Math.min(n1, n2)) };
 }
 function compare(o) {
-  const parse = s => String(s || '').split('/').map(Number); if (!o.a || !o.b) throw Error('node scripts/adspend.mjs compare --a 12/400 --b 17/410');
+  const parse = s => String(s || '').split('/').map(x => x.trim() === '' ? NaN : Number(x.replace(/,/g, ''))); if (!o.a || !o.b) throw Error('node scripts/adspend.mjs compare --a 12/400 --b 17/410');
   const r = compareRates(parse(o.a), parse(o.b)), pc = v => (100 * v).toFixed(2) + '%';
   console.log(`A ${pc(r.p1)}, B ${pc(r.p2)}; B minus A is ${pc(r.d)} (95% sure it lies between ${pc(r.lo)} and ${pc(r.hi)}).\n${r.winner ? `${r.winner} wins: the range does not cross zero.` : `No winner yet: the range crosses zero. About ${r.need} more views each would show a gap this size, if it is real.`}`);
 }
@@ -84,8 +101,8 @@ function plan(o) {
   if (!['meta', 'google', 'tiktok', 'youtube'].includes(plat)) throw Error('--platform is meta, google, tiktok or youtube');
   const goal = o.goal && o.goal !== true ? o.goal : 'leads', daily = budget / days, perAd = daily / ads, out = o.out && o.out !== true ? o.out : 'campaign-plan.md';
   const thin = perAd < 5 ? `\n- **The budget is thin:** ${perAd.toFixed(2)} a day per ad. Fewer ads (${Math.max(1, Math.floor(daily / 5))}) or more days give each enough views to judge.` : '';
-  const fin = o.finance === 'yes' ? `\n- **Finance in the ad** ("$0 down", monthly payments, credit approval): on Meta this is a Special Ad Category (credit), which narrows who it can reach; the small print (APR, terms) goes in the ad. The client signs off the exact wording.` : '';
-  fs.writeFileSync(out, `# Campaign plan (DRY RUN, ${new Date().toISOString().slice(0, 10)})
+  const fin = /^(yes|y|true|1)$/i.test(String(o.finance || '')) ? `\n- **Finance in the ad** ("$0 down", monthly payments, credit approval): on Meta this is a Special Ad Category (credit), which narrows who it can reach; the small print (APR, terms) goes in the ad. The client signs off the exact wording.` : '';
+  writeNew(out, `# Campaign plan (DRY RUN, ${new Date().toISOString().slice(0, 10)})
 
 Nothing has been launched or paid for. The maker sets this up in their own ${plat} ad account; the agent never logs in, spends or changes an account.
 
@@ -130,15 +147,24 @@ function test() {
   T('audit: a steady ad is kept, a new one is too early, the total row ignored', () => get('Rio steady').call === 'keep' && get('New one').call === 'too early' && r.ads.length === 4);
   const google = 'Campaign,Day,Cost,Impr.,Clicks,Conversions\nSpring,2026-12-01,"$1,200.50","12,000",300,10\n';
   T('audit: a Google export with its own column names is read', () => { const g = readExport(google)[0]; return g.spend === 1200.5 && g.impr === 12000 && g.results === 10 });
+  const lvl = readExport('Campaign name,Ad set name,Ad name,Day,Amount spent (USD),Impressions,Link clicks,Results\nSpring,Set,Hook A,2026-12-01,10,2000,40,5\nSpring,Set,Hook B,2026-12-01,10,2000,40,0\n');
+  T('audit: an ad-level export is judged by ad, not merged by its campaign', () => lvl.length === 2 && lvl[0].ad === 'Hook A' && lvl[1].ad === 'Hook B');
+  T('audit: European, US, bracketed and dotted-thousand numbers are read', () => num('1.234,56') === 1234.56 && num('$1,200.50') === 1200.5 && num('(12.50)') === -12.5 && num('12.000', true) === 12000 && num('12,5') === 12.5 && num('1.234.567') === 1234567);
+  const us = ['12/8/2026', '12/9/2026', '12/10/2026', '12/11/2026'], ux = auditRows(readExport('Ad name,Day,Amount spent,Impressions,Link clicks,Results\n' + [2, 3, 0, 1].map(i => `Hook,${us[i]},10,2000,${[60, 58, 30, 25][i]},1`).join('\n')))
+  T('audit: US dates are put in day order before looking for a tired ad', () => ux.ads[0].call === 'tired');
+  T('audit: a TikTok "Clicks (destination)" column is read', () => readExport('Ad name,Cost,Impressions,Clicks (destination)\nx,5,1000,12\n')[0].clicks === 12);
   let e = ''; try { readExport('Name,Views\nx,1\n') } catch (x) { e = x.message } T('audit: an export missing spend is refused with what to export', () => /amount spent[\s\S]*Export by ad/.test(e));
   const a = compareRates([12, 400], [17, 410]), b = compareRates([40, 2000], [80, 2000]);
   T('compare: a small sample is not a winner and says how many more views', () => !a.winner && a.need > 0);
   T('compare: a clear gap on enough views is a winner', () => b.winner === 'B' && b.lo > 0);
   e = ''; try { compareRates([5, 3], [1, 10]) } catch (x) { e = x.message } T('compare: more clicks than views is refused', () => /successes\/trials/.test(e));
+  e = ''; try { compareRates([NaN, 400], [17, 410]) } catch (x) { e = x.message } T('compare: a word where a number goes is refused', () => /successes\/trials/.test(e));
   const out = path.join(D, 'plan.md'); plan({ _: ['plan'], budget: '100', days: '10', ads: '3', goal: 'calls', finance: 'yes', out });
   const p = fs.readFileSync(out, 'utf8');
   T('plan: a dry run with the daily cap, nothing launched', () => /DRY RUN/.test(p) && /10\.00 \(3\.33 per ad\)/.test(p) && /never logs in, spends or changes/.test(p));
   T('plan: a thin budget and finance wording are flagged', () => /budget is thin/.test(p) && /Special Ad Category \(credit\)/.test(p));
+  e = ''; try { plan({ _: ['plan'], budget: '100', days: '10', out }) } catch (x) { e = x.message } T('plan: an earlier plan is kept, never written over', () => /already there and is kept/.test(e) && fs.readFileSync(out, 'utf8') === p);
+  plan({ _: ['plan'], budget: '100', days: '10', finance: 'Yes', out: path.join(D, 'p2.md') }); T('plan: --finance Yes counts as yes', () => /Special Ad Category/.test(fs.readFileSync(path.join(D, 'p2.md'), 'utf8')));
   e = ''; try { plan({ _: ['plan'], budget: '0', days: '5' }) } catch (x) { e = x.message } T('plan: no budget, no plan', () => /--budget/.test(e));
   const src = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').replace(/\/\/[^\n]*/g, '');
   T('nothing here can reach an ad account: no network call in the code', () => !/\bfetch\(|https?\.request|node:https?'/.test(src));
