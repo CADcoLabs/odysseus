@@ -5,7 +5,7 @@
 Three rules come first. **Nothing posts, pays, logs in or changes an ad account**: the maker does those, after a yes given at the moment. **Brand pulls and competitor research read public pages only**, the ones the maker named or Meta's public Ad Library, never behind a sign-in. **A real person's face or voice goes in only with their written yes** on file.
 
 <!-- contents -->
-**Contents:** Pull the client's brand · One ad per car from a stock list · Variants that change one thing · Competitors' live ads · Reference to recipe · Ad copy that sells · Pick the winner · One look across every shot · A real face or voice, or a swapped product · Paid ads: read, plan, never run · Scheduling and other platforms · Shop listings · Carousels · App and software ads · Getting found · Testing Odysseus itself · Fewer tokens and safer tools · Also found · Built from
+**Contents:** Pull the client's brand · One ad per car from a stock list · Variants that change one thing · Competitors' live ads · Reference to recipe · The buyer first · Ad copy that sells · Pick the winner · One look across every shot · A real face or voice, or a swapped product · Paid ads: read, plan, never run · Scheduling and other platforms · Shop listings · Carousels · App and software ads · Getting found · Testing Odysseus itself · Fewer tokens and safer tools · Also found · Built from
 <!-- /contents -->
 
 ## Pull the client's brand
@@ -31,6 +31,20 @@ The same sheet works for a whole brand's machine: its ads, its landing pages, it
 ## Reference to recipe
 
 A studied reference video (`study.mjs`, `guides/remake.md`) becomes a recipe with blanks: `{{character}}`, `{{product}}`, `{{place}}`, `{{offer}}`, each shot's prompt and length kept. One recipe, many clients: fill the blanks per order, keep the structure. Never keep the reference's people, brand or footage.
+
+## The buyer first
+
+Before any hook: `node scripts/ads.mjs buyer <folder> --product "<what is sold>"` writes `buyer.md`: who buys (one real kind of person), their own words with where each was read (the client's reviews and calls, rivals' reviews, forums, comments), their pains, what they tried, their objections, and the **awareness stage** they are at. `node scripts/ads.mjs buyer --check <folder>/buyer.md` refuses a sheet with no stage, fewer than three sourced quotes, a quote with no source, or no pains, buyer or objections, and prints what the first seconds must do for that stage:
+
+| Stage | The first seconds |
+|---|---|
+| unaware | a moment from their day they recognise; no product yet |
+| problem | the problem in their words, then that an answer exists |
+| solution | why the usual answers fail them, then the one thing that is different |
+| product | proof (a number, a review, a before and after) and the top objection answered |
+| most | the offer itself: price, deadline, button |
+
+A cold audience is rarely past problem; people who visited the site or the lot are product or most. One ad, one stage. The hooks then come from the quotes and go into `ads.mjs bracket`.
 
 ## Ad copy that sells
 

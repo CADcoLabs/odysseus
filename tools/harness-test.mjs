@@ -2835,6 +2835,8 @@ run('ads: brand off a public page, sign-ins refused, stock-list ads, one-change 
 run('adspend: cut, tired, keep from an export, a real winner or not, a dry-run plan, no network in the code', /adspend self-test: ok/, S('adspend.mjs'), 'test');
 run('adsets: main picture on white checked, listing set, carousel cards, app-store slots', /adsets self-test: ok/, S('adsets.mjs'), 'test');
 run('routing: "make ads for every car in my dealer inventory" reaches clientads', /\[clientads\]/, S('ways.mjs'), '--ask', 'make ads for every car in my dealer inventory');
+run('routing: "who is the buyer avatar for this ad" reaches clientads', /\[clientads\]/, S('ways.mjs'), '--ask', 'who is the buyer avatar for this ad and what awareness stage');
+fs.writeFileSync(path.join(root, 'nobuyer.md'), '# Buyer\n\nStage: \n'); refuse('ads: an empty buyer sheet is not ready for copy', /Not ready for copy/, S('ads.mjs'), 'buyer', '--check', path.join(root, 'nobuyer.md'));
 refuse('ads: a person with no yes on file is refused', /no yes on file/, S('ads.mjs'), 'swap', root, '--person', 'Nobody Here');
 // the 3D film tools' self-tests open real pages in a browser: a part that did not run is not a pass, so their output may
 // not say "skipped" (unless the harness runs --offline yes, where a machine may have no browser)

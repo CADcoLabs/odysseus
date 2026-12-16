@@ -8,13 +8,15 @@
 //   node scripts/ads.mjs library "<advertiser or words>" [--country US] [--out research.md]   the public Meta Ad Library link + a sheet to fill
 //   node scripts/ads.mjs bracket <entries.txt> [--out bracket.md]     every pair judged twice, in both orders
 //   node scripts/ads.mjs score <bracket.md>                           reads the verdicts: a pair that flips with the order is a tie
+//   node scripts/ads.mjs buyer <folder> --product "<what>"            buyer.md: who buys, their own words with sources, the awareness stage
+//   node scripts/ads.mjs buyer --check <buyer.md>                   refuses a sheet with no stage, too few sourced quotes or empty pains; prints the opening for the stage
 //   node scripts/ads.mjs swap <project> --person "<name>"              exit 2 unless rights.md holds that person's yes (a real face or voice in an ad)
 //   node scripts/ads.mjs test
 // Guide: guides/ads.md. Nothing here posts, pays, logs in or reads past a sign-in.
 // Built from: dembrandt/dembrandt (MIT), Manavarya09/design-extract (MIT) and byadityaraj/designmd (MIT), the idea of reading a brand
 // off its own site; david-d2c2/motion-promo-reels (MIT), one promo per catalogue row; fendouai/ViralForge (Apache-2.0) and
 // iart-ai/ad-video-skills (MIT), variants from one template; DaoyuanLi2816/pairjudge (MIT), judging both orders; Jakeschincariol/arena-skill
-// (MIT), the bracket; RamsesAguirre777/facebook-ads-library-mcp (MIT), the public Ad Library as the source; riffkit/skill (MIT), the swap.
+// (MIT), the bracket; ishwarjha/claude-marketing-research-skill (Apache-2.0), the buyer and awareness research before the copy; RamsesAguirre777/facebook-ads-library-mcp (MIT), the public Ad Library as the source; riffkit/skill (MIT), the swap.
 // The code is our own.
 import './oops.js'; // plain-English errors
 import fs from 'node:fs';
@@ -200,6 +202,39 @@ function scoreCmd(o) {
   console.log(r.table.map((x, i) => `${i + 1}. ${x.p} pts  ${x.e}`).join('\n') + `\n${r.ties} pair${r.ties === 1 ? '' : 's'} flipped with the order (counted as a tie): the judge could not tell them apart.${r.table[0].p === r.table[1]?.p ? '\nNo single winner: test the top ones for real.' : ''}`);
 }
 
+// ---------- the buyer and their awareness stage, before any copy ----------
+// the five stages a buyer can be at (Eugene Schwartz), and what the first seconds of the ad must do for each
+export const STAGES = {
+  unaware: 'they do not know they have the problem: open on a moment from their day they recognise, name no product',
+  problem: 'they feel the problem but know no answer: open on the problem in their own words, then show that an answer exists',
+  solution: 'they know answers exist but not this one: open on why the usual answers fail them, then the one mechanism that is different',
+  product: 'they know this product but have not bought: open on proof (a number, a review, a before and after) and answer the top objection',
+  most: 'they want it and wait for the reason: open on the offer itself, the price, the deadline, the button',
+};
+const stageOf = v => { const k = String(v || '').toLowerCase().replace(/[^a-z ]/g, ' ').trim(); return Object.keys(STAGES).find(x => k === x || k.startsWith(x + ' ') || k === x + ' aware' || (x === 'most' && /^most\b/.test(k))) };
+const part = (text, h) => { const m = new RegExp(`^## ${h}[^\\n]*\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'mi').exec(text); return m ? m[1] : '' };
+const items = t => t.split(/\r?\n/).map(l => l.trim()).filter(l => /^[-*] +\S/.test(l)).map(l => l.replace(/^[-*] +/, '')).filter(l => !/^\(.*\)$/.test(l));
+export function buyerErrors(text) {
+  const errs = [], stage = stageOf((/^Stage:[ \t]*(.*)$/mi.exec(text) || [])[1]);
+  if (!stage) errs.push('Stage: is not one of unaware, problem, solution, product, most (write the one the buyer is at)');
+  const quotes = text.split(/\r?\n/).filter(l => /^\|/.test(l.trim()) && !/^\|[\s|:-]+\|?$/.test(l.trim())).slice(1).map(l => l.trim().replace(/^\||\|$/g, '').split('|').map(c => c.trim())).filter(c => c.some(Boolean));
+  const unsourced = quotes.filter(c => c[0] && !c[1]).length, sourced = quotes.filter(c => c[0] && c[1]).length;
+  if (unsourced) errs.push(`${unsourced} quote${unsourced === 1 ? ' has' : 's have'} no source: every line in their words says where it was read (a review, a forum post, a comment, a call)`);
+  if (sourced < 3) errs.push(`${sourced} sourced quote${sourced === 1 ? '' : 's'}: read at least 3 real buyers in their own words before writing the hook`);
+  for (const h of ['Who buys', 'Pains', 'Objections']) if (!items(part(text, h)).length) errs.push(`"${h}" is empty`);
+  return { errs, stage };
+}
+function buyer(o) {
+  if (o.check) { const f = o.check === true ? o._[1] : o.check; if (!f) throw Error('node scripts/ads.mjs buyer --check <buyer.md>');
+    const { errs, stage } = buyerErrors(fs.readFileSync(f, 'utf8')); if (errs.length) { console.error(`Not ready for copy:\n  ${errs.join('\n  ')}`); process.exit(2) }
+    console.log(`Buyer sheet ready. Stage: ${stage}. The first seconds: ${STAGES[stage]}.\nThe hook uses their words from the quotes, not ours; then ads.mjs bracket on 5 or more hooks.`); return }
+  const [, dir] = o._, what = o.product; if (!dir || !what || what === true) throw Error('node scripts/ads.mjs buyer <folder> --product "<what is sold>"');
+  fs.mkdirSync(dir, { recursive: true }); const out = path.join(dir, 'buyer.md');
+  if (fs.existsSync(out)) { console.log(`${out} is already there and is kept. Check it: node scripts/ads.mjs buyer --check ${out}`); return }
+  fs.writeFileSync(out, `# Buyer: ${what} (${today()})\n\nFilled before any hook or script. From real buyers only: the client's reviews and calls, reviews of rivals, forums, comments, the questions people ask the client. Never invented, never scraped behind a sign-in.\n\n## Who buys\n- (one real kind of person: their situation, the moment they start looking, who else decides)\n\n## Their words\n| What they said | Where it was read |\n|---|---|\n|  |  |\n\n## Pains\n- (what is wrong for them now, in their words)\n\n## Wants\n- (what better looks like to them)\n\n## What they tried\n- (the usual answers, and why each let them down)\n\n## Objections\n- (why they would not buy: price, trust, effort, timing)\n\n## Stage\nStage: \n\nOne of the five:\n${Object.entries(STAGES).map(([k, v]) => `- **${k}**: ${v}`).join('\n')}\n\nA cold audience is rarely past problem; people who visited the site or the lot are product or most. One ad, one stage: an ad for two stages talks to neither.\n`);
+  console.log(`${out}\nNEXT: fill it from real buyers, then node scripts/ads.mjs buyer --check ${out}`);
+}
+
 // ---------- a real person's face or voice in an ad ----------
 function swap(o) {
   const project = o._[1], who = o.person; if (!project || !who || who === true) throw Error('node scripts/ads.mjs swap <project> --person "<their name>"');
@@ -248,6 +283,12 @@ async function test() {
   fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, 2026-12-03 | face and voice in Rossi Motors ads |\n' + '| Dana Ruiz | withdrawn | all |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a second row saying no wins over a yes', () => r.code === 2);
   fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, 2026-12-03 | face and voice in Rossi Motors ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: with the yes on file it goes ahead, with the AI label reminder', () => r.code === 0 && /disclose/.test(r.out));
   r = ok(swap, P, '--person=Dana'); T('swap: a part of the name is not the person', () => r.code === 2);
+  r = ok(buyer, path.join(D, 'buy'), '--product=used cars'); const bf2 = path.join(D, 'buy', 'buyer.md'); T('buyer: the sheet is written with the five stages', () => r.code === 0 && Object.keys(STAGES).every(k => fs.readFileSync(bf2, 'utf8').includes('**' + k + '**')));
+  T('buyer: the empty sheet is not ready (no stage, no quotes, empty pains)', () => { const x = buyerErrors(fs.readFileSync(bf2, 'utf8')).errs.join(' '); return /Stage:/.test(x) && /0 sourced quotes/.test(x) && /"Pains" is empty/.test(x) });
+  const full = q => `## Who buys\n- a nurse on nights, first car, buys alone\n\n## Their words\n| What they said | Where |\n|---|---|\n${q}\n\n## Pains\n- dealers talk down to her\n\n## Objections\n- hidden fees\n\n## Stage\nStage: problem aware\n`;
+  T('buyer: a quote with no source is refused', () => /1 quote has no source/.test(buyerErrors(full('| a | r1 |\n| b | r2 |\n| c | r3 |\n| d |  |')).errs.join(' ')));
+  T('buyer: three sourced quotes, pains, objections and a stage pass, and the stage is read', () => { const x = buyerErrors(full('| a | Google review |\n| b | Reddit |\n| c | call |')); return !x.errs.length && x.stage === 'problem' });
+  fs.writeFileSync(bf2, 'MINE'); ok(buyer, path.join(D, 'buy'), '--product=used cars'); T('buyer: the maker\'s sheet is kept on a rerun', () => fs.readFileSync(bf2, 'utf8') === 'MINE');
   fs.rmSync(D, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   console.log(bad ? `ads self-test: ${bad} failed` : 'ads self-test: ok'); process.exit(bad ? 1 : 0);
 }
@@ -255,10 +296,10 @@ async function test() {
 if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)) === fs.realpathSync(b) } catch { return path.resolve(a) === b } })(process.argv[1], fileURLToPath(import.meta.url))) {
   const a = process.argv.slice(2), o = { _: [] };
   for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) o[a[i].slice(2)] = a[i + 1] === undefined || a[i + 1].startsWith('--') ? true : a[++i]; else o._.push(a[i]);
-  const C = { brand, catalog, variants, library, bracket, score: scoreCmd, swap, test }[o._[0]];
-  const KNOWN = { brand: [], catalog: ['seconds'], variants: [], library: ['country', 'out'], bracket: ['out'], score: [], swap: ['person'], test: [] }[o._[0]] || [];
+  const C = { brand, catalog, variants, library, bracket, score: scoreCmd, buyer, swap, test }[o._[0]];
+  const KNOWN = { brand: [], catalog: ['seconds'], variants: [], library: ['country', 'out'], bracket: ['out'], score: [], buyer: ['product', 'check'], swap: ['person'], test: [] }[o._[0]] || [];
   const extra = Object.keys(o).filter(k => k !== '_' && !KNOWN.includes(k));
-  if (!C) { console.error('node scripts/ads.mjs brand <url> <folder> | catalog <stock.csv> <folder> | variants <variants.csv> <folder> | library "<words>" | bracket <entries.txt> | score <bracket.md> | swap <project> --person "<name>" | test'); process.exit(1) }
+  if (!C) { console.error('node scripts/ads.mjs brand <url> <folder> | catalog <stock.csv> <folder> | variants <variants.csv> <folder> | library "<words>" | bracket <entries.txt> | score <bracket.md> | buyer <folder> --product "<what>" | buyer --check <buyer.md> | swap <project> --person "<name>" | test'); process.exit(1) }
   if (extra.length) { console.error(`ads.mjs ${o._[0]} does not take --${extra.join(', --')}`); process.exit(1) }
   await C(o);
 }
