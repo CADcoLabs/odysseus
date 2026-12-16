@@ -13,7 +13,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { runTemplate } from './local.mjs';
-import { castFolder, consented } from './lora.mjs';
+import { castFolder, consented, WRITE } from './lora.mjs';
 
 const opts = list => { const o = { _: [] }; for (let i = 0; i < list.length; i++) { const k = list[i]; if (!k.startsWith('--')) { o._.push(k); continue } const v = list[++i]; if (v === undefined) throw Error(`${k} needs a value after it`); o[k.slice(2)] = v } return o };
 const ff = (...a) => { const r = spawnSync('ffmpeg', ['-v', 'error', '-y', ...a], { encoding: 'utf8' }); if (r.error) throw Error('ffmpeg is needed and was not found'); if (r.status) throw Error('ffmpeg stopped: ' + (r.stderr || '').trim().split('\n').pop()); };
@@ -30,7 +30,7 @@ async function main() {
   for (const f of [clip, o.report, o.ref]) if (!fs.existsSync(f)) throw Error('File not found: ' + path.resolve(f));
   if (o.project && o.cast) { // a real person's face is changed only with their yes on the rights sheet
     const c = castFolder(o.project, o.cast);
-    if (c.sheet && /real person|likeness of|the maker (themself|themselves)|based on a real/i.test(fs.readFileSync(c.sheet, 'utf8')) && !consented(o.project, c.name)) throw Error(`${c.name} is a real person: changing their face needs their yes. Add a consent row under People and voices in ${path.join(o.project, 'rights.md')}`);
+    if (c.sheet && /real person|likeness of|the maker (themself|themselves)|based on a real/i.test(fs.readFileSync(c.sheet, 'utf8')) && !consented(o.project, c.name)) throw Error(`${c.name} is a real person: changing their face needs their yes. Add a row under People and voices in ${path.join(o.project, 'rights.md')} with their yes in Consent, like this: ${WRITE}`);
   }
   const rep = JSON.parse(fs.readFileSync(o.report, 'utf8')), entry = rep.clips?.[path.basename(clip)];
   if (!entry?.scores) throw Error(`${o.report} has no scores for ${path.basename(clip)}: run node scripts/face.mjs ${o.ref} ${clip} first`);

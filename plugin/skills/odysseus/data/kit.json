@@ -42,6 +42,26 @@
       "notes": "flat 2D marks seen side-on (top-down for crowd), not 3D birds; kinds: starlings, birds, fish, swarm, crowd. --path sends the flock somewhere on cue."
     },
     {
+      "id": "puppet", "tool": "puppet.mjs", "arrives": "3.113.0", "name": "Talking drawn character",
+      "makes": "a drawn 2D character who talks to the voice, blinks, looks, gestures and feels, from a ready cast or your own drawing",
+      "words": ["puppet", "talking puppet", "2d character talking", "cartoon character talking", "talking cartoon", "talking animal", "talking fox", "talking drawing", "drawing talk", "animate my drawing", "2d avatar", "pngtuber", "live2d", "cutout character", "character speaking", "cartoon host", "mascot talking", "lip sync cartoon"],
+      "command": "node scripts/puppet.mjs make --who {who=fennel} --mouth {mouth} --out {out} --size 1080x1920 --seed 1",
+      "outputs": ["film", "interactive"], "interactive": true, "params": true,
+      "source": "Odysseus's own cast and code; ideas from mesh-avatar-studio, Rev2D, rigby2d and others, credited in guides/talking-characters.md",
+      "needs": ["nothing"],
+      "notes": "who: odile, bram, fennel, wren, moss, or a folder made by puppet.mjs rig. mouth: a mouth.json from node scripts/mouth.mjs make voice.wav. Add the voice with -- --voice voice.wav. Other commands: split (one drawing into parts), rig --eyes (a mascot from an outline), talk (two hosts), episode (a written dialogue), sheet (a model sheet)."
+    },
+    {
+      "id": "host3d", "tool": "host3d.mjs", "arrives": "3.113.0", "name": "Talking 3D host",
+      "makes": "a 3D presenter who speaks, blinks, looks and gestures, in a studio, on a stage, in a room or on green",
+      "words": ["3d host", "talking host", "3d presenter", "virtual presenter", "virtual host", "talking 3d character", "3d character talking", "3d avatar", "talking avatar", "vrm", "vtuber", "vrm avatar", "news anchor", "cartoon presenter", "mascot host", "host explaining", "lip sync 3d character", "blocky character", "blocky character talking", "two 3d hosts"],
+      "command": "node scripts/host3d.mjs make --out {out} --who {who=marlo} --set studio --framing half --size 1080x1920 --seed 1",
+      "outputs": ["film", "interactive"], "interactive": true, "params": true,
+      "source": "pixiv/three-vrm, met4citizen/TalkingHead and others (MIT), read and rewritten; notices at vendor/host3d",
+      "needs": ["nothing"],
+      "notes": "who: marlo, juno, cobb or dot (blocky), or a .vrm or .glb file. Two hosts: host3d.mjs talk. For a stream: node scripts/host3d.mjs live --who cobb (not this film command). Silent demo line until given --mouth (from mouth.mjs) and --voice after --."
+    },
+    {
       "id": "glacier", "tool": "glacier.mjs", "name": "Glacier flowline",
       "makes": "a glacier seen side-on growing and flowing down a valley with OGGM ice physics, its snowline and snow layers",
       "words": ["glacier", "glaciers", "ice age", "ice flowing", "ice flow", "flowing ice", "snowline", "snow line", "equilibrium line", "ice sheet growing", "glacier retreat", "glacier melting", "glacier advance", "melting glacier", "climate glacier", "dig a hole in a mountain", "hole in a glacier", "ice layers", "ice cap", "valley glacier", "glaciology"],
@@ -470,6 +490,56 @@
       "source": "krisyangdev/yarn-world (MIT; sounds CC0), bundled at vendor/yarn-world",
       "needs": ["nothing"],
       "notes": "one island whose layout stays the same (the seed changes only the live motion); palettes meadow, winter, autumn, dusk. The knit-in takes about 9.5 s from --progress 0. No sound in the film; the CC0 sounds play only with --interactive yes."
+    },
+    {
+      "id": "room", "tool": "room.mjs", "arrives": "3.115.0", "name": "Floor plan to 3D house",
+      "makes": "a floor plan (plan.json, metres) built as a 3D house or set: walls, doors and windows cut in, floors, furniture, plain light, then an eye-height walk-through, a dollhouse orbit, a top view or a corner shot",
+      "words": ["floor plan", "floorplan", "floor plan to 3d", "house tour", "home tour", "walk through", "walkthrough", "walk-through", "room tour", "apartment tour", "flat tour", "real estate video", "property tour", "house layout", "3d house", "3d floor plan", "dollhouse view", "interior walkthrough", "set layout", "blueprint", "renovation plan"],
+      "command": "node scripts/room.mjs example --out {out}/plan.json && node scripts/room.mjs make {out}/plan.json --out {out} --camera {camera=walk} --size 1920x1080 --seed 1",
+      "outputs": ["film", "interactive", "picture"], "interactive": true, "params": true,
+      "source": "laanlabs/openPlan3D (MIT) and viettranx/3dviz-pro-max (MIT), ideas only; our own code (room.mjs, rig3d.mjs)",
+      "needs": ["browser"],
+      "notes": "starts from the example two-bedroom flat; for your own home edit plan.json (or make it with --interactive yes, which writes edit.html to drag the walls) and run room.mjs check first. Cameras: walk, orbit, top, corner; --rooms picks the walk's rooms in order. room.mjs plan writes a labelled 2D plan as SVG. Simple box furniture, no textures from photos."
+    },
+    {
+      "id": "cutaway", "tool": "cutaway.mjs", "arrives": "3.115.0", "name": "Machine cutaway",
+      "makes": "an isometric technical cutaway of a real machine that assembles, opens its casing and explodes into parts, with timed labels on leader lines and flow arrows for air, fuel, current or blood",
+      "words": ["cutaway", "cut away", "cut-away", "exploded view", "exploded diagram", "how an engine works", "how a jet engine works", "jet engine", "inside a machine", "inside a phone", "what is inside", "how it works inside", "machine parts", "technical illustration", "isometric diagram", "teardown", "parts labelled", "labelled parts", "engine explained", "mechanism", "heart pump", "assembly animation"],
+      "command": "node scripts/cutaway.mjs example {machine=jet-engine} --out {out} && node scripts/cutaway.mjs make {out}/{machine=jet-engine}.json --out {out} --size 1920x1080 --fps 24 --seed 1 --theme {theme=manual}",
+      "outputs": ["film", "interactive", "picture"], "interactive": true, "params": true,
+      "source": "wheresryan22/anatomy (MIT), ideas only; our own code",
+      "needs": ["browser"],
+      "notes": "examples: jet-engine, phone, heart-pump; your own machine is a JSON spec (guides/cutaway.md). make runs cutaway.mjs check (labels overlapping or off frame, crossing leaders, hidden targets) and writes poster.svg. Themes manual, slate, mono; 16:9 and 9:16 both lay the labels out. A drawing, not an engineering model."
+    },
+    {
+      "id": "clouds", "tool": "clouds.mjs", "arrives": "3.115.0", "name": "Volumetric clouds and sky",
+      "makes": "raymarched 3D clouds over a curved earth under a real scattered sky: cumulus, stratus, storm, sunset, overcast or clear, still, drifting, flying through or as a sky timelapse, optionally from a real day's weather",
+      "words": ["clouds", "cloudy sky", "volumetric clouds", "cloudscape", "sky", "sky timelapse", "timelapse of the sky", "time lapse clouds", "clouds moving", "flying through clouds", "fly through clouds", "above the clouds", "storm clouds", "thunderstorm sky", "sunset sky", "sunset clouds", "overcast", "weather sky", "sky background", "sky plate", "sky replacement", "cumulus"],
+      "command": "node scripts/clouds.mjs make --out {out} --sky {sky=cumulus} --camera {camera=drift} --seconds 8 --size 1920x1080 --fps 24 --seed 1 --quality normal",
+      "outputs": ["film", "interactive"], "interactive": true, "params": true,
+      "source": "lovisdotio/cloud-lab (MIT), ideas only, and Schneider 2015 (Horizon Zero Dawn clouds); our own raw WebGL 2 code",
+      "needs": ["browser"],
+      "notes": "render with FILM_GPU=1 (software GL is very slow). --weather <weather.mjs --json file> --hour <h> takes a real day's cover, wind, sky and true sun; --alpha also writes clouds-only and matte pages and the ffmpeg line for a ProRes 4444 overlay. Clouds only: no ground, birds or planes."
+    },
+    {
+      "id": "worldcheck", "tool": "worldcheck.mjs", "arrives": "3.115.0", "name": "3D film look check",
+      "makes": "a check of any three.js film page: fixed times from fixed cameras, a contact sheet and a plain verdict on what can be measured (blank frames, draw(t) not repeatable, blinking pixels, flat light, crushed or clipped tones, banding, no depth, floating objects)",
+      "words": ["check my 3d film", "check my three.js film", "does my 3d look right", "3d look check", "world check", "art direction check", "flat lighting", "z-fighting", "z fighting", "floating objects", "crushed blacks", "clipped whites", "banding", "3d contact sheet", "three.js review"],
+      "command": "node scripts/worldcheck.mjs check {page} --views 3 --out {out}",
+      "outputs": ["picture", "data"], "interactive": false, "params": false,
+      "source": "StarKnightt/world-taste (MIT), its thresholds and 20 art directions, bundled at vendor/world-taste; our own code",
+      "needs": ["browser", "ffmpeg"],
+      "notes": "reads only; exit 2 on FAIL. --preset <name> compares with one of the 20 art directions (worldcheck.mjs presets lists them and gives three.js-ready numbers); --refs <folder> compares with reference photos. Views past the first are drawn without the film's post effects. FILM_GPU=1 for heavy films."
+    },
+    {
+      "id": "pathtrace", "tool": "pathtrace.mjs", "arrives": "3.115.0", "name": "Path traced render pass",
+      "makes": "a photoreal copy of a three.js film page: every frame path traced (bounced light, soft shadows, glass and reflections) on the film's own scene and camera, recorded by render.mjs like any frame",
+      "words": ["path traced", "path tracing", "pathtrace", "photoreal render", "photorealistic render", "ray traced", "ray tracing", "global illumination", "realistic lighting", "soft shadows", "glass and reflections", "high quality render"],
+      "command": "node scripts/pathtrace.mjs wrap {page} --samples {samples=64} --bounces 5 --tiles 2",
+      "outputs": ["film"], "interactive": false, "params": false,
+      "source": "gkjohnson/three-gpu-pathtracer 0.0.23 and three-mesh-bvh 0.8.3 (MIT), bundled at vendor/pathtrace",
+      "needs": ["browser"],
+      "notes": "--out of kit make is not used: the traced copy, film-pathtrace.html, goes beside the film so its own paths still work; it prints the render command; slow on purpose (seconds to minutes a frame): render with FILM_GPU=1. pathtrace.mjs compare draws one time both ways. Only standard and physical materials are traced: custom shaders come out white, and points, lines, sprites and HTML overlays are left out. Tried only on the heart film so far."
     },
     {
       "id": "anidoodle", "tool": null, "bundled": "anidoodle", "name": "Hand-drawn films as code",
