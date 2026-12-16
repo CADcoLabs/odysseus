@@ -42,7 +42,7 @@ try {
       // pieces made from an older page or other settings are moved aside, never stitched into the new film (idea from cinecode's capture.mjs)
       // shortcut: hashes the page and the .js/.css/.json beside it, not pictures or fonts; delete the parts folder after swapping those
       const { createHash } = await import('crypto'), dir = page.replace(/[^\\/]+$/, '') || './', hash = createHash('sha1');
-      for (const f of [page, ...fs.readdirSync(dir).filter(f => /\.(js|css|json)$/i.test(f) && !/\.build\.json$/i.test(f)).sort().map(f => dir + f)]) hash.update(fs.readFileSync(f));
+      for (const f of [page, ...fs.readdirSync(dir).filter(f => /\.(js|css|json)$/i.test(f) && !/\.(build|estimate)\.json$|^project\.json$/i.test(f) && fs.statSync(dir + f).isFile()).sort().map(f => dir + f)]) hash.update(fs.readFileSync(f));
       hash.update(JSON.stringify([fps, hold, blur, shutter, w, h, per])); const stamp = hash.digest('hex').slice(0, 12), sf = `${a.parts}/stamp.txt`;
       const old = fs.existsSync(sf) ? fs.readFileSync(sf, 'utf8').trim() : null, made = fs.readdirSync(a.parts).filter(f => /^part_\d+\.mp4$/.test(f));
       if (made.length && old !== stamp) { const aside = `${a.parts}/old-${old || 'unknown'}-${Date.now()}`; fs.mkdirSync(aside); for (const f of made) fs.renameSync(`${a.parts}/${f}`, `${aside}/${f}`); console.log(`the page or the settings changed since ${made.length} pieces were made: moved them to ${aside}, rendering again`) }

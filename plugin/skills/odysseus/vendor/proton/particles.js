@@ -33,7 +33,7 @@
     // the picture at t: replay from 0 unless t is ahead of the last frame drawn, then step to it; the last step draws
     function at(t) {
       const n = Math.max(0, Math.round(t / step));
-      if (!proton || n <= done) reset();
+      if (!proton || n < done) reset(); // the same step asked again (blur sub-samples) is drawn as it is
       seeded(() => { while (done < n) tick(); });
       return canvas;
     }

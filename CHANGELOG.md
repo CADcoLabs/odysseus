@@ -2,7 +2,7 @@
 
 ## 3.117.0
 
-- **Openverse sounds** (`stock.mjs`, source `openverse`; `sounddesign.mjs find`): millions of openly licensed sounds searched free, a preview saved and the licence and credit line written to the rights file. Every transition in a cut now gets a sound cue of its own, a little before the cut (`guides/editing.md`).
+- **Openverse sounds** (`stock.mjs`, source `openverse`; `sounddesign.mjs find`): millions of openly licensed sounds searched free, a preview saved and the licence and credit line written to the rights file. A whip, spiral, grid, glitch, film burn, light leak, page turn, cursor or zoom-through transition gets a sound cue of its own, a little before the cut; a cue already bound to the maker's library keeps its file (`guides/editing.md`).
 - **Movement rules for every action** (`guides/motion-cycles.md`, `cycles.mjs`): walk, run, jump, fall, fight, climb, talk and the rest, with frame counts, the poses that sell each one and a check.
 - **Style nicknames** (`names.json`): the names people use for a look ("german expressionism", "gothic toon", "surreal spooky") find the right style.
 - **Particles in code films** (`vendor/proton`, MIT): sparks, smoke, fire, snow and confetti that give the same frame for the same t, played in order or after a cold seek (`guides/code-film.md`, "Particles").

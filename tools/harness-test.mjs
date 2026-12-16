@@ -1095,6 +1095,11 @@ spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', \`aevalsrc=\${e}:
   const b1 = sd('bind', path.join(pj, 'spots.json'), '--library', lib), sp = JSON.parse(fs.readFileSync(path.join(pj, 'spots.json'), 'utf8')).spots[0];
   T('sound design: the found sound binds to its cue as final, with its licence', () => b1.code === 0 && sp.status === 'final' && sp.licence === 'CC0' && /door-slam-heavy/.test(sp.asset));
   run('stock: the rights sheet with the pick still passes its check', /./, S('rights.mjs'), '--check', path.join(pj, 'rights.md'));
+  // a cue the maker bound to their own library keeps its file when bind runs over the Openverse folder
+  const own = path.join(pj, 'mine'); fs.mkdirSync(own, { recursive: true }); fs.copyFileSync(boom, path.join(own, 'glass-crash.wav'));
+  fs.writeFileSync(path.join(pj, 'spots2.json'), JSON.stringify({ spots: [{ t: 1, kind: 'impact', name: 'glass crash', asset: 'mine/glass-crash.wav' }] }));
+  const b2 = sd('bind', path.join(pj, 'spots2.json'), '--library', lib), sp2 = JSON.parse(fs.readFileSync(path.join(pj, 'spots2.json'), 'utf8')).spots[0];
+  T('sound design: bind on another library keeps a cue bound earlier', () => b2.code === 0 && sp2.asset === 'mine/glass-crash.wav' && /kept/.test(b2.out));
 }
 { // diagrams as frames: a small spec to an editorial SVG, checked for overlaps, then built up node by node on the voice words
   const DG = path.join(root, 'diagram'); fs.mkdirSync(DG, { recursive: true });

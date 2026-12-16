@@ -43,7 +43,7 @@ import { spawnSync } from 'node:child_process';
 
 const argv = process.argv.slice(2), cmd = argv[0];
 const opt = k => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : undefined; };
-const usage = 'node scripts/sounddesign.mjs spot order.json [--palette "..."] [--realism emotional:"..."] [--music-in s] [--music-out s] | check spots.json film.mp4 [--voice v.wav --music m.wav] [--tol 2] | script order.json|spots.json --text script.txt [--words words.json] [--out sound/script.md] | bind spots.json --library <dir> [--limit 3] [--style B6] [--temp] | verify spots.json film.mp4 [--tol 2]';
+const usage = 'node scripts/sounddesign.mjs spot order.json [--palette "..."] [--realism emotional:"..."] [--music-in s] [--music-out s] | check spots.json film.mp4 [--voice v.wav --music m.wav] [--tol 2] | script order.json|spots.json --text script.txt [--words words.json] [--out sound/script.md] | find spots.json --project <folder> [--money yes] [--n 4] [--only c03,c07] | bind spots.json --library <dir> [--limit 3] [--style B6] [--temp] [--rebind] | verify spots.json film.mp4 [--tol 2]';
 // shared: mono samples, 10 ms levels in dB, where a file's hit starts
 const samples = (f, SR) => { const b = spawnSync('ffmpeg', ['-v', 'error', '-i', f, '-vn', '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 30 }).stdout || Buffer.alloc(0); const n = Math.floor(b.length / 4); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + n * 4)); };
 const levels = (S, SR) => { const h = Math.round(SR / 100), e = []; for (let i = 0; i + h <= S.length; i += h) { let s = 0; for (let k = 0; k < h; k++) s += S[i + k] * S[i + k]; e.push(10 * Math.log10(s / h + 1e-12)); } return e; };
@@ -82,7 +82,7 @@ if (cmd === 'spot') {
     lastPlace = place;
     if (FAST.test(s.move || '')) add(s.a - 0.35, 'whoosh', `into "${s.move}"`, 'a fast camera move: the whoosh starts 0.2-0.6 s before it');
     const tr = s.transition || s.Transition, ts = tr && TRANS_SOUND.find(([re]) => re.test(tr));
-    if (ts) { const k = /whoosh|swoosh|rush/.test(ts[1]) ? 'whoosh' : 'hard'; add(s.a - 0.06, k, ts[1], `the "${tr}" transition has its own sound, starting just before the change`); spots[spots.length - 1].name = ts[1]; }
+    if (ts) { const k = /whoosh|swoosh|rush/.test(ts[1]) ? 'whoosh' : 'hard'; add(s.a - 0.06, k, ts[1], `the "${tr}" transition has its own sound, starting just before the change`); spots[spots.length - 1].search = ts[1]; }
     s.pins.forEach((p, i) => {
       pan = panOf(p);
       const next = s.pins[i + 1], sound = p.Sound;
@@ -226,15 +226,16 @@ if (cmd === 'find') {
   for (const [i, s] of P.spots.entries()) {
     s.id = s.id || 'c' + String(i + 1).padStart(2, '0');
     if (s.kind === 'silence' || s.kind === 'music' || (s.asset && !s.match) || (only.length && !only.includes(s.id))) continue;
-    const words = String(s.name || s.what || '').replace(/[^A-Za-z ]+/g, ' ').trim().split(/\s+/).slice(0, 5).join(' ');
+    const words = String(s.search || s.name || s.what || '').replace(/[^A-Za-z ]+/g, ' ').trim().split(/\s+/).slice(0, 5).join(' ');
     if (!words) continue;
-    const r = await search(words, { kind: 'audio', n: opt('n') || 6, money });
-    const ok = r.list.filter(x => !x.stop), hit = /impact|hard|hit|whoosh/.test(s.kind || '');
+    let r; try { r = await search(words, { kind: 'audio', n: opt('n') || 6, money }) } catch (e) { none++; console.log(`none      ${s.id}  "${words}": the search failed (${e.message})`); continue; }
+    // ND sounds are left out: bind trims each one to its hit, which is an edit
+    const ok = r.list.filter(x => !x.stop && !/\bND\b/.test(x.licence)), hit = /impact|hard|hit|whoosh/.test(s.kind || '');
     ok.sort((a, b) => (b.licence === 'CC0') - (a.licence === 'CC0') || (hit ? (a.seconds || 99) - (b.seconds || 99) : 0));
     const x = ok[0];
     if (!x) { none++; console.log(`none      ${s.id}  "${words}": nothing licensed for this film${r.needs.length ? ' (' + r.needs.join('; ') + ')' : ''}`); continue; }
     const base = s.id + '-' + (x.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'sound');
-    const file = await savePreview(x, dir, base, proj); if (!file) { none++; continue; }
+    let file; try { file = await savePreview(x, dir, base, proj) } catch (e) { file = null; console.log(`none      ${s.id}  "${words}": the download failed (${e.message})`) } if (!file) { none++; continue; }
     addRights(proj, base, x);
     const words2 = words.toLowerCase().split(' ');
     cat.assets = cat.assets.filter(a => a.id !== base).concat({ id: base, path: path.basename(file), kind: 'sfx', tags: [...new Set([...words2, ...x.title.toLowerCase().match(/[a-z]{3,}/g) || []])], roles: [], category: s.kind || '', license: { id: x.licence, attribution_required: !/^(CC0|Public domain)$/.test(x.licence), attribution: `${x.title}, ${x.author}, ${x.licence}, ${x.via || x.source} (${x.page})` } });
@@ -263,7 +264,9 @@ if (cmd === 'bind') {
     s.id = s.id || 'c' + String(i + 1).padStart(2, '0');
     if (s.kind === 'silence') return;
     // the cue's own words must match; its kind (impact, foley) only breaks ties, so an unknown name never lands on a generic hit
-    const q = [...new Set(words(s.name || s.what || ''))], kq = s.kind === 'hard' ? [] : [s.kind];
+    // a cue already bound to a file from another library keeps it (find + bind on the Openverse folder must not undo the maker's own picks)
+    if (s.asset && !argv.includes('--rebind') && !path.resolve(path.dirname(path.resolve(sj)), s.asset).startsWith(path.resolve(lib))) { rows.push(`kept      ${s.id}  ${s.t.toFixed(2)} s  ${s.kind}  -> ${s.asset} (bound earlier; --rebind to choose again)`); return; }
+    const q = [...new Set(words(s.search || s.name || s.what || ''))], kq = s.kind === 'hard' ? [] : [s.kind];
     const ranked = items.filter(it => (it.kind === 'music') === (s.kind === 'music')).map(it => { const v = score(it, q); return [v ? v + score(it, kq) : 0, it]; }).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0] || (a[1].id < b[1].id ? -1 : 1)).slice(0, limit);
     s.candidates = ranked.map(([v, it]) => ({ id: it.id, score: v }));
     if (!ranked.length || !fs.existsSync(ranked[0][1].file)) { delete s.asset; s.match = 'no match'; miss++; rows.push(`no match  ${s.id}  ${s.t.toFixed(2)} s  ${s.kind}  "${(s.name || s.what).slice(0, 40)}"`); return; }

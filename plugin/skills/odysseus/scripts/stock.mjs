@@ -60,14 +60,16 @@ const SOURCES = {
   },
 };
 // Openverse gives the licence as a code ('by-nc', 'cc0', 'pdm') and a version
-export function ovLic(l, v) { const L = String(l || '').toLowerCase(); if (!L) return ''; if (L === 'cc0') return 'CC0'; if (L === 'pdm') return 'Public domain'; if (/^(by|sa|nc|nd)/.test(L)) return `CC ${L.toUpperCase()}${v ? ' ' + v : ''}`; return L }
+export function ovLic(l, v) { const L = String(l || '').toLowerCase(); if (!L) return ''; if (L === 'cc0') return 'CC0'; if (L === 'pdm') return 'Public domain'; if (L === 'sampling+') return `CC Sampling+${v ? ' ' + v : ''}`; if (/^(by|sa|nc|nd)/.test(L)) return `CC ${L.toUpperCase()}${v ? ' ' + v : ''}`; return L }
 function licOf(u) { const m = /creativecommons\.org\/(licenses|publicdomain)\/([a-z-]+)\/?([\d.]+)?/i.exec(u); if (!m) return u; if (m[1] === 'publicdomain') return m[2] === 'zero' ? 'CC0' : 'Public domain'; return `CC ${m[2].toUpperCase()}${m[3] ? ' ' + m[3] : ''}` }
 // the licence ladder for one pick: ok, a note, or a stop
 export function judge(lic, money) {
   const L = String(lic || '');
   if (!L) return { stop: 'no licence stated: not usable' };
   if (/\bNC\b|non-?commercial/i.test(L) && money) return { stop: `${L} is non-commercial (NC): not for a film that makes money` };
+  if (/sampling\+/i.test(L) && money) return { stop: `${L} forbids advertising use: not for a film that makes money` };
   const notes = [];
+  if (/sampling\+/i.test(L)) notes.push('credit needed; sampled or remixed only, never used whole, and not in an ad');
   if (/\bND\b|no-?deriv/i.test(L)) notes.push('ND: no edits allowed (no crop, grade or cut inside it)');
   if (/\bBY\b/i.test(L)) notes.push('credit needed');
   if (/\bSA\b/i.test(L)) notes.push('share-alike: the film may have to carry the same licence for that part');
