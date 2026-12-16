@@ -40,7 +40,7 @@ Every check passes, except two left on purpose so you can see what they catch: `
 ## Start your own
 
 ```sh
-node scripts/project.mjs new "Your title" --for shorts --seconds 45 --post 2027-02-01 --level first
+node scripts/project.mjs new "Your title" --for shorts --seconds 45 --post 2027-02-01 --said "the maker's words" --level first
 ```
 
 The facts were checked against Britannica, NPR, History.com, NBC News, ScienceDaily, the American Physical Society (the 2016 Harvard study) and the Boston Daily Globe of 16 January 1919.

@@ -287,7 +287,7 @@ if ((() => { try { createRequire(path.join(os.homedir(), '.odysseus', 'x.js'))('
 } else console.log('skip no-browser renderer: npm install --prefix ~/.odysseus @napi-rs/canvas');
 { const v = path.join(root, 'my videos'); fs.mkdirSync(v);
   for (const [t, look, views] of [['a', 'film-noir', 900], ['b', 'film-noir', 1400], ['c', 'film-noir', 1100], ['d', 'stick-figure', 300], ['e', 'watercolor', 500], ['f', 'stick-figure', 400]]) {
-    spawnSync(process.execPath, [S('project.mjs'), 'new', 'video ' + t, '--post', '2027-01-0' + (t.charCodeAt(0) - 96), '--in', v]);
+    spawnSync(process.execPath, [S('project.mjs'), 'new', 'video ' + t, '--post', '2027-01-0' + (t.charCodeAt(0) - 96), '--said', 'the maker picked it', '--in', v]);
     const d = path.join(v, '2027-01-0' + (t.charCodeAt(0) - 96) + '-video-' + t);
     spawnSync(process.execPath, [S('project.mjs'), 'pick', 'look', look, d]); spawnSync(process.execPath, [S('project.mjs'), 'log', d, '--views', String(views)]);
   }
@@ -329,7 +329,19 @@ if ((() => { try { createRequire(path.join(os.homedir(), '.odysseus', 'x.js'))('
   }
   // 3.0.0: the intake, and the four stages most makers skip
   run('intake questions with links', /better than the rest[\s\S]*Not sure\? https:/, S('project.mjs'), 'questions');
-  run('intake answers fill the brief', /Made /, S('project.mjs'), 'new', 'intake test', '--in', v, '--who', 'night drivers', '--will', 'check their tyres', '--have', 'my voice', '--earns', 'yes', '--post', '2027-02-01');
+  run('intake answers fill the brief', /Made /, S('project.mjs'), 'new', 'intake test', '--in', v, '--who', 'night drivers', '--will', 'check their tyres', '--have', 'my voice', '--earns', 'yes', '--post', '2027-02-01', '--said', 'the first of February');
+// never invent a date (UNRELEASED-DATES): only the maker's date, with their words; too tight gives a smaller version, never a later date
+{ const dv = path.join(root, 'dates'); fs.mkdirSync(dv, { recursive: true });
+  refuse('date: a post date with no words from the maker is refused at new', /only with the maker's own words[\s\S]*when do you want to post/, S('project.mjs'), 'new', 'made up date', '--in', dv, '--post', '2027-01-06');
+  run('date: the maker\'s date is kept with their words', /Made /, S('project.mjs'), 'new', 'their date', '--in', dv, '--post', '2027-01-18', '--said', 'post it on the 18th');
+  const td = fs.readdirSync(dv).map(x => path.join(dv, x)).find(x => /their-date/.test(x)) || path.join(dv, 'none'), tj = (() => { try { return JSON.parse(fs.readFileSync(path.join(td, 'project.json'), 'utf8')) } catch { return {} } })();
+  if (!(tj.post && tj.post.date === '2027-01-18' && tj.post.said === 'post it on the 18th')) { bad++; console.log('FAIL date: project.json holds { date, said }', JSON.stringify(tj.post)); } else console.log('ok   date: project.json holds { date, said }');
+  tj.post = '2027-01-06'; fs.writeFileSync(path.join(td, 'project.json'), JSON.stringify(tj));
+  run('date: a date with no maker\'s words stops the plan stage as a gate', /"state":\s*"started"[\s\S]*no words from the maker/, S('project.mjs'), 'stage', 'plan', td);
+  const wd = spawnSync(process.execPath, [S('watchdog.mjs'), 'review', 'plan', td], { encoding: 'utf8' }), wf = path.join(td, 'watchdog', 'plan.md'), wt = (wd.stdout || '') + (fs.existsSync(wf) ? fs.readFileSync(wf, 'utf8') : '');
+  if (/no words from the maker/.test(wt)) console.log('ok   date: the watchdog stops a date with no maker\'s words at plan'); else { bad++; console.log('FAIL date: the watchdog stops a date with no maker\'s words at plan\n' + wt.slice(-400)); }
+  run('date: the maker\'s answer "as soon as it\'s good" is recorded', /as soon as it is good/, S('project.mjs'), 'date', td, '--post', 'soon');
+  refuse('schedule: too tight for the maker\'s date offers a smaller version and never moves the date', /does not fit the maker's date[\s\S]*smaller version:[\s\S]*stills[\s\S]*never move it yourself/, S('brief.mjs'), '--schedule', '--post', '2026-12-28', '--today', '2026-12-16', '--for', 'shorts', '--seconds', '60', '--way', 'code'); }
   const it = path.join(v, '2027-02-01-intake-test');
   run('stage 0 done from the answers', / 0 {2}done {5}What is it for[\s\S]*of 21 stages/, S('project.mjs'), 'status', it);
   fs.writeFileSync(path.join(it, 'rights.md'), '| Asset | Kind | Source | Licence | Proof | Credit |\n|---|---|---|---|---|---|\n| song.mp3 | music | a video | no copyright intended | - | - |\n| pic.jpg | image | Commons | CC BY-NC 4.0 | link | x |\n\n**AI made or changed something that looks real:** no\n\n**Paid promotion, free product or affiliate links:** no\n');

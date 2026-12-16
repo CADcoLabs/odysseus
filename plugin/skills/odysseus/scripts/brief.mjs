@@ -150,7 +150,11 @@ if (o.schedule) {
     const need = days ? Math.ceil(total / days * 2) / 2 : total;
     let n = Math.ceil(total / perDay); const e = new Date(today); while (n > 0) { if (work(e)) n--; e.setDate(e.getDate() + 1); } while (!work(e)) e.setDate(e.getDate() + 1);
     const fix = need <= 6 ? `work ${need} hours a ${weekdays ? 'weekday' : 'day'}, or ` : '';
-    console.log(`\nToo late to start on time: this plan starts on ${fmt(first)}, before today (${fmt(today)}). To keep the date, ${fix}make it shorter, or make the expensive part in a cheaper way. At ${perDay} hours a ${weekdays ? 'weekday' : 'day'}, the earliest post date is ${fmt(e)}.`);
+    const have = days * perDay, sum = (sec, make, buf) => { const l = Math.pow(Math.max(1, sec / 60), 0.85); const t = ST.reduce((a, [nm, h, s]) => a + Math.round((nm === 'Make' ? make : h) * lv * (1 + (l - 1) * s) * 2) / 2, 0); return t + (buf ? Math.round(t * 0.2 * 2) / 2 : 0); };
+    let short = 0; for (let sec = secs - 5; sec >= 10; sec -= 5) if (sum(sec, MAKE, true) <= have) { short = sec; break; }
+    const stills = sum(secs, Math.min(MAKE, 2), true), fewer = sum(secs, MAKE, false), both = sum(Math.max(10, Math.round(secs * 0.6 / 5) * 5), Math.min(MAKE, 2), false);
+    const offers = [short && `a shorter cut: ${short} s instead of ${secs} s (about ${sum(short, MAKE, true)} h)`, stills <= have && `stills with camera moves instead of full animation (about ${stills} h)`, fewer <= have && `one review round, no spare time for problems (about ${fewer} h)`, !short && stills > have && fewer > have && both <= have && `all three: about ${Math.max(10, Math.round(secs * 0.6 / 5) * 5)} s, stills, one review round (about ${both} h)`].filter(Boolean);
+    console.log(`\nThis does not fit the maker's date: about ${total} hours of work, ${have} hours left before ${fmt(post)} at ${perDay} hours a ${weekdays ? 'weekday' : 'day'}. Keep the date and make a smaller version:\n${offers.length ? offers.map((x, i) => `  ${i + 1}. ${x}`).join('\n') : '  nothing smaller fits: say so to the maker'}${fix ? `\nOr ${fix.replace(/, or $/, '')}.` : ''}\nThe date is the maker's: never move it yourself. (At ${perDay} hours a ${weekdays ? 'weekday' : 'day'} the whole plan would need until ${fmt(e)}; only the maker can choose that.)`);
     process.exit(2);
   }
   console.log(`\nStart on ${fmt(first)}. The estimates are for someone at "${level}" level; your first two videos will show your real hours. Write them down and pass --hours to match.`);

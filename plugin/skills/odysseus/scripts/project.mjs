@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // One folder per video, its stages tracked (21 core, plus film-set stages when it needs them), and the next step with its command. See guides/lifecycle.md.
 //   node scripts/project.mjs questions [--json]       the questions to ask before anything is made, with a link to read when the maker is not sure
-//   node scripts/project.mjs new "The molasses flood" [--for shorts] [--seconds 60] [--post 2026-12-20] [--level first|good|pro] [--in <parent folder>]
+//   node scripts/project.mjs new "The molasses flood" [--for shorts] [--seconds 60] [--post 2026-12-20 --said "the maker's words"] [--level first|good|pro] [--in <parent folder>]
 //        [--who "..."] [--will "..."] [--have "..."] [--edge "..."] [--budget "..."] [--director nolan] [--earns yes]   the answers go into brief.md and project.json
+//   node scripts/project.mjs date [folder] --post YYYY-MM-DD|soon --said "the maker's own words"   the post date, only ever the maker's: never set,
+//        assumed or defaulted. With no date, ask once "when do you want to post?" ("as soon as it's good" is the plain answer: --post soon)
 //   node scripts/project.mjs ask                     the same questions (the name 2.39.0 used); --after and --where also work
 //   node scripts/project.mjs road [folder] [--add crew,locations] [--skip screen --why "..."] [--back <stages>]   which stages this project needs
 //   node scripts/project.mjs status [folder]          every stage: done, started or to do, read from the files
@@ -55,7 +57,7 @@ const STAGES = [
   ['purpose', 'What is it for', 'guides/lifecycle.md (stage 0)', d => { const b = read(d, 'brief.md'), n = ['Who', 'Where', 'After watching they will', 'Length and shape', 'What we already have'].filter(k => field(b, k)).length; const guess = ['Who', 'After watching they will'].filter(k => /\bguess/i.test(field(b, k) || '')); const lead = (b.replace(/<!--[\s\S]*?-->/g, '').split('\n').map(l => l.trim()).find(l => l && !/^(#|\*\*|>|-|\|)/.test(l)) || ''), leak = guess.length && /\bfor\b/i.test(lead) && !/guess/i.test(lead) ? '; the first sentence names who it is for without (guess): mark it or leave the audience out until the maker answers' : ''; if (guess.length) return ['started', `the maker has not answered yet: ${guess.join(' and ')} still marked (guess)${leak}`]; return n === 5 ? ['done'] : n ? ['started', `${n} of 5 answers in brief.md`] : ['todo', 'answer who, where, what they will do, length, what you have, in brief.md']; }, d => [`edit ${rel(path.join(d, 'brief.md'))}: the first sentence and the first five lines`]],
   ['idea', 'Idea', 'guides/idea.md', d => { const b = read(d, 'brief.md'), n = ['The idea in one sentence', 'The promise', 'Three titles'].filter(k => field(b, k)).length; const il = body(d, 'ideas.txt').length; if (n === 3 && exists(d, 'claims.md') && run('niche.mjs', ['audit', path.join(d, 'claims.md')]).status === 2) return ['started', 'claims.md fails its audit (a claim with no source, or not marked DATA or GUESS): niche.mjs audit claims.md', 'gate']; return n === 3 ? ['done'] : n || il > 1 ? ['started', `${n} of 3 idea lines in brief.md`] : ['todo']; }, d => [`${S('ideas.mjs')} --angles "${JSON.parse(read(d, 'project.json') || '{}').title || 'topic'}"`, `${S('ideas.mjs')} --score ${rel(path.join(d, 'ideas.txt'))}`]],
   ['research', 'Research', 'guides/research.md', d => { if (!exists(d, 'facts.md')) return ['todo']; const r = run('facts.mjs', ['--check', path.join(d, 'facts.md')]); return r.status === 0 ? ['done'] : r.status === 2 ? ['started', (r.stdout.match(/^\d+ claims, \d+ with no problems/m) || ['claims need sources'])[0]] : ['todo', 'no claims in facts.md yet']; }, d => [`${S('facts.mjs')} --check ${rel(path.join(d, 'facts.md'))}`]],
-  ['plan', 'Plan', 'guides/plan.md', d => { const r = run('brief.mjs', ['--check', path.join(d, 'brief.md')]); const br = read(d, 'brief.md'), b = exists(d, 'budget.txt'), pf = ['Way of making', 'Budget', 'Test first', 'Backup', 'Post date'].filter(k => field(br, k)).length; return r.status === 0 && b ? ['done'] : r.status === 0 ? ['started', 'budget.txt missing'] : pf ? ['started', (r.stdout.match(/^\d+ of \d+ lines answered/m) || [''])[0] + '; brief.mjs --check lists what is left'] : ['todo']; }, d => [`${S('brief.mjs')} --check ${rel(path.join(d, 'brief.md'))}`, `${S('brief.mjs')} --budget ${rel(path.join(d, 'budget.txt'))}`, scheduleCmd(d)]],
+  ['plan', 'Plan', 'guides/plan.md', d => { const po = postOf(proj(d)); if (po.date && !po.said) return ['started', `the post date ${po.date} has no words from the maker beside it: a date is never set, assumed or defaulted. Ask "when do you want to post?" and record the answer: project.mjs date ${rel(d)} --post <date>|soon --said "<their words>"`, 'gate']; const r = run('brief.mjs', ['--check', path.join(d, 'brief.md')]); const br = read(d, 'brief.md'), b = exists(d, 'budget.txt'), pf = ['Way of making', 'Budget', 'Test first', 'Backup', 'Post date'].filter(k => field(br, k)).length; return r.status === 0 && b ? ['done'] : r.status === 0 ? ['started', 'budget.txt missing'] : pf ? ['started', (r.stdout.match(/^\d+ of \d+ lines answered/m) || [''])[0] + '; brief.mjs --check lists what is left'] : ['todo']; }, d => [`${S('brief.mjs')} --check ${rel(path.join(d, 'brief.md'))}`, `${S('brief.mjs')} --budget ${rel(path.join(d, 'budget.txt'))}`, scheduleCmd(d)]],
   ['finance', 'Money for the film', 'guides/production.md', d => { if (!exists(d, 'finance.md')) return ['todo']; const r = run('shoot.mjs', ['--check', 'finance', d]); return r.status === 0 ? ['done'] : ['started', (r.stdout.match(/^\d+ problems in .+$/m) || ['sheet to fill'])[0]]; }, d => [`${S('shoot.mjs')} --sheet finance ${rel(d)}`, `${S('shoot.mjs')} --check finance ${rel(d)}`]],
   ['rights', 'Rights and safety', 'guides/rights.md', d => { if (!exists(d, 'rights.md')) return ['todo']; const c = run('rights.mjs', ['--check', path.join(d, 'rights.md'), '--money', proj(d).money ? 'yes' : 'no']), s = run('rights.mjs', ['--scan', d]); return c.status === 0 && s.status === 0 ? ['done'] : ['started', c.status ? (c.stdout.match(/^\d+ assets, \d+ problems/m) || ['problems'])[0] : (s.stdout.match(/^\d+ of \d+ files are not on the rights sheet/m) || ['files missing'])[0]]; }, d => [`${S('rights.mjs')} --sheet ${rel(path.join(d, 'rights.md'))}`, `${S('rights.mjs')} --scan ${rel(d)}`, `${S('rights.mjs')} --check ${rel(path.join(d, 'rights.md'))}`, `${S('rights.mjs')} --disclose --for ${proj(d).for}`]],
   ['crew', 'Cast and crew', 'guides/production.md', d => { if (!exists(d, 'crew.md')) return ['todo']; const r = run('shoot.mjs', ['--check', 'crew', d]); return r.status === 0 ? ['done'] : ['started', (r.stdout.match(/^\d+ problems in .+$/m) || ['sheet to fill'])[0]]; }, d => [`${S('shoot.mjs')} --sheet crew ${rel(d)}`, `${S('shoot.mjs')} --check crew ${rel(d)}`]],
@@ -85,8 +87,19 @@ const KEYS = STAGES.map(s => s[0]);
 // the road: not every project needs every stage. Film-set stages are off until a project needs them; a stage that does not fit is skipped with a reason. The stops and posting are never skipped.
 const EXTRA = ['finance', 'crew', 'locations', 'schedule', 'deliver'], KEEP = ['purpose', 'light', 'package', 'publish'], ALWAYS = ['camera']; // ALWAYS: the maker wants these on every road, drawn films included (framing is checked, not assumed from the storyboard)
 const road = d => { const p = proj(d), add = p.extras || [], skip = Object.keys(p.skip || {}).filter(k => !ALWAYS.includes(k)); return KEYS.filter(k => (!EXTRA.includes(k) || add.includes(k)) && !skip.includes(k)); };
+// the post date is the maker's, never ours: { date, said } with their own words beside it; an old plain string has no words, so the plan stage stops on it
+export const postOf = p => { const v = p && p.post; if (!v) return { date: '', said: '' }; if (typeof v === 'object') return { date: String(v.date || ''), said: String(v.said || '').trim() }; return { date: String(v), said: '' }; };
+const postShow = p => { const { date, said } = postOf(p); return date || (said ? 'as soon as it is good' : ''); };
+function postFrom(o) { // --post and --said, checked: a date only with the maker's words
+  if (o.post === undefined) return null;
+  const v = String(o.post === true ? '' : o.post).trim(), said = o.said && o.said !== true ? String(o.said).trim() : '';
+  if (/^(soon|asap|when it'?s good|as soon as it'?s good)$/i.test(v)) return { date: '', said: said || "as soon as it's good" };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || isNaN(new Date(v + 'T12:00:00'))) throw new Error(`--post is a date (YYYY-MM-DD) the maker gave, or soon ("as soon as it's good")`);
+  if (!said) throw new Error(`A post date goes in only with the maker's own words beside it: --post ${v} --said "<what they said>". Never set, assume or default a date: ask once "when do you want to post?" ("as soon as it's good" is the plain answer)`);
+  return { date: v, said };
+}
 const proj = d => ({ for: 'shorts', shape: '9:16', ...JSON.parse(read(d, 'project.json') || '{}') });
-function scheduleCmd(d) { const p = proj(d); return `${S('brief.mjs')} --schedule --post ${p.post || 'YYYY-MM-DD'} --for ${p.for} --seconds ${p.seconds || 60} --level ${p.level || 'first'}`; }
+function scheduleCmd(d) { const p = proj(d); return `${S('brief.mjs')} --schedule --post ${postOf(p).date || "<the maker's date>"} --for ${p.for} --seconds ${p.seconds || 60} --level ${p.level || 'first'}`; }
 
 function find(dir) {
   let d = path.resolve(dir || '.');
@@ -159,7 +172,7 @@ const web = g => (g.match(/guides\/([a-z-]+)\.md/g) || []).map(x => `${SITE}/${x
 const QUESTIONS = [
   { key: 'title', q: 'What is it about, in one line?', options: ['A topic I have', 'Help me find an idea', 'A product or service', 'A story'], unsure: `${SITE}/idea-guide/`, flag: 'the title' },
   { key: 'who', q: 'Who is it for, and what should they feel or do at the end?', options: ['Beginners, learn one thing', 'Fans, feel something', 'Kids or students', 'Buyers, buy or book', 'Anyone, laugh and share', 'Followers, follow for more'], unsure: `${SITE}/lifecycle-guide/`, flag: '--who --will' },
-  { key: 'for', q: 'Where, how long, and by when?', options: ['Shorts, Reels or TikTok, under 1 min', 'Facebook or Instagram, 1-3 min', 'YouTube, 8-20 min', 'A client or website', 'Post this week, a date, or no date'], unsure: `${SITE}/publishing-guide/`, flag: '--for --seconds --post' },
+  { key: 'for', q: 'Where, how long, and by when?', options: ['Shorts, Reels or TikTok, under 1 min', 'Facebook or Instagram, 1-3 min', 'YouTube, 8-20 min', 'A client or website', "When to post: as soon as it's good, or a date you choose (never one we pick)"], unsure: `${SITE}/publishing-guide/`, flag: '--for --seconds --post' },
   { key: 'have', q: 'What do you already have, and any references you love (send as many as you like: pictures of the look, thumbnails, videos, voices, music, sound effects)?', options: ['My face or voice', 'Footage or photos', 'A brand, colours, music', 'References to send', 'Nothing yet'], multi: true, unsure: `${SITE}/plan-guide/`, flag: '--have' },
   { key: 'edge', q: 'What should make it better than the rest on this topic?', options: ['An angle only I have', 'A look nobody in the niche uses', 'Deeper research and proof', 'Directed like a film (show me directors)', 'You decide'], unsure: `${SITE}/direction-guide/`, flag: '--edge --director' },
   { key: 'make', q: 'How should it be made, and what can it spend?', options: ['Free, open source on my computer', 'Online tools, free tiers', 'Paid AI, credits I have', 'A real budget, best tools', 'You decide'], unsure: `${SITE}/plan-guide/`, flag: '--make open|online|paid|mix --budget' },
@@ -176,14 +189,15 @@ if (cmd === 'questions' || cmd === 'ask') {
 // ---- new
 if (cmd === 'new') {
   const title = rest.join(' ').trim();
-  if (!title) { console.error(`${S('project.mjs')} new "title" [--for shorts] [--post YYYY-MM-DD]`); process.exit(1); }
+  if (!title) { console.error(`${S('project.mjs')} new "title" [--for shorts] [--post YYYY-MM-DD --said "the maker's words"]`); process.exit(1); }
+  const post = postFrom(o);
   const plat = String(o.for || 'shorts').toLowerCase(), long = /youtube|long/.test(plat) && !/short/.test(plat);
-  const date = o.post && o.post !== true ? String(o.post) : new Date().toISOString().slice(0, 10);
+  const date = post && post.date ? post.date : new Date().toISOString().slice(0, 10); // the folder name: the post date, or the day the project was made
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
   const d = path.resolve(o.in && o.in !== true ? o.in : '.', `${date}-${slug}`);
   if (fs.existsSync(d) && fs.readdirSync(d).length) { console.error(`${d} already exists and is not empty.`); process.exit(1); }
   for (const sub of ['board', 'assets', 'make', 'edit', 'sound', 'out']) fs.mkdirSync(path.join(d, sub), { recursive: true });
-  const p = { title, for: plat, shape: long ? '16:9' : (plat === 'square' ? '1:1' : '9:16'), seconds: +(o.seconds || (long ? 600 : 60)), post: o.post && o.post !== true ? String(o.post) : '', level: String(o.level || 'first'), created: new Date().toISOString().slice(0, 10), done: {}, results: [] };
+  const p = { title, for: plat, shape: long ? '16:9' : (plat === 'square' ? '1:1' : '9:16'), seconds: +(o.seconds || (long ? 600 : 60)), post: post || '', level: String(o.level || 'first'), created: new Date().toISOString().slice(0, 10), done: {}, results: [] };
   fs.writeFileSync(path.join(d, 'project.json'), JSON.stringify(p, null, 2) + '\n');
   run('brief.mjs', ['--brief', path.join(d, 'brief.md')]);
   // the intake answers (project.mjs questions) go straight into the brief, so stage 0 is never asked twice
@@ -191,7 +205,7 @@ if (cmd === 'new') {
   const put = (t, k, v) => v ? t.replace(new RegExp(`(\\*\\*${k}:\\*\\*)[^\\n]*`), `$1 ${v}`) : t;
   let bt = read(d, 'brief.md').replace('# Brief: ______', `# Brief: ${title}`);
   if (ans('who') || ans('will')) bt = bt.replace(/This is for ______ who want ______; after watching they will ______\./, `This is for ${ans('who') || '______'}${ans('want') ? ' who want ' + ans('want') : ''}; after watching they will ${ans('will') || '______'}.`);
-  for (const [k, v] of [['Who', ans('who')], ['Where', ans('where') || plat], ['After watching they will', ans('will')], ['Length and shape', `${p.seconds} seconds, ${p.shape}`], ['What we already have', ans('have')], ['Budget', ans('budget')], ['Post date', p.post], ['Direction', ans('director')], ['The vision', ans('edge')]]) bt = put(bt, k, v);
+  for (const [k, v] of [['Who', ans('who')], ['Where', ans('where') || plat], ['After watching they will', ans('will')], ['Length and shape', `${p.seconds} seconds, ${p.shape}`], ['What we already have', ans('have')], ['Budget', ans('budget')], ['Post date', post ? (post.date ? `${post.date} (the maker: "${post.said}")` : `as soon as it is good (the maker: "${post.said}")`) : ''], ['Direction', ans('director')], ['The vision', ans('edge')]]) bt = put(bt, k, v);
   fs.writeFileSync(path.join(d, 'brief.md'), bt);
   p.answers = Object.fromEntries([['Who', ans('who')], ['Where', ans('where') || plat], ['After watching they will', ans('will')], ['Length and shape', `${p.seconds} seconds, ${p.shape}`], ['What we already have', ans('have')]].filter(([, v]) => v)); p.answers.asked = new Date().toISOString().slice(0, 10);
   if (ans('edge')) p.edge = ans('edge');
@@ -204,7 +218,7 @@ if (cmd === 'new') {
   fs.writeFileSync(path.join(d, 'budget.txt'), run('brief.mjs', ['--budget', 'new']).stdout);
   fs.writeFileSync(path.join(d, 'ideas.txt'), `# One idea per line. Score each 1-5:  idea | click 4 | make 3 | edge 5\n${title}\n`);
   fs.writeFileSync(path.join(d, 'script.txt'), `# One shot per block. See guides/script.md and guides/storyboard.md.\n# [0:00] SEE: what we see  SHOT: MS, eye level, still  AT: place  WHO: person\n# HEAR: the words\n`);
-  fs.writeFileSync(path.join(d, 'README.md'), `# ${title}\n\n${p.for}, ${p.shape}, about ${p.seconds} seconds${p.post ? ', post ' + p.post : ''}.\n\nWhere things are: brief.md (the plan page), ideas.txt, facts.md (sources), budget.txt, script.txt (the board script), board/ (shot list, boards, animatic), assets/ (pictures, footage, music: licences in facts.md), make/ (shots, named shot01_v01), edit/, sound/, out/ (exports, thumbnails, captions).\n\nWhat to do next: ${S('project.mjs')} next ${rel(d)}\n`);
+  fs.writeFileSync(path.join(d, 'README.md'), `# ${title}\n\n${p.for}, ${p.shape}, about ${p.seconds} seconds${postShow(p) ? ', post ' + postShow(p) : ''}.\n\nWhere things are: brief.md (the plan page), ideas.txt, facts.md (sources), budget.txt, script.txt (the board script), board/ (shot list, boards, animatic), assets/ (pictures, footage, music: licences in facts.md), make/ (shots, named shot01_v01), edit/, sound/, out/ (exports, thumbnails, captions).\n\nWhat to do next: ${S('project.mjs')} next ${rel(d)}\n`);
   const b = learn(path.dirname(d)), keep = b.lessons.filter(l => l.lift > 0).slice(0, 5), avoid = b.lessons.filter(l => l.lift < 0).slice(0, 3);
   console.log(`Made ${d}${b.withResults ? `\n\nFrom your ${b.withResults} earlier videos with results:${keep.length ? '\n  worked: ' + keep.map(say).join('\n          ') : ''}${avoid.length ? '\n  did worse: ' + avoid.map(say).join('\n             ') : ''}${!keep.length && !avoid.length ? ' nothing stands out yet. Record your picks (project.mjs pick look <slug>) so the next videos can be compared.' : ''}` : ''}\n\n${tokenTips(p, d)}\n\nNext: ${S('project.mjs')} next ${rel(d)}`);
   process.exit(0);
@@ -220,6 +234,14 @@ function tokenTips(p, d) {
   T.push('films drawn in code cost no tokens to render; the tokens go on writing the film and reading check results');
   const mine = run('tokens.mjs', ['tips', d]).stdout.trim();
   return (mine ? mine + '\n' : '') + 'Save tokens (if needed): ' + T.join('; ') + '.';
+}
+
+// ---- date: the post date, only in the maker's words
+if (cmd === 'date') {
+  const d = find(rest[0]), p = JSON.parse(read(d, 'project.json'));
+  if (o.post === undefined) { const po = postOf(p); console.log(po.date || po.said ? `Post: ${po.date || 'as soon as it is good'}${po.said ? ` (the maker: "${po.said}")` : ' (no words from the maker: ask them, then record it)'}` : 'No post date: ask the maker once, "when do you want to post?" ("as soon as it\'s good" is the plain answer). Never set one yourself.'); process.exit(0); }
+  p.post = postFrom(o); fs.writeFileSync(path.join(d, 'project.json'), JSON.stringify(p, null, 2));
+  console.log(`Post: ${p.post.date || 'as soon as it is good'} (the maker: "${p.post.said}")`); process.exit(0);
 }
 
 // ---- done / undo
@@ -320,9 +342,9 @@ if (cmd === 'status' || cmd === 'next' || !cmd) {
     console.log(`Next for "${p.title}": stage ${i} ${next.title}${next.note ? ` (${next.note})` : ''}\nRead: ${next.guide}${web(next.guide) ? `  (online: ${web(next.guide)})` : ''}\n\n${next.cmds.map(c => '  ' + c).join('\n')}\n${brainFor(d, next.k)}\nThen: ${S('project.mjs')} status ${rel(d)}`);
     process.exit(0);
   }
-  if (o.json) { console.log(JSON.stringify({ title: p.title, for: p.for, shape: p.shape, seconds: p.seconds, post: p.post || '', stages: st.map(({ k, title, state, note }) => ({ k, title, state, note: note || '' })), skipped: p.skip || {} })); process.exit(0); } // for the progress page (agents.mjs show)
+  if (o.json) { console.log(JSON.stringify({ title: p.title, for: p.for, shape: p.shape, seconds: p.seconds, post: postShow(p), postSaid: postOf(p).said, stages: st.map(({ k, title, state, note }) => ({ k, title, state, note: note || '' })), skipped: p.skip || {} })); process.exit(0); } // for the progress page (agents.mjs show)
   const mark = { done: 'done   ', started: 'started', todo: 'to do  ' };
-  console.log(`${p.title} · ${p.for} ${p.shape} · ${p.seconds} s${p.post ? ' · post ' + p.post : ''}\n`);
+  console.log(`${p.title} · ${p.for} ${p.shape} · ${p.seconds} s${postShow(p) ? ' · post ' + postShow(p) : ''}\n`);
   st.forEach((s, i) => console.log(`${String(i).padStart(2)}  ${mark[s.state]}  ${s.title.padEnd(18)} ${s.note || ''}`));
   const n = st.filter(s => s.state === 'done').length;
   console.log(`\n${n} of ${st.length} stages done.${next ? ` Next: ${next.title}. Run ${S('project.mjs')} next ${rel(d)}` : ''}`);

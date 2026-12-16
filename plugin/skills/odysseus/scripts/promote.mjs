@@ -23,7 +23,7 @@ if (o.plan) {
   let p = {};
   if (folder && fs.existsSync(path.join(folder, 'project.json'))) p = JSON.parse(fs.readFileSync(path.join(folder, 'project.json'), 'utf8'));
   const main = String(o.for && o.for !== true ? o.for : p.for || 'youtube');
-  const post = String(o.post && o.post !== true ? o.post : p.post || new Date().toISOString().slice(0, 10));
+  const post = String(o.post && o.post !== true ? o.post : (p.post && typeof p.post === 'object' ? p.post.date : p.post) || new Date().toISOString().slice(0, 10));
   if (!/^\d{4}-\d\d-\d\d$/.test(post)) { console.error('Give --post as YYYY-MM-DD'); process.exit(1); }
   const long = main === 'youtube';
   const also = String(o.also && o.also !== true ? o.also : long ? 'shorts,reels,tiktok' : ['shorts', 'reels', 'tiktok'].filter(x => x !== main).join(',')).split(',').map(s => s.trim()).filter(Boolean).filter(a => a !== main); // the main platform is never a second post
