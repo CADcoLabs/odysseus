@@ -4,6 +4,10 @@ Checks that keep Odysseus itself healthy, safe and lean: one script, `scripts/up
 
 It reuses what exists: `toolbox.mjs` for the installed skills, `vet.mjs` for skill scans, `see.mjs` for captions, and `tools/check.mjs` still checks styles and file links before a push. Nothing here posts, installs or spends.
 
+<!-- contents -->
+**Contents:** Lint the skill · Skills and their context cost · Leaks: secrets and personal data · Search past chats · Prompt-injection checks · Read-only browsing · Planted-defect benchmark · Big CSV exports · GitHub code search · Release check · Cheap stages on a cheaper model · Self-test
+<!-- /contents -->
+
 ## Lint the skill
 
 When: before a release, after a big guide edit, or when chats feel slow.
