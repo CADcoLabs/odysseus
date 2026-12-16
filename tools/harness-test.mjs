@@ -1231,7 +1231,22 @@ window.sig=()=>{const d=x.getImageData(0,0,320,180).data;let h=0,l=0;for(let i=0
       let r = {}; try { const b = await ob(fu(path.join(pd, 'film.html')), 320, 180); r.seq = await b.run('(()=>{for(let f=0;f<=60;f++)film.draw(f/30);return sig()})()'); r.cold = await b.run('(()=>{film.draw(1.5);film.draw(2);return sig()})()'); await b.close(); } catch (e) { r.err = String(e.message || e); }
       const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
       T('particles: Proton draws the same frame at 2 s in order and after a cold seek, and the sparks are there', () => !r.err && r.seq === r.cold && +String(r.seq).split(':')[1] > 50);
+      // render --parts: pieces from an older page are moved aside, never stitched into the new film (idea from cinecode)
+      const rd = path.join(root, 'parts-stamp'); fs.mkdirSync(rd, { recursive: true });
+      const pg = c => fs.writeFileSync(path.join(rd, 'film.html'), `<!DOCTYPE html><meta charset="utf-8"><canvas width="160" height="90"></canvas><script>const x=document.querySelector('canvas').getContext('2d');window.film={seconds:1,ready:Promise.resolve(),draw(t){x.fillStyle='${c}';x.fillRect(0,0,160,90)}};</script>`);
+      const rr = () => spawnSync(process.execPath, [S('render.mjs'), path.join(rd, 'film.html'), path.join(rd, 'out.mp4'), '--fps', '4', '--parts', path.join(rd, 'parts'), '--chunk', '0.5'], { encoding: 'utf8', timeout: 120000 });
+      pg('#123'); const r1 = rr(), r2 = rr(); pg('#a52'); const r3 = rr();
+      T('render: --parts reuses pieces of the same page and moves pieces of an edited page aside', () => r1.status === 0 && r2.status === 0 && !/moved them/.test(r2.stdout) && r3.status === 0 && /moved them/.test(r3.stdout) && fs.readdirSync(path.join(rd, 'parts')).some(f => f.startsWith('old-')));
     }
+  }
+  // every-frame-is-code's studio.js (vendor): a drawn chart checked against its numbers; blur samples never cross the shot's end
+  {
+    const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+    const { createRequire } = await import('node:module'), St = createRequire(import.meta.url)(path.join(skill, 'vendor', 'every-frame-is-code', 'studio.js'));
+    T('studio.js: bars drawn to scale pass, a bar drawn too tall fails', () => St.check([{ id: 'a', type: 'bars', values: [1, 2, 4], marks: [25, 50, 100] }])[0].ok && !St.check([{ id: 'b', type: 'bars', values: [1, 2, 4], marks: [25, 70, 100] }])[0].ok);
+    T('studio.js: fast layers get more blur samples, and none fall past the cut', () => { const s = St.exposure(0.99, { fps: 24, speed: 2000, end: 1 }); return s.length > 4 && s.every(t => t < 1) && St.exposure(0.5, { fps: 24, speed: 0 }).length === 1 });
+    const ad = spawnSync(process.execPath, [S('advise.mjs'), '--pipeline', 'code', '--make', 'open', '--problem', 'set up claude code hooks for a new code project'], { encoding: 'utf8' });
+    T('advise: a new code project is pointed at claude-code-setup first', () => /1\. claude-code-setup/.test(ad.stdout));
   }
   const { findBrowser } = await import(new URL('../plugin/skills/odysseus/scripts/browser.mjs', import.meta.url));
   if (!findBrowser()) console.log('ok   play: skipped, no Chrome, Edge or Chromium on this machine');
