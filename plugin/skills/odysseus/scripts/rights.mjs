@@ -11,6 +11,7 @@
 import './oops.js'; // plain-English errors
 import fs from 'node:fs';
 import path from 'node:path';
+import { peopleIn, readAnswer, WRITE } from './lora.mjs'; // the one reader of the People table and its Consent cell, the same one the face and voice gates use
 
 const argv = process.argv.slice(2), o = {};
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) o[argv[i].slice(2)] = argv[i + 1] === undefined || argv[i + 1].startsWith('--') ? true : argv[++i];
@@ -28,7 +29,7 @@ Kinds: ${KINDS.join(', ')}.
 
 ## People and voices
 
-<!-- Everyone recognisable, and every cloned voice or face. -->
+<!-- Everyone recognisable, and every cloned voice or face. Consent, for a real person who said yes: yes, 2026-12-01 (the day they did). For a made-up one: invented. -->
 | Who | In which shot | Consent | Where it is kept |
 |---|---|---|---|
 
@@ -74,11 +75,15 @@ function check(t, money) {
     if (!own && /\bby\b/.test(L) && /cc/.test(L) && (!credit || credit === '-')) probs.push(`${a}: ${lic} needs a credit line`);
     if (K === 'brand' && /thumb|title|sponsor/.test((src + ' ' + credit).toLowerCase()) && !/permission|licen/.test(L)) probs.push(`${a}: a brand used to sell the video needs written permission`);
   }
-  const people = table(t, '| Who');
-  for (const [who, shot = '', consent = ''] of people.filter(r => r[0] && r[0] !== '-')) if (!/^(yes|signed|written|email|release)/i.test(consent)) probs.push(`${who}${shot ? ' (' + shot + ')' : ''}: no consent recorded`);
+  const persons = peopleIn(t).filter(r => r.name && r.name !== '-');
+  for (const r of persons) {
+    const says = readAnswer(r.answer, r.name), who = `${r.name}${r.shot ? ' (' + r.shot + ')' : ''}`;
+    if (says === 'no') probs.push(`${who}: the Consent cell says no, not yet or no longer ("${r.answer}"). Take them out of the film, or get their yes first`);
+    if (says === 'none') probs.push(`${who}: ${r.answer ? `the Consent cell is unclear ("${r.answer}")` : 'the Consent cell is empty'}. If they said yes, write it like this: ${WRITE}. For a made-up person: invented`);
+  }
   // a person on screen, or a voice cloned from a real person, needs consent; a stock voice from a tool's library is covered by its licence row
   const needsPeople = assets.filter(r => !/^(my own|own|mine)/i.test(r[3] || '') && (/^person$/i.test(r[1] || '') || (/^voice$/i.test(r[1] || '') && /clon|real person|likeness/i.test(r.join(' ')))));
-  for (const r of needsPeople) if (!people.some(p => p[0] && (r[0].toLowerCase().includes(p[0].toLowerCase()) || (p[1] || '').toLowerCase().includes(r[0].toLowerCase())))) probs.push(`${r[0]}: a ${r[1]} that is not yours needs a row under People and voices with consent`);
+  for (const r of needsPeople) if (!persons.some(p => r[0].toLowerCase().includes(p.name.toLowerCase()) || p.shot.toLowerCase().includes(r[0].toLowerCase()))) probs.push(`${r[0]}: a ${r[1]} that is not yours needs a row under People and voices with consent`);
   const ai = label(t, 'AI made'), paid = label(t, 'Paid promotion');
   if (!/^(yes|no)/.test(ai)) probs.push('Labels: answer "AI made or changed something that looks real" with yes or no');
   if (!/^(yes|no)/.test(paid)) probs.push('Labels: answer "Paid promotion" with yes or no');

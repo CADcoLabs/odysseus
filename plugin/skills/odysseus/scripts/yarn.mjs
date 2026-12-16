@@ -152,7 +152,7 @@ export function make(list) {
     cfg.progress === 0 && !cfg.live ? `the knit-in starts at 0.5 s and finishes near ${(0.5 + KNIT_S).toFixed(1)} s` : '',
     // films are silent anyway; only the live page plays the ambience, and an installed plugin leaves those files out
     cfg.live && ['amb-birds', 'amb-river', 'amb-wind'].some(n => !fs.existsSync(path.join(VENDOR, 'public', 'sfx', n + '.mp3'))) ? 'note: the ambience (vendor/yarn-world/public/sfx/amb-*.mp3) is not in this copy of Odysseus (installed plugins leave it out), so the live page plays without birds, river and wind. For them, get the full repo: git clone https://github.com/shihaanhussain/odysseus' : '',
-    `render: node ${posix(path.relative(process.cwd(), here) || '.')}/render.mjs "${posix(file)}" "${posix(path.join(cfg.out, 'yarn.mp4'))}" --fps ${cfg.fps} --shape ${w}x${h}`].filter(Boolean).join('\n');
+    `render: node "${posix(path.relative(process.cwd(), here) || '.')}/render.mjs" "${posix(file)}" "${posix(path.join(cfg.out, 'yarn.mp4'))}" --fps ${cfg.fps} --shape ${w}x${h}`].filter(Boolean).join('\n');
 }
 
 async function selfTest() {
