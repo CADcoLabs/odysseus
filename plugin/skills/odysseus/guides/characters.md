@@ -31,13 +31,21 @@ Make it once and save it in the project folder (`assets/characters/<name>/`). Ev
 | File | What it holds |
 |---|---|
 | `card.txt` | One fixed sentence: age, build, skin, face shape, hair, clothes with colours, the one detail. About 40 words. Never paraphrased. |
-| `front.jpg`, `three-quarter.jpg`, `profile.jpg` | The turnaround: same light, same clothes, neutral pose, plain background. |
+| `sheet.jpg` | Sheet 1, every character: three panels side by side, close-up of the face, full body from the front, full body from the back, on plain mid-grey. |
+| `face.jpg` | Sheet 2, main characters only: the face at three-quarter and in profile, same grey, same light. |
 | `face-close.jpg` | A sharp close-up of the face, the reference that fixes drift. |
 | `expressions.jpg` | Six faces: calm, happy, angry, afraid, sad, surprised. |
 | `outfits.txt` | Each outfit with the scenes it is worn in. One outfit per story day. |
 | `never.txt` | What the character never looks like: "no beard, no hat, never slim, glasses always round". |
 
-A good card: *"Mara, 58, broad and short, weathered brown skin, square jaw, grey hair in a low knot, round steel glasses, navy wool coat over an orange knitted jumper, black rubber boots."*
+**The sheet rules** (from creators who make character-consistent AI video for a living):
+- **Three panels, not twenty poses.** Close-up, front, back. A cluttered sheet of random poses and props gives the model too much to average; three clean panels give it the face, the outfit and the back it would otherwise invent.
+- **Grey, never white.** White kills the light: the model reads a white sheet as studio light and brings it into every shot. Use flat mid-grey (or a muted blue, green or purple when grey clashes with the outfit). `cast.mjs check` refuses a sheet whose corners are near white.
+- **Main characters get a second sheet**, the face at three-quarter and in profile, on the same grey in the same light. Keep it separate: two clean sheets beat one crowded one. Side characters need only sheet 1.
+- **Expressions only when the story needs them.** Write "none" in the Expressions line and `cast.mjs check` stops asking for the sheet.
+- **Every place that recurs gets a sheet too** (`cast.mjs new <project> "Kitchen" --role place`): a wide view, the reverse view and the details (fixtures, the window, where each prop lives), so a new angle still reads as the same room.
+- **Every sheet prompt names the camera**: lens, light, film stock, digital or film, and aspect ratio (every prompt `find.mjs` writes carries a CAMERA line, fitted to the style: a drawn style says its medium is neither film nor render; `make.mjs --lint --still` refuses a still prompt without them).
+, 58, broad and short, weathered brown skin, square jaw, grey hair in a low knot, round steel glasses, navy wool coat over an orange knitted jumper, black rubber boots."*
 A weak card: *"an old woman with a kind face in warm clothes"*. Every word is a blank the model fills differently each time.
 
 **For a near-real person (an AI creator, a UGC presenter), build the bible in three pictures, in this order:**

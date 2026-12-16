@@ -9,7 +9,7 @@ node scripts/make.mjs --code script.txt --style <slug> --shape 9:16 --bpm 120 --
 This writes one prompt from a board script. Each SEE/HEAR/TEXT block becomes a scene with its own times. With `--bpm`, every scene is rounded to whole bars. Fill in each `[YOU: ...]` and paste the prompt to the model in one go. Then record the page frame by frame (HyperFrames, `guides/tools/hyperframes.md`, or a browser recording), and edit, add sound and finish it like any other shot.
 
 <!-- contents -->
-**Contents:** What the good ones have in common · The working loop · Recording without surprises · A film from a real page · Tested · Kinetic type that moves · Fits with the rest of the road
+**Contents:** What the good ones have in common · The working loop · Set the project up once · Recording without surprises · A film from a real page · Tested · Particles · Blur, charts and trails · Scenes that earn their time · Voice takes and script lint · Blender films with several agents · Kinetic type that moves · Fits with the rest of the road
 <!-- /contents -->
 
 ## What the good ones have in common
@@ -43,6 +43,16 @@ How to work while a film is made in code, as opposed to what the film should loo
 6. **Deliver what you saw**: the exported file measured and looked at, never the project (`scripts/delivercheck.mjs`).
 
 **What you give the model shows up in the film.** In make-the-film's tests, starter code given to the model copied itself into all ten films that saw it and none of the nine that did not, and films built inside a video framework were weaker than ones written from scratch. So for a film written as code, hand the model the brief, the style and the loop above, not a finished film to adapt, unless that film is the template the maker chose (`guides/footage.md`, "The maker's editing style, kept").
+
+## Set the project up once
+
+A code film, a game or a site is a code project: before the first scene, an optional read-only pass can suggest the helpers worth having for that folder. Anthropic's **claude-code-setup** plugin (Apache-2.0) scans the folder and names the top one or two hooks (format on save, block secrets), skills, MCP servers, subagents (a reviewer) and slash commands. It changes nothing.
+
+1. Only with the maker's yes, install it once: `claude plugin install claude-code-setup@claude-plugins-official`.
+2. In the project folder ask: "recommend automations for this project".
+3. Show the list in plain words; the maker picks. Add only what they pick, and never a hook that turns off a check or approves prompts on its own (`guides/permissions.md`).
+
+`node scripts/advise.mjs --pipeline code` lists it among the tools for a code project.
 
 ## Recording without surprises
 
@@ -85,6 +95,49 @@ From video-shotcraft (Apache-2.0) and motionforge (MIT), in our own words.
 ## Tested
 
 A 16 s, 9:16 film about Chekhov's gun (kinetic type, 120 BPM) went from script to a clean frame audit in one sitting: `make.mjs --code` wrote the prompt, the film was one HTML file drawn from render(t), and a Playwright script recorded it frame by frame into an MP4. Three faults the test found are fixed in the writer: [PLANT]/[PAYOFF] marks leaked into the voice lines and padded the timing, thin library styles gave an empty design system (it now adds the palette measured from the style's picture, its signature move and its avoid list), and a figure made only of the material did not read (the readable-figures rule). The delivery gate then caught dead holds (half a second with nothing moving), so the prompt now asks for movement on every beat. Check a strip of frames before the full recording: that is where all three showed.
+
+## Particles
+
+Sparks, smoke, fire, dust, snow, rain, confetti and magic trails come from Proton, bundled in `vendor/proton` (MIT). Copy `proton.web.min.js` and `particles.js` beside film.html. `Particles(build, { width, height, seed, fps })` runs Proton on a fixed step with a seeded random and replays from 0 when a frame is asked out of order, so the same t always gives the same picture: preview, render and a cold seek agree. Draw the particles last, over the frame: `ctx.drawImage(sparks.at(t), 0, 0)`. The usage and a full emitter are at the top of `particles.js`.
+
+- One `Particles` per effect; a burst that starts mid-film is its own `Particles`, asked only while it is on screen, with t counted from its start.
+- Keep the counts honest: a few hundred particles at 60 steps a second replays fast; thousands replayed from 0 on every cold frame are slow. Render in order and only seeks pay the replay.
+- Never Math.random or the clock in the build function outside Proton: the seed only covers what runs inside it.
+
+## Blur, charts and trails
+
+From every-frame-is-code (kiselas, MIT); `vendor/every-frame-is-code/studio.js` is bundled (5 KB, no dependencies).
+
+- **Blur by speed, never across a cut.** `render.mjs --blur 8` averages 8 drawings for every frame of the film. For one fast layer inside a still frame, use `Studio.blur(w, h)` in the page instead: it takes more samples the faster the layer moves (`speed` in px a second) and clips them to the shot's `start` and `end`, so the frame before a cut never smears into the next shot.
+- **Check the chart you drew, not only its numbers.** `datastory.mjs` checks what the words claim. `Studio.check([{ id, type: 'bars', values, marks }])` checks the drawing itself: bars measured from one baseline, a circle's area (not its radius) following its value, line points on the axis, pie angles as shares of the total. Run it in the page, or in Node with `require`, and fail the film on any `ok: false`.
+- **Trails come from past times.** A trail, ghost or echo is the object drawn again at `t - k*dt` with falling opacity, never painted over the last frame. Painting over the last frame breaks `purecheck.mjs` and every restart in pieces.
+
+## Scenes that earn their time
+
+From cinecode (sarpstar, MIT), ideas in our words.
+
+- **The camera moving is not a scene.** A pan or a push over a set where nothing else changes passes the motion checks but bores the viewer. On the frame strip, ask of each scene: with the camera move taken away, what still changes? If nothing does, give the scene an action or cut it.
+- **Loudness scene by scene.** Beside the whole-film number (`soundcheck.mjs`), compare each scene's loudness and its 2 to 5 kHz energy with the median scene: one scene much louder or harsher than the rest stands out even when the film as a whole measures -14 LUFS.
+- **Something moves in the first 2 seconds.** The opening is where viewers leave. A still first frame held for 2 s fails, whatever the voice says.
+- **Restarts never mix old and new pieces.** `render.mjs --parts` stamps the parts folder with the page, the files beside it and the settings; when any of them changes, the old pieces go to `old-<stamp>/` and are rendered again.
+
+## Voice takes and script lint
+
+From cinematic-skill (Moh4696, MIT), ideas in our words.
+
+- **Record a section in one take, then split it.** One voice call per line gives each line its own pace and pitch; one call per section keeps the delivery even. Split the take at the pauses (`ffmpeg -af silencedetect`), choosing the cuts in script order by each line's share of the letters, and flag any line spoken more than 35% faster or slower than the median.
+- **Lint the narration before it is voiced:** story time never runs backwards after the cold open (unless the script marks a flashback); numbers are written as words ("nineteen oh three", not 1903); a phrase typed on screen is not also read out word for word; no line over 22 words.
+- **Hits keyed to words, not seconds.** Every on-screen hit points at the spoken word it lands on (its time read from the word timings), so a new voice moves every hit with it.
+- **Workers from memory.** A browser render worker needs about 0.6 GB at 720p and 2 GB at 4K, encoder included: run as many as the free memory allows, at most one per two cores. At 2000 px wide and above, x264 with `-rc-lookahead 10 -threads 2` keeps each worker's memory down.
+
+## Blender films with several agents
+
+From escapement (Leonxlnx, MIT; a 36 s short made by Claude Code driving Blender headless), ideas in our words. Its sounds are not in the repo and some of them may not be passed on.
+
+- **One render at a time on the graphics card.** Building scenes can overlap; rendering cannot. Two Blender renders on one card can crash the machine. Before a render, wait for any other render to finish (`watch.mjs` lists what is running), and never start a second one beside it.
+- **Write the hand-off at every cut before the agents start.** When different agents build neighbouring shots, write what the frame looks like on both sides of each cut first ("six spokes, clockwise, 95% of the frame height, the last 12 frames full of dust"), and give it to both agents. Checking a match cut after the render costs a render.
+- **Handles and cues relative to the shot.** Render 6 extra frames on each side of every shot so the cut can move, and store each sound cue as seconds from its shot's start, so the sound follows any retrim.
+- **Exposure on every still.** Beside the mid-grey check (`bkit.mjs`), refuse a still with large clipped whites, lifted blacks, a flat contrast range or saturation far from the look's.
 
 ## Kinetic type that moves
 
