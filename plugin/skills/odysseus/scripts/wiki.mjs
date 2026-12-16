@@ -157,6 +157,8 @@ function bibFields(body) {
   }
   return f;
 }
+// a reference's file name, whatever computer wrote the path: Zotero on Windows writes C:\\..\\x.pdf, and path.basename on Linux would keep it whole
+export const fileName = p => String(p || '').split(/[\\/]/).pop();
 const pdfIn = s => { const t = String(s || '').replace(/\\:/g, ':').replace(/\\\\/g, '\\'); const m = t.match(/(?<![A-Za-z])[A-Za-z]:[\\/][^;]*?\.pdf|\/[^:;]*?\.pdf/i) || t.match(/[^:;]+\.pdf/i); return m ? m[0].trim() : null; };
 export function parseRefs(text) {
   const s = String(text).replace(/^﻿/, '').trim();
@@ -176,9 +178,9 @@ export function parseRefs(text) {
 export const refCite = r => [r.authors.length ? r.authors[0] + (r.authors.length > 1 ? ' et al.' : '') : null, r.title, r.year, r.doi && 'doi ' + r.doi].filter(Boolean).join(', ');
 export function storeRef(dir, r, o = {}) {
   const text = [`${r.title}. ${r.authors.join('; ')}${r.year ? '. ' + r.year : ''}.${r.journal ? ' ' + r.journal + '.' : ''}`, r.abstract && r.abstract.replace(/<[^>]+>/g, ' ')].filter(Boolean).join('\n');
-  const src = store(dir, { title: r.title, origin: r.doi || r.title + r.year, kind: 'primary', cite: refCite(r), ref: { authors: r.authors, year: r.year, doi: r.doi, pdf: r.pdf && path.basename(r.pdf) }, chunks: chunk(units(text)).map(c => ({ ...c, loc: r.abstract ? 'abstract' : 'reference' })) });
+  const src = store(dir, { title: r.title, origin: r.doi || r.title + r.year, kind: 'primary', cite: refCite(r), ref: { authors: r.authors, year: r.year, doi: r.doi, pdf: r.pdf && fileName(r.pdf) }, chunks: chunk(units(text)).map(c => ({ ...c, loc: r.abstract ? 'abstract' : 'reference' })) });
   let pdf = null;
-  if (o.pdfs && r.pdf) pdf = fs.existsSync(r.pdf) ? store(dir, { title: r.title, origin: r.pdf, file: path.basename(r.pdf), kind: 'primary', cite: refCite(r), doc: { pages: pdfPages(r.pdf) } }) : 'missing';
+  if (o.pdfs && r.pdf) pdf = fs.existsSync(r.pdf) ? store(dir, { title: r.title, origin: r.pdf, file: fileName(r.pdf), kind: 'primary', cite: refCite(r), doc: { pages: pdfPages(r.pdf) } }) : 'missing';
   return { src, pdf };
 }
 
@@ -297,6 +299,7 @@ async function selfTest() {
     const csl = parseRefs(JSON.stringify([{ title: 'Homer and the Oral Tradition', author: [{ family: 'Lord', given: 'Albert' }], issued: { 'date-parts': [[1960]] }, DOI: '10.1/lord' }]))[0];
     T(csl.authors[0] === 'Lord' && csl.year === 1960 && refCite(csl) === 'Lord, Homer and the Oral Tradition, 1960, doi 10.1/lord', 'CSL-JSON from Zotero is read');
     T(storeRef(dir, r).src.ref.pdf === 'goldman.pdf', 'a reference keeps only the PDF file name');
+    T(fileName('C:\\Users\\me\\Zotero\\goldman.pdf') === 'goldman.pdf' && fileName('/home/me/Zotero/goldman.pdf') === 'goldman.pdf' && fileName('goldman.pdf') === 'goldman.pdf', 'a PDF file name is found in Windows and Linux paths alike');
     const free = gatherPlan({}, false), held = gatherPlan({ BRAVE_API_KEY: 'sk-secret-9' }, false), on = gatherPlan({ BRAVE_API_KEY: 'sk-secret-9' }, true);
     T(!free.paid.length && !held.paid.length && /not used/.test(held.lines.join()) && on.paid[0] === 'BRAVE_API_KEY' && /cost money/.test(on.lines.join()), 'a paid engine runs only with its key and --yes, and says it can cost money');
     T(![...held.lines, ...on.lines].join().includes('sk-secret'), 'a key is never printed');
@@ -320,7 +323,7 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
     if (s.url) console.log('snapshot kept (sha256 ' + s.sha256.slice(0, 12) + '): wiki.mjs check warns if the page changes.');
   } else if (cmd === 'import') {
     if (!arg || !fs.existsSync(arg)) usage(); const refs = parseRefs(fs.readFileSync(arg, 'utf8')); if (!refs.length) { console.log('No references found. Export from Zotero as CSL JSON or BibTeX (Better BibTeX keeps the PDF paths).'); process.exit(1); }
-    for (const r of refs) { const { pdf } = storeRef(dir, r, o); console.log(`ref: ${refCite(r)}` + (r.pdf ? (pdf === 'missing' ? ` (attached PDF ${path.basename(r.pdf)} is not on this computer)` : pdf ? ` (read ${pdf.chunks.length} passages from ${path.basename(r.pdf)})` : ` (PDF attached: add --pdfs to read its pages)`) : '')); }
+    for (const r of refs) { const { pdf } = storeRef(dir, r, o); console.log(`ref: ${refCite(r)}` + (r.pdf ? (pdf === 'missing' ? ` (attached PDF ${fileName(r.pdf)} is not on this computer)` : pdf ? ` (read ${pdf.chunks.length} passages from ${fileName(r.pdf)})` : ` (PDF attached: add --pdfs to read its pages)`) : '')); }
     console.log(`${refs.length} references in ${dir}`);
   } else if (cmd === 'ask') {
     if (!arg) usage(); if (!fs.existsSync(path.join(dir, 'index.json'))) { console.log(`No wiki at ${dir} yet. Start one with: node scripts/wiki.mjs add <url or file>`); process.exit(1); }
