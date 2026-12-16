@@ -53,7 +53,7 @@ export function mainCheck(file, shop = 'amazon') {
 // ---------- a carousel from a script ----------
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 export function cards(text) {
-  const lines = String(text).split(/\r?\n/).map(s => s.trim()).filter(s => s && !/^#|^\[|^\(/.test(s));
+  const lines = String(text).split(/\r?\n/).map(s => s.trim()).filter(s => s && !/^#{1,6}\s|^\[[^\]]*\]$|^\([^)]*\)$/.test(s)); // a heading or a whole-line stage note goes; "#1 tip" stays
   if (lines.length < 3) throw Error('A carousel needs a script of at least 3 lines: the hook, the points, the call to act');
   const words = s => s.split(/\s+/).length, body = [], cut = [];
   let cur = '';
@@ -112,6 +112,7 @@ function test() {
   fs.writeFileSync(path.join(D, 's.txt'), 'Hook line\nPoint <b>one</b>\nCall now\n'); fs.mkdirSync(path.join(D, 'b', '.agents'), { recursive: true }); fs.writeFileSync(path.join(D, 'b', '.agents', 'brand.md'), '- Base #fafafa: x\n- Ink #101010: y\n- Accent #c8102e: z\n');
   carousel({ _: ['carousel', path.join(D, 's.txt')], brand: path.join(D, 'b') }); const html = fs.readFileSync(path.join(D, 'cards', 'cards.html'), 'utf8');
   T('carousel: brand colours used, words escaped, 1080x1350 cards', () => /#c8102e/.test(html) && /&lt;b&gt;one/.test(html) && /width:1080px;height:1350px/.test(html));
+  T('carousel: a line starting "#1 tip" is a point, a heading is not', () => { const k = cards('# Title\nHook\n#1 tip: buy early\nCall now\n'); return k.cards.some(x => /#1 tip/.test(x.text)) && !k.cards.some(x => /Title/.test(x.text)) });
   let e = ''; try { cards('one\ntwo') } catch (x) { e = x.message } T('carousel: too short a script is refused', () => /at least 3 lines/.test(e));
   T('store: an App Store 6.9" screenshot and a Play feature graphic are placed', () => storeFit(1320, 2868, 'pic').some(s => /6\.9/.test(s)) && storeFit(1024, 500, 'pic').some(s => /feature graphic/.test(s)));
   T('store: a 40 s preview or a 3:1 picture fits nothing', () => !storeFit(886, 1920, 'video', 40).length && !storeFit(3000, 1000, 'pic').length);

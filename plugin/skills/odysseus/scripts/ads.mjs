@@ -10,7 +10,8 @@
 //   node scripts/ads.mjs score <bracket.md>                           reads the verdicts: a pair that flips with the order is a tie
 //   node scripts/ads.mjs buyer <folder> --product "<what>"            buyer.md: who buys, their own words with sources, the awareness stage
 //   node scripts/ads.mjs buyer --check <buyer.md>                   refuses a sheet with no stage, too few sourced quotes or empty pains; prints the opening for the stage
-//   node scripts/ads.mjs swap <project> --person "<name>" [--uses face|voice|both]   exit 2 unless rights.md holds that person's yes, and the row says it covers ads (and that use)
+//   node scripts/ads.mjs swap <project> --person "<name>" [--uses face|voice|both] [--client "<client>"] [--on <platform>]
+//                                                                    exit 2 unless People and voices in rights.md holds that person's yes, covering ads and that use
 //   node scripts/ads.mjs test
 // Guide: guides/ads.md. Nothing here posts, pays, logs in or reads past a sign-in.
 // Built from: dembrandt/dembrandt (MIT), Manavarya09/design-extract (MIT) and byadityaraj/designmd (MIT), the idea of reading a brand
@@ -24,7 +25,8 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import net from 'node:net';
-import { promises as dns } from 'node:dns';
+import https from 'node:https';
+import dnsCb from 'node:dns';
 import { fileURLToPath } from 'node:url';
 import { peopleIn, readAnswer, SAYS_NO, WRITE } from './lora.mjs'; // the one strict reader of rights.md, shared with the LoRA, face and voice gates
 
@@ -53,6 +55,7 @@ export function privateIp(ip) {
   if (m4) { const [a, b] = [+m4[1], +m4[2]]; return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19)) }
   if (!net.isIPv6(ip)) return false;
   const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip); if (mapped) { const h = parseInt(mapped[1], 16), l = parseInt(mapped[2], 16); return privateIp(`${h >> 8}.${h & 255}.${l >> 8}.${l & 255}`) }
+  const six = /^2002:([0-9a-f]{1,4}):([0-9a-f]{1,4})/.exec(ip); if (six) { const h = parseInt(six[1], 16), l = parseInt(six[2], 16); return privateIp(`${h >> 8}.${h & 255}.${l >> 8}.${l & 255}`) }
   return ip === '::' || ip === '::1' || /^f[cd]/.test(ip) || /^fe[89ab]/.test(ip) || /^ff/.test(ip) || /^64:ff9b:/.test(ip) || /^::ffff:/.test(ip) || /^::(\d|[0-9a-f]{1,4}$)/.test(ip);
 }
 const LOCALNAME = /(^|\.)(localhost|local|internal|intranet|lan|home|corp|home\.arpa)$/i;
@@ -65,33 +68,45 @@ export function checkUrl(u, allowLocal = false) {
   if (x.username || x.password) throw Error('A web address with a name or password in it is not read: brand pulls use public pages only');
   const host = x.hostname.replace(/\.$/, '');
   if (!allowLocal && (LOCALNAME.test(host) || !host.includes('.') && !net.isIP(host.replace(/^\[|\]$/g, '')) || privateIp(host))) throw Error(`${x.hostname} is not a public site. Brand pulls read only public pages the maker names`);
-  if (SIGNIN.test(pathOf(x))) throw Error(`${x.pathname} looks like a sign-in, account or checkout page. Use the client's public home page instead`);
+  if (SIGNIN.test(pathOf(x)) || [...x.searchParams.values()].some(v => SIGNIN.test('/' + v.replace(/^\/+/, '')))) throw Error(`${x.pathname}${x.search} looks like a sign-in, account or checkout page. Use the client's public home page instead`);
   return x;
 }
-// the name is looked up before each request: a public name that points into a private network is refused too
-async function checkHost(x, allowLocal) {
-  if (allowLocal) return; const h = x.hostname.replace(/^\[|\]$/g, '');
-  if (net.isIP(h)) return; let all = [];
-  try { all = await dns.lookup(h, { all: true }) } catch { throw Error(`${x.hostname} was not found. Check the client's web address`) }
-  if (!all.length || all.some(a => privateIp(a.address))) throw Error(`${x.hostname} points into a private network. Brand pulls read only public pages the maker names`);
-}
 async function get(u, allowLocal) {
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
-  try {
-    let cur = checkUrl(u, allowLocal), r;
-    for (let hop = 0; ; hop++) { // every hop of a redirect is checked before it is asked for
-      await checkHost(cur, allowLocal);
-      r = await fetch(cur.href, { signal: ctl.signal, redirect: 'manual', headers: { 'user-agent': 'Odysseus brand reader (one public page, named by its owner\'s agency)', accept: 'text/html,text/css' } });
-      if (!(r.status >= 300 && r.status < 400 && r.headers.get('location'))) break;
+  let cur = checkUrl(u, allowLocal);
+  for (let hop = 0; ; hop++) { // every hop of a redirect is checked before it is asked for
+    const r = await getOnce(cur, allowLocal, u);
+    if (r.status >= 300 && r.status < 400 && r.location) {
       if (hop >= 4) throw Error(`${u} redirected more than 5 times. Stopped`);
-      let next; try { next = new URL(r.headers.get('location'), cur) } catch { throw Error(`${u} redirected to an address that is not one`) }
+      let next; try { next = new URL(r.location, cur) } catch { throw Error(`${u} redirected to an address that is not one`) }
       try { cur = checkUrl(next.href, allowLocal) } catch (e) { throw Error(`${u} sent us to ${next.href}: ${e.message}. Stopped: brand pulls read public pages only (it looks like a sign-in or private page)`) }
+      continue;
     }
     if (r.status === 401 || r.status === 403) throw Error(`${u} needs a sign-in (${r.status}). Stopped: nothing behind a sign-in is read`);
     if (r.status === 429) throw Error(`${u} asked us to slow down (429). Stopped; try again later, once`);
-    if (!r.ok) throw Error(`${u} answered ${r.status}`);
-    return { url: cur.href, text: (await r.text()).slice(0, 3_000_000) };
-  } catch (e) { if (e.name === 'AbortError') throw Error(`${u} did not answer in 15 s`); throw e } finally { clearTimeout(t) }
+    if (!(r.status >= 200 && r.status < 300)) throw Error(`${u} answered ${r.status}`);
+    return { url: cur.href, text: r.text };
+  }
+}
+// one request. The address is checked inside the connection's own lookup, so the name cannot point somewhere else between the check
+// and the request (DNS rebinding); at most 3 MB is read
+function getOnce(x, allowLocal, asked) {
+  const mod = x.protocol === 'https:' ? https : http, MAX = 3_000_000;
+  const lookup = (host, opts, cb) => dnsCb.lookup(host, { ...opts, all: true }, (err, all) => {
+    if (err) return cb(Object.assign(Error(`${x.hostname} was not found. Check the client's web address`), { plain: true }));
+    if (!allowLocal && (!all.length || all.some(a => privateIp(a.address)))) return cb(Object.assign(Error(`${x.hostname} points into a private network. Brand pulls read only public pages the maker names`), { plain: true }));
+    opts.all ? cb(null, all) : cb(null, all[0].address, all[0].family);
+  });
+  return new Promise((ok, no) => {
+    const q = mod.get(x, { lookup, timeout: 15000, headers: { 'user-agent': 'Odysseus brand reader (one public page, named by its owner\'s agency)', accept: 'text/html,text/css' } }, res => {
+      if (res.statusCode >= 300 && res.statusCode < 400 || res.statusCode < 200 || res.statusCode >= 300) { res.resume(); return ok({ status: res.statusCode, location: res.headers.location }) }
+      let size = 0; const parts = [];
+      res.on('data', b => { size += b.length; if (size <= MAX) parts.push(b); else { res.destroy(); ok({ status: res.statusCode, text: Buffer.concat(parts).toString('utf8') }) } });
+      res.on('end', () => ok({ status: res.statusCode, text: Buffer.concat(parts).toString('utf8') }));
+      res.on('error', no);
+    });
+    q.on('timeout', () => { q.destroy(); no(Error(`${asked} did not answer in 15 s`)) });
+    q.on('error', e => no(e.plain ? e : Error(`${asked} could not be read: ${e.code || e.message}`)));
+  });
 }
 const hex6 = h => { h = h.replace('#', '').toLowerCase(); if (h.length === 3 || h.length === 4) h = h.slice(0, 3).split('').map(c => c + c).join(''); return h.length >= 6 ? '#' + h.slice(0, 6) : null };
 const rgbHex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(+v))).toString(16).padStart(2, '0')).join('');
@@ -125,7 +140,7 @@ async function brand(o) {
   for (const u of links) { await new Promise(r => setTimeout(r, o.allowLocal ? 0 : 600)); try { css.push((await get(u.href, o.allowLocal)).text) } catch { } } // same site, a pause between, at most four
   for (const m of page.text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) css.push(m[1]);
   const b = readBrand(page.text, css, page.url), C = b.colours, f = path.join(dir, '.agents', 'brand.md'), exists = fs.existsSync(f);
-  const out = exists ? path.join(dir, '.agents', 'brand-site.md') : f;
+  let out = f; if (exists) { out = path.join(dir, '.agents', 'brand-site.md'); for (let k = 2; fs.existsSync(out); k++) out = path.join(dir, '.agents', `brand-site-${k}.md`) } // an earlier reading the maker filled in is kept too
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, `# Brand: ${b.name || x.hostname}
 
@@ -163,7 +178,7 @@ function catalog(o) {
   const [, file, dir] = o._; if (!file || !dir) throw Error('node scripts/ads.mjs catalog <stock.csv> <folder>   (columns: name, price, photos, and any of year, make, model, miles, features, link)');
   const rows = csv(fs.readFileSync(file, 'utf8')), sec = Math.max(6, Math.min(60, Number(o.seconds) || 15)); if (!rows.length) throw Error(`${file} has no rows under its header`);
   const miss = NEED.filter(k => !(k in rows[0])); if (miss.length) throw Error(`${file} needs the column${miss.length > 1 ? 's' : ''} ${miss.join(', ')} (one row per car or product; photos = file names or links split by ;)`);
-  let made = 0; const stopped = [];
+  let made = 0; const stopped = [], kept = [];
   rows.forEach((r, i) => {
     const gaps = NEED.filter(k => !r[k]); if (gaps.length) { stopped.push(`row ${i + 1} (${r.name || 'no name'}): no ${gaps.join(', ')}`); return }
     const photos = r.photos.split(/\s*;\s*/).filter(Boolean), d = path.join(dir, String(i + 1).padStart(2, '0') + '-' + slug(r.name));
@@ -172,10 +187,11 @@ function catalog(o) {
     const facts = Object.entries(r).filter(([k, v]) => v && !['photos', 'name'].includes(k)).map(([k, v]) => `- ${k}: ${v}`).join('\n');
     if (!fs.existsSync(path.join(d, 'brief.md'))) fs.writeFileSync(path.join(d, 'brief.md'), `# ${r.name}\n\nOne ad, ${sec} s, 9:16 first. Row ${i + 1} of ${path.basename(file)}.\n\n## Facts (from the stock list only; nothing added)\n${facts}\n\n## Real photos (the product is never generated)\n${photos.map(p => `- ${p}`).join('\n')}\n\n## Offer and call to act\n<!-- One line: what the buyer gets and what they do (call, visit, book a test drive). Ask the client. -->\n\n## Rules\n- The price, mileage and every number go on as text in the edit, read off this list, never drawn by a model.\n- Any finance, warranty or "best price" line needs the client's written yes and its small print.\n- A person in the ad: node scripts/ads.mjs swap <folder> --person "<name>" first.\n`);
     const t = n => (n * sec / 15).toFixed(1);
-    if (!fs.existsSync(path.join(d, 'shots.md'))) fs.writeFileSync(path.join(d, 'shots.md'), `# Shots: ${r.name} (${sec} s)\n\n| # | Seconds | Shot | Photo | On screen (added in the edit) |\n|---|---|---|---|---|\n| 1 | ${t(2)} | The whole thing, slow push in | ${photos[0]} | ${r.name} |\n| 2 | ${t(3)} | Detail one, slow pan | ${photos[1]} | ${r.features ? r.features.split(/\s*;\s*/)[0] : '(feature from the list)'} |\n| 3 | ${t(3)} | Detail two, slow pan | ${photos[2]} | ${r.miles ? r.miles + ' miles' : '(a fact from the list)'} |\n| 4 | ${t(3)} | ${photos[3] ? 'Third angle' : 'The whole thing again, wider'} | ${photos[3] || photos[0]} | ${r.price} |\n| 5 | ${t(4)} | End card in the brand colours | logo | the call to act, the address or number |\n\nMove real photos (a slow push or pan in the edit, or a video model fed the photo as the start frame). A model may move the camera, never change the product, its badge or its colour.\n`);
+    const sp = path.join(d, 'shots.md'); if (fs.existsSync(sp)) { const old = fs.readFileSync(sp, 'utf8'), diff = ['price', 'miles'].filter(k => r[k] && !old.includes(r[k])); kept.push(`${path.basename(d)}${diff.length ? ` (the list now says ${diff.map(k => k + ' ' + r[k]).join(', ')}, which its shots.md does not: change it there by hand)` : ''}`) }
+    else fs.writeFileSync(sp, `# Shots: ${r.name} (${sec} s)\n\n| # | Seconds | Shot | Photo | On screen (added in the edit) |\n|---|---|---|---|---|\n| 1 | ${t(2)} | The whole thing, slow push in | ${photos[0]} | ${r.name} |\n| 2 | ${t(3)} | Detail one, slow pan | ${photos[1]} | ${r.features ? r.features.split(/\s*;\s*/)[0] : '(feature from the list)'} |\n| 3 | ${t(3)} | Detail two, slow pan | ${photos[2]} | ${r.miles ? r.miles + ' miles' : '(a fact from the list)'} |\n| 4 | ${t(3)} | ${photos[3] ? 'Third angle' : 'The whole thing again, wider'} | ${photos[3] || photos[0]} | ${r.price} |\n| 5 | ${t(4)} | End card in the brand colours | logo | the call to act, the address or number |\n\nMove real photos (a slow push or pan in the edit, or a video model fed the photo as the start frame). A model may move the camera, never change the product, its badge or its colour.\n`);
     made++;
   });
-  console.log(`${made} ad folder${made === 1 ? '' : 's'} in ${dir}${stopped.length ? `\nSTOPPED ${stopped.length}:\n  ${stopped.join('\n  ')}` : ''}\nNEXT: the client's yes on the offer line, then make each from its shots.md; the brand file first (node scripts/brand.mjs check ${dir}).`);
+  console.log(`${made} ad folder${made === 1 ? '' : 's'} in ${dir}${kept.length ? `\nKEPT ${kept.length} (written before, the maker's edits kept):\n  ${kept.join('\n  ')}` : ''}${stopped.length ? `\nSTOPPED ${stopped.length}:\n  ${stopped.join('\n  ')}` : ''}\nNEXT: the client's yes on the offer line, then make each from its shots.md; the brand file first (node scripts/brand.mjs check ${dir}).`);
   if (stopped.length) process.exitCode = 2;
 }
 
@@ -202,7 +218,8 @@ function library(o) {
   const q = o._[1]; if (!q) throw Error('node scripts/ads.mjs library "<advertiser or words>" [--country US]');
   const c = String(o.country || 'US').toUpperCase(); if (!/^[A-Z]{2}$|^ALL$/.test(c)) throw Error('--country takes a two-letter code like US or GB, or ALL');
   const u = `https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=${c}&q=${encodeURIComponent(q)}&search_type=keyword_unordered&media_type=video`;
-  const out = o.out && o.out !== true ? o.out : 'ad-research.md';
+  let out = o.out && o.out !== true ? o.out : 'ad-research.md';
+  if (fs.existsSync(out) && !fs.readFileSync(out, 'utf8').includes(u)) { const p = path.parse(out); out = path.join(p.dir, `${p.name}-${slug(q)}-${c.toLowerCase()}${p.ext || '.md'}`) } // another search's sheet is kept
   if (!fs.existsSync(out)) fs.writeFileSync(out, `# Live ads: ${q} (${c}), read ${today()}\n\nSource: ${u}\nMeta's public Ad Library, opened in a browser with no sign-in. Nothing is scraped behind a login; read by eye, a few at a time.\n\n| Advertiser | Running since | First line | First second on screen | How the product shows | Call to act | Landing page |\n|---|---|---|---|---|---|---|\n|  |  |  |  |  |  |  |\n\nWhat to take: the structure (the order of hook, proof and offer). Never their words, footage, music or brand.\nAn ad running for weeks is likely paying its way; one started yesterday says nothing yet.\n`);
   console.log(`${u}\nOpen it in the browser (no sign-in needed), read 5 to 10 ads that have run longest, fill ${out}.`);
 }
@@ -212,12 +229,13 @@ function bracket(o) {
   const f = o._[1]; if (!f) throw Error('node scripts/ads.mjs bracket <entries.txt>   (one hook, script or idea per line)');
   const e = fs.readFileSync(f, 'utf8').split(/\r?\n/).map(s => s.trim()).filter(Boolean), dup = e.find((x, i) => e.indexOf(x) !== i); if (dup) throw Error(`"${dup}" is in ${f} twice: each entry once`); if (e.length < 2 || e.length > 12) throw Error(`A bracket takes 2 to 12 entries, one per line; ${f} has ${e.length}`);
   const pairs = []; for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) pairs.push([i, j], [j, i]);
-  const out = o.out && o.out !== true ? o.out : f.replace(/\.[^.]+$/, '') + '.bracket.md';
+  const pf = path.parse(f), out = o.out && o.out !== true ? o.out : path.join(pf.dir, pf.name + '.bracket.md');
   writeNew(out, `# Bracket (${today()})\n\nEach pair is asked twice, once in each order, so a judge who favours the first one shown cannot pick the winner.\nWrite A or B after each "Better:". Judge blind: a person, or a fresh chat that has not seen the project.\n\n## Entries\n${e.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\n## Pairs\n${pairs.map(([a, b], k) => `### ${k + 1}\nA: ${e[a]}\nB: ${e[b]}\nBetter: \n`).join('\n')}`);
   console.log(`${pairs.length} pairs (${e.length} entries, both orders): ${out}\nNEXT: fill every "Better:", then node scripts/ads.mjs score ${out}`);
 }
 export function score(text) {
-  const entries = [...text.matchAll(/^(\d+)\. (.+)$/gm)].map(m => m[2]), idx = new Map(entries.map((e, i) => [e, i]));
+  const sec = (/^## Entries[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(text) || [])[1] ?? text; // only the Entries list, not a numbered note elsewhere
+  const entries = [...sec.matchAll(/^(\d+)\. (.+)$/gm)].map(m => m[2].trim()), idx = new Map(entries.map((e, i) => [e, i]));
   const blocks = [...text.matchAll(/^A: (.+)\r?\nB: (.+)\r?\nBetter:(.*)$/gim)].map((m, k) => ({ k: k + 1, a: idx.get(m[1].trim()), b: idx.get(m[2].trim()), v: m[3].trim().toUpperCase() }));
   if (!blocks.length) throw Error('No pairs found: score reads a file written by ads.mjs bracket');
   const edited = blocks.find(x => x.a === undefined || x.b === undefined || x.a === x.b); if (edited) throw Error(`Pair ${edited.k}: its A or B line no longer matches an entry. Put the entry back as it was written`);
@@ -276,17 +294,27 @@ function buyer(o) {
 // name ads, carry no no-word, condition or date, not narrow the yes to something else, and name the client when --client is given
 const ADWORD = /\b(ads?|adverts?|advertising|advertisements?|commercials?|marketing|promos?|promotions?|campaigns?|paid social|sponsored)\b/;
 const COND = /\b(but|except|excluding|excluded|other than|apart from|besides|ask|asks|asked|unless|if|until|till|from|after|before|expires?|expiring|pending|later)\b|\d{4}|\b\d{1,2}[/.]\d{1,2}\b/;
-export function scopeOf(text, uses = 'both', client = '') {
+const FACEW = /\b(face|faces|image|images|likeness|photos?|pictures?|portraits?|video|on camera|appearance|look)\b/, VOICEW = /\b(voice|voices|audio|radio|sound|speech|voice-?over|vo|podcast)\b/;
+const PLATFORM = /\b(instagram|facebook|meta|tiktok|youtube|google|snapchat|twitter|x|linkedin|pinterest|radio|tv|television|print|billboards?|website|web)\b/;
+const esc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function scopeOf(text, uses = 'both', client = '', on = '') {
   const t = String(text || '').toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
   if (SAYS_NO.test(t)) return `says "${t}", which holds a no or a not yet`;
   if (COND.test(t)) return `says "${t}", which holds a condition or a date (dates go in the Consent cell; Covers names only what is covered)`;
-  const faceOnly = /\bface only\b|\bonly (the |her |his |their |my )?face\b/.test(t), voiceOnly = /\bvoice only\b|\bonly (the |her |his |their |my )?voice\b/.test(t);
-  if (faceOnly && uses !== 'face') return 'covers the face only, and this ad uses the voice';
-  if (voiceOnly && uses !== 'voice') return 'covers the voice only, and this ad uses the face';
-  const rest = t.replace(/\b(face|voice) only\b|\bonly (the |her |his |their |my )?(face|voice)\b/g, ' ');
-  for (const m of rest.matchAll(/\bonly (?:for |in |on |to )?([^,;.|)]{1,50})|\b([a-z][a-z' -]{0,40}) only\b/g)) { const c = (m[1] || m[2]).trim(); if (!ADWORD.test(c)) return `limits the yes to "${c}"` }
   if (!ADWORD.test(t)) return `says "${t || '(nothing)'}", which does not say ads (write the client's ads in the Covers column)`;
-  if (client && !t.includes(String(client).toLowerCase().replace(/\s+/g, ' ').trim())) return `does not name the client ${client} ("${t}")`;
+  // a Covers cell that names one half of the person covers that half only
+  const f = FACEW.test(t), v = VOICEW.test(t);
+  if (f && !v && uses !== 'face') return `says "${t}": it names the face and not the voice, and this ad uses the voice`;
+  if (v && !f && uses !== 'voice') return `says "${t}": it names the voice and not the face, and this ad uses the face`;
+  // every "only": "only on Instagram", "Instagram only", "only for the channel". Each is read on its own, so one cannot hide another
+  const limits = [...t.matchAll(/\bonly (?:for |in |on |to |as )?([^,;.|)]{1,50})/g)].map(m => m[1]).concat([...t.matchAll(/(?:^|[,;(]\s*|\bon |\bin |\bfor )([a-z][a-z' -]{0,30}?) only\b/g)].map(m => m[1]));
+  for (const raw of limits) {
+    const c = raw.replace(/\bonly\b.*$/, '').trim(), u = c.replace(/\b(the |her |his |their |my )/g, '').trim();
+    if (/^(face|voice)( and (face|voice))?$/.test(u)) continue;
+    const plat = PLATFORM.exec(c); if (plat && !(on && new RegExp(`\\b${esc(String(on).toLowerCase())}\\b`).test(c))) return `limits the yes to "${c}" (when the ad runs there, say so with --on ${plat[1]})`;
+    if (!plat && !ADWORD.test(c)) return `limits the yes to "${c}"`;
+  }
+  if (client && !new RegExp(`(?<![\\p{L}\\p{N}])${esc(String(client).toLowerCase().replace(/\s+/g, ' ').trim())}(?![\\p{L}\\p{N}])`, 'u').test(t)) return `does not name the client ${client} ("${t}")`;
   return '';
 }
 const keyName = x => String(x || '').normalize('NFC').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -309,7 +337,7 @@ export function peopleTables(text) {
   }
   flush(); return out;
 }
-export function adConsent(rightsText, who, uses = 'both', client = '') {
+export function adConsent(rightsText, who, uses = 'both', client = '', on = '') {
   const n = keyName(who), rows = [];
   for (const tb of peopleTables(rightsText)) {
     const h = tb.head, consent = h.map((c, i) => /consent|permission|agreed/i.test(c) ? i : -1).filter(i => i >= 0), scope = h.map((c, i) => /^(covers?|uses?|used for|scope|usage|what it covers|allowed|for)\b/i.test(c) ? i : -1).filter(i => i >= 0);
@@ -326,17 +354,17 @@ export function adConsent(rightsText, who, uses = 'both', client = '') {
     const bad = r.consent.filter(applies).find(i => readAnswer(r.cells[i], r.name) !== 'yes');
     if (bad !== undefined) { firstWhy ||= `has a ${r.head[bad]} cell that is empty or unclear ("${r.cells[bad] || ''}"); write it like ${WRITE}`; continue }
     if (!need.every(x => r.consent.some(i => applies(i) && (/face|image|likeness|photo/i.test(r.head[i]) ? x === 'face' : /voice|audio|sound/i.test(r.head[i]) ? x === 'voice' : true)))) { firstWhy ||= `has no Consent column for the ${need.join(' and ')}`; continue }
-    const scope = scopeOf((r.scope.length ? r.scope : r.consent).map(i => r.cells[i]).join('; '), uses, client);
+    const scope = scopeOf((r.scope.length ? r.scope : r.consent).map(i => r.cells[i]).join('; '), uses, client, on);
     if (scope) { firstWhy ||= `has a yes, but its row ${scope}`; continue }
     return { ok: true, covers: r.scope.map(i => r.cells[i]).join('; ') };
   }
   return { ok: false, why: firstWhy };
 }
 function swap(o) {
-  const project = o._[1], who = o.person; if (!project || !who || who === true) throw Error('node scripts/ads.mjs swap <project> --person "<their name>" [--uses face|voice|both] [--client "<name>"]');
+  const project = o._[1], who = o.person; if (!project || !who || who === true) throw Error('node scripts/ads.mjs swap <project> --person "<their name>" [--uses face|voice|both] [--client "<name>"] [--on <platform>]');
   const uses = o.uses && o.uses !== true ? String(o.uses).toLowerCase() : 'both'; if (!['face', 'voice', 'both'].includes(uses)) throw Error('--uses is face, voice or both (what of the person goes into the ad)');
-  const client = o.client && o.client !== true ? String(o.client) : '', f = path.join(project, 'rights.md');
-  const a = adConsent(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', who, uses, client);
+  const client = o.client && o.client !== true ? String(o.client) : '', on = o.on && o.on !== true ? String(o.on) : '', f = path.join(project, 'rights.md');
+  const a = adConsent(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', who, uses, client, on);
   if (!a.ok) { console.error(`${who} has no yes on file for this ad: ${who} ${a.why} in ${f}.\nA real person's face or voice goes into an ad only with their written yes for ads, for this client. Under "## People and voices", a row like:\n| ${who} | ${WRITE} | ${client || '<client>'} ads, ${uses === 'both' ? 'face and voice' : uses} |\nwith the header | Name | Consent | Covers |. Swapping in a stranger's or a celebrity's face is never done.`); process.exit(2) }
   console.log(`${who}: yes on file in ${f}, covering: ${a.covers || '(the Consent cell)'}.${client ? '' : ' Check that it names this client.'} Swap only what it covers; label the ad as AI where the platform asks (node scripts/rights.mjs --disclose --for <platform>).`);
 }
@@ -353,6 +381,9 @@ async function test() {
     T('brand: written as a draft that names its source and waits for the yes', () => /^Status: draft read from/m.test(md) && /Source: http/.test(md));
     T('brand: only the site\'s own stylesheets are read', () => !log.some(u => /elsewhere/.test(u)) && log.includes('/s.css'));
     await brand({ _: ['brand', base + '/', D], allowLocal: true }); T('brand: the maker\'s own brand file is never overwritten', () => fs.existsSync(path.join(D, '.agents', 'brand-site.md')) && fs.readFileSync(path.join(D, '.agents', 'brand.md'), 'utf8') === md);
+    fs.writeFileSync(path.join(D, '.agents', 'brand-site.md'), 'MY NOTES'); await brand({ _: ['brand', base + '/', D], allowLocal: true }); T('brand: a second site reading goes beside the first, which is kept', () => fs.readFileSync(path.join(D, '.agents', 'brand-site.md'), 'utf8') === 'MY NOTES' && fs.existsSync(path.join(D, '.agents', 'brand-site-2.md')));
+    { let e5 = ''; try { checkUrl('https://shop.example/index.php?route=account/login') } catch (x) { e5 = x.message } T('brand: a sign-in named in the query is refused', () => /sign-in/.test(e5)) }
+    T('brand: a 6to4 address around a private one is private', () => privateIp('2002:7f00:1::') && privateIp('2002:a00:1::5') && !privateIp('2002:808:808::'));
     let e = ''; try { await brand({ _: ['brand', base + '/members', D], allowLocal: true }) } catch (x) { e = x.message } T('brand: a page that sends us to a sign-in is stopped', () => /sign-in/.test(e));
     e = ''; try { await brand({ _: ['brand', base + '/private', D], allowLocal: true }) } catch (x) { e = x.message } T('brand: a page that needs a sign-in is stopped', () => /sign-in \(403\)/.test(e));
     for (const [u, w] of [['http://localhost/', /not a public site/], ['http://192.168.1.4/', /not a public site/], ['https://shop.example/account/', /sign-in, account/], ['ftp://x.example/', /public web page/], ['https://a:b@x.example/', /name or password/]]) { e = ''; try { checkUrl(u) } catch (x) { e = x.message } T(`brand: ${u} is refused`, () => w.test(e)) }
@@ -369,6 +400,7 @@ async function test() {
   T('catalog: one folder per complete row, the price from the list as edit text', () => r.code === 2 && /1 ad folder/.test(r.out) && /\$19,995/.test(fs.readFileSync(path.join(f1, 'shots.md'), 'utf8')) && /never drawn by a model/.test(fs.readFileSync(path.join(f1, 'brief.md'), 'utf8')));
   T('catalog: a row with no price, or too few photos, stops only itself', () => /row 2 \(Truck\): no price/.test(r.out) && /row 3[\s\S]*1 photo, an ad needs 3/.test(r.out) && !fs.existsSync(path.join(D, 'ads', '02-truck')));
   fs.writeFileSync(path.join(f1, 'brief.md'), 'MAKER NOTES'); ok(catalog, path.join(D, 'stock.csv'), path.join(D, 'ads')); T('catalog: a brief the maker changed is kept on a rerun', () => fs.readFileSync(path.join(f1, 'brief.md'), 'utf8') === 'MAKER NOTES');
+  fs.writeFileSync(path.join(D, 'stock.csv'), fs.readFileSync(path.join(D, 'stock.csv'), 'utf8').replace('$19,995', '$18,495')); r = ok(catalog, path.join(D, 'stock.csv'), path.join(D, 'ads')); T('catalog: a rerun names the kept folders and a price that changed in the list', () => /KEPT 1[\s\S]*price \$18,495/.test(r.out));
   fs.writeFileSync(path.join(D, 'v.csv'), 'name,hook,opening,cta\ncontrol,This Civic sold twice,Wide lot,Call now\nv1,Why this one sold twice,Wide lot,Call now\nv2,This Civic sold twice,Wide lot,Book a test drive\n');
   r = ok(variants, path.join(D, 'v.csv'), path.join(D, 'var')); T('variants: one change each is written with results columns', () => r.code === 0 && /\| v1 \| hook: Why this one/.test(fs.readFileSync(path.join(D, 'var', 'variants.md'), 'utf8')));
   T('variants: two changes in one row, or none, are refused', () => variantErrors(csv('name,hook,cta\nc,a,b\nv1,x,y\nv2,a,b\n')).join('|').match(/row 2 changes hook and cta[\s\S]*row 3 changes nothing/));
@@ -406,6 +438,10 @@ async function test() {
     no('## People and voices\n| Dana Ruiz | Rossi Motors ads | ' + Y + ' |\n', 'the table has no header row');
     no('## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n\n    | Dana Ruiz | ' + Y + ' | Rossi Motors ads |\n', 'the row is in an indented code block');
     no(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'Rossi Motors ads'], ['Dana Ruiz', 'withdrawn', 'all']]), 'a second row says no');
+    for (const [cov, use, why] of [['her face in Rossi Motors ads', 'voice', 'a face-only Covers cell is used for the voice'], ['her face in Rossi Motors ads', 'both', 'a face-only Covers cell is used for face and voice'], ['photos for Rossi Motors ads', 'voice', 'photos are used for the voice'], ['radio ads for Rossi', 'face', 'radio ads are used for the face'], ['ads for Rossi Motors only on Instagram', 'both', 'the yes is for Instagram and no --on is given']]) no(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, cov]]), why, use);
+    T('swap: an Instagram-only yes clears an ad that runs there (--on instagram)', () => adConsent(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'ads for Rossi Motors only on Instagram']]), 'Dana Ruiz', 'both', '', 'instagram').ok);
+    T('swap: a face-only yes clears a face-only ad', () => adConsent(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'her face in Rossi Motors ads']]), 'Dana Ruiz', 'face').ok);
+    no(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'Rossi Motors ads']]), 'the client name is only part of a word in the row (--client Ross)', 'both', 'Ross');
     T('swap: a plain yes for paid social, naming the client, clears both', () => adConsent(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'paid social for Rossi Motors, face and voice']]), 'Dana Ruiz', 'both', 'Rossi Motors').ok);
     T('swap: a voice column yes and a face column yes clear both', () => adConsent(tab(['Name', 'Consent (face)', 'Consent (voice)', 'Covers'], [['Dana Ruiz', Y, Y, 'Rossi Motors ads']]), 'Dana Ruiz').ok) }
   r = ok(buyer, path.join(D, 'buy'), '--product=used cars'); const bf2 = path.join(D, 'buy', 'buyer.md'); T('buyer: the sheet is written with the five stages', () => r.code === 0 && Object.keys(STAGES).every(k => fs.readFileSync(bf2, 'utf8').includes('**' + k + '**')));
@@ -415,6 +451,7 @@ async function test() {
   T('buyer: three sourced quotes, pains, objections and a stage pass, and the stage is read', () => { const x = buyerErrors(full('| a | Google review |\n| b | Reddit |\n| c | call |')); return !x.errs.length && x.stage === 'problem' });
   fs.writeFileSync(bf2, 'MINE'); ok(buyer, path.join(D, 'buy'), '--product=used cars'); T('buyer: the maker\'s sheet is kept on a rerun', () => fs.readFileSync(bf2, 'utf8') === 'MINE');
   { const bt = '## Entries\n1. Alpha\n2. Beta\n\n## Pairs\n### 1\nA: Alpha\nB: Beta\nBetter: Both\n### 2\nA: Beta\nB: Alpha\nBetter: A\n'; let e3 = ''; try { score(bt) } catch (x) { e3 = x.message } T('score: "Better: Both" is refused, not read as B', () => /write A or B only/.test(e3));
+    T('score: a numbered note outside Entries is not an entry', () => score(bt.replace('Better: Both', 'Better: B') + '\n## Notes\n1. judged by Sam\n').table.length === 2);
     e3 = ''; try { score(bt.replace('Better: Both', 'Better: B').replace('A: Beta', 'A: Beta (edited)')) } catch (x) { e3 = x.message } T('score: an edited A or B line is refused, not scored as nothing', () => /no longer matches/.test(e3)) }
   { const vf = path.join(D, 'vv'); fs.mkdirSync(vf); fs.writeFileSync(path.join(vf, 'variants.md'), 'RESULTS'); fs.writeFileSync(path.join(D, 'v.csv'), 'hook,cta\nA,Call\nB,Call\n'); const rr = ok(variants, path.join(D, 'v.csv'), vf); T('variants: a variants.md with the maker\'s results is never written over', () => rr.code !== 0 && fs.readFileSync(path.join(vf, 'variants.md'), 'utf8') === 'RESULTS') }
   fs.rmSync(D, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -425,7 +462,7 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
   const a = process.argv.slice(2), o = { _: [] };
   for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) o[a[i].slice(2)] = a[i + 1] === undefined || a[i + 1].startsWith('--') ? true : a[++i]; else o._.push(a[i]);
   const C = { brand, catalog, variants, library, bracket, score: scoreCmd, buyer, swap, test }[o._[0]];
-  const KNOWN = { brand: [], catalog: ['seconds'], variants: [], library: ['country', 'out'], bracket: ['out'], score: [], buyer: ['product', 'check'], swap: ['person', 'uses', 'client'], test: [] }[o._[0]] || [];
+  const KNOWN = { brand: [], catalog: ['seconds'], variants: [], library: ['country', 'out'], bracket: ['out'], score: [], buyer: ['product', 'check'], swap: ['person', 'uses', 'client', 'on'], test: [] }[o._[0]] || [];
   const extra = Object.keys(o).filter(k => k !== '_' && !KNOWN.includes(k));
   if (!C) { console.error('node scripts/ads.mjs brand <url> <folder> | catalog <stock.csv> <folder> | variants <variants.csv> <folder> | library "<words>" | bracket <entries.txt> | score <bracket.md> | buyer <folder> --product "<what>" | buyer --check <buyer.md> | swap <project> --person "<name>" | test'); process.exit(1) }
   if (extra.length) { console.error(`ads.mjs ${o._[0]} does not take --${extra.join(', --')}`); process.exit(1) }
