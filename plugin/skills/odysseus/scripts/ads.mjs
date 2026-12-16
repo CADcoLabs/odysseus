@@ -26,7 +26,7 @@ import http from 'node:http';
 import net from 'node:net';
 import { promises as dns } from 'node:dns';
 import { fileURLToPath } from 'node:url';
-import { answerOf, WRITE } from './lora.mjs'; // the one strict reader of rights.md, shared with the LoRA, face and voice gates
+import { peopleIn, readAnswer, SAYS_NO, WRITE } from './lora.mjs'; // the one strict reader of rights.md, shared with the LoRA, face and voice gates
 
 // ---------- small helpers ----------
 export function csv(text) {
@@ -269,28 +269,76 @@ function buyer(o) {
 }
 
 // ---------- a real person's face or voice in an ad ----------
-// what a yes covers. The Consent cell says yes; the rest of the row (and the cell) must say ads, and nothing in it may narrow the yes
-// to something else ("only for the channel", "not ads") or to the other half of the person ("voice only" when the ad uses the face)
-const ADWORD = /\b(ads?|adverts?|advertising|advertisements?|commercials?|marketing|promos?|promotions?|campaigns?)\b/;
-export function scopeOf(cells, name, uses = 'both') {
-  const t = cells.filter(c => c && c !== name).join(' | ').toLowerCase().replace(/[’']/g, "'");
-  if (/\b(not|never|no)( (for|in|on))?( any)? (ads?|adverts?|advertising|advertisements?|commercials?|marketing|promos?)\b|\bexcept (for )?(ads?|advertising|commercials?|marketing)\b/.test(t)) return 'says not for ads';
+// what a yes covers, read the strict way. Only the People and voices section of rights.md counts (a table under any other heading,
+// a code block or a comment never does), only a table with a header row, and only the row whose name is exactly the person. Every
+// Consent column that applies to the use (a "Consent (voice)" column for the voice, a plain "Consent" for both) must read yes through
+// the shared reader (readAnswer in lora.mjs). What is covered comes from the Covers, Use or Scope column (else the Consent cell): it must
+// name ads, carry no no-word, condition or date, not narrow the yes to something else, and name the client when --client is given
+const ADWORD = /\b(ads?|adverts?|advertising|advertisements?|commercials?|marketing|promos?|promotions?|campaigns?|paid social|sponsored)\b/;
+const COND = /\b(but|except|excluding|excluded|other than|apart from|besides|ask|asks|asked|unless|if|until|till|from|after|before|expires?|expiring|pending|later)\b|\d{4}|\b\d{1,2}[/.]\d{1,2}\b/;
+export function scopeOf(text, uses = 'both', client = '') {
+  const t = String(text || '').toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+  if (SAYS_NO.test(t)) return `says "${t}", which holds a no or a not yet`;
+  if (COND.test(t)) return `says "${t}", which holds a condition or a date (dates go in the Consent cell; Covers names only what is covered)`;
   const faceOnly = /\bface only\b|\bonly (the |her |his |their |my )?face\b/.test(t), voiceOnly = /\bvoice only\b|\bonly (the |her |his |their |my )?voice\b/.test(t);
   if (faceOnly && uses !== 'face') return 'covers the face only, and this ad uses the voice';
   if (voiceOnly && uses !== 'voice') return 'covers the voice only, and this ad uses the face';
   const rest = t.replace(/\b(face|voice) only\b|\bonly (the |her |his |their |my )?(face|voice)\b/g, ' ');
   for (const m of rest.matchAll(/\bonly (?:for |in |on |to )?([^,;.|)]{1,50})|\b([a-z][a-z' -]{0,40}) only\b/g)) { const c = (m[1] || m[2]).trim(); if (!ADWORD.test(c)) return `limits the yes to "${c}"` }
-  if (!ADWORD.test(t)) return 'does not say it covers ads (write ads, or the client\'s ads, in the row)';
+  if (!ADWORD.test(t)) return `says "${t || '(nothing)'}", which does not say ads (write the client's ads in the Covers column)`;
+  if (client && !t.includes(String(client).toLowerCase().replace(/\s+/g, ' ').trim())) return `does not name the client ${client} ("${t}")`;
   return '';
 }
+const keyName = x => String(x || '').normalize('NFC').replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+// the People and voices tables of a rights sheet, each row with its header: [{ head, rows: [{ name, cells }] }]
+export function peopleTables(text) {
+  const out = [], lines = String(text).replace(/<!--[\s\S]*?(-->|$)/g, '').replace(/^ {0,3}(```|~~~)[\s\S]*?(^ {0,3}\1|(?![\s\S]))/gm, '').split(/\r?\n/);
+  let inPeople = false, block = [];
+  const flush = () => {
+    if (inPeople && block.length >= 3 && /^\|[\s|:-]+\|?$/.test(block[1].trim()) && block[1].includes('-')) {
+      const head = peopleIn(`## People and voices\n${block[0]}\n${block[1]}\n${block[0]}\n`)[0]?.cells || [];
+      out.push({ head, rows: peopleIn(`## People and voices\n${block.join('\n')}\n`) });
+    }
+    block = [];
+  };
+  for (const l of lines) {
+    if (/^( {4}|\t)/.test(l)) { flush(); continue } // an indented code block is never a table
+    const t = l.trim();
+    if (t.startsWith('|')) { block.push(t); continue }
+    flush(); if (/^#{1,6}\s/.test(t)) inPeople = /^#{1,6}\s+people and voices\b/i.test(t);
+  }
+  flush(); return out;
+}
+export function adConsent(rightsText, who, uses = 'both', client = '') {
+  const n = keyName(who), rows = [];
+  for (const tb of peopleTables(rightsText)) {
+    const h = tb.head, consent = h.map((c, i) => /consent|permission|agreed/i.test(c) ? i : -1).filter(i => i >= 0), scope = h.map((c, i) => /^(covers?|uses?|used for|scope|usage|what it covers|allowed|for)\b/i.test(c) ? i : -1).filter(i => i >= 0);
+    for (const r of tb.rows) if (keyName(r.name) === n) rows.push({ cells: r.cells, name: r.name, consent, scope, head: h });
+  }
+  if (!rows.length) return { ok: false, why: 'has no row under a People and voices heading (with a header row)' };
+  const need = uses === 'both' ? ['face', 'voice'] : [uses]; let firstWhy = '';
+  for (const r of rows) { // a no anywhere wins
+    if (!r.consent.length) return { ok: false, why: 'has a row in a table with no Consent column' };
+    for (const i of r.consent) if (readAnswer(r.cells[i], r.name) === 'no') return { ok: false, why: `has a ${r.head[i]} cell that says no, not yet, or a yes that has run out ("${r.cells[i]}")` };
+  }
+  for (const r of rows) {
+    const applies = i => { const c = r.head[i].toLowerCase(), f = /face|image|likeness|photo/.test(c), v = /voice|audio|sound/.test(c); return (!f && !v) || need.some(x => x === 'face' ? f : v) };
+    const bad = r.consent.filter(applies).find(i => readAnswer(r.cells[i], r.name) !== 'yes');
+    if (bad !== undefined) { firstWhy ||= `has a ${r.head[bad]} cell that is empty or unclear ("${r.cells[bad] || ''}"); write it like ${WRITE}`; continue }
+    if (!need.every(x => r.consent.some(i => applies(i) && (/face|image|likeness|photo/i.test(r.head[i]) ? x === 'face' : /voice|audio|sound/i.test(r.head[i]) ? x === 'voice' : true)))) { firstWhy ||= `has no Consent column for the ${need.join(' and ')}`; continue }
+    const scope = scopeOf((r.scope.length ? r.scope : r.consent).map(i => r.cells[i]).join('; '), uses, client);
+    if (scope) { firstWhy ||= `has a yes, but its row ${scope}`; continue }
+    return { ok: true, covers: r.scope.map(i => r.cells[i]).join('; ') };
+  }
+  return { ok: false, why: firstWhy };
+}
 function swap(o) {
-  const project = o._[1], who = o.person; if (!project || !who || who === true) throw Error('node scripts/ads.mjs swap <project> --person "<their name>"');
-  const a = answerOf(project, who), why = { absent: 'has no row', no: 'has a row that says no, not yet, or a yes that has run out', none: 'has a row whose Consent cell is empty or unclear', invented: 'is marked as an invented person, not a real one' }[a.says];
-  if (a.says !== 'yes') { console.error(`${who} has no yes on file: ${who} ${why} under People and voices in ${path.join(project, 'rights.md')}. A real person's face or voice goes into an ad only with their written yes, for ads, for this client.\nWrite their Consent cell like this: ${WRITE}, then run this again.\nSwapping in a stranger's or a celebrity's face is never done.`); process.exit(2) }
+  const project = o._[1], who = o.person; if (!project || !who || who === true) throw Error('node scripts/ads.mjs swap <project> --person "<their name>" [--uses face|voice|both] [--client "<name>"]');
   const uses = o.uses && o.uses !== true ? String(o.uses).toLowerCase() : 'both'; if (!['face', 'voice', 'both'].includes(uses)) throw Error('--uses is face, voice or both (what of the person goes into the ad)');
-  const yes = a.rows.filter(r => r.says === 'yes'), scopes = yes.map(r => scopeOf(r.cells, r.name, uses));
-  if (!scopes.some(x => !x)) { console.error(`${who} has a yes on file, but it ${scopes[0]}. A yes for one use is not a yes for an ad: ask ${who} for a written yes that names ads${uses === 'both' ? ', face and voice' : ', ' + uses}, for this client, and add it to ${path.join(project, 'rights.md')}.`); process.exit(2) }
-  console.log(`${who}: yes on file in ${path.join(project, 'rights.md')}. Swap only what it covers; label the ad as AI where the platform asks (node scripts/rights.mjs --disclose --for <platform>).`);
+  const client = o.client && o.client !== true ? String(o.client) : '', f = path.join(project, 'rights.md');
+  const a = adConsent(fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', who, uses, client);
+  if (!a.ok) { console.error(`${who} has no yes on file for this ad: ${who} ${a.why} in ${f}.\nA real person's face or voice goes into an ad only with their written yes for ads, for this client. Under "## People and voices", a row like:\n| ${who} | ${WRITE} | ${client || '<client>'} ads, ${uses === 'both' ? 'face and voice' : uses} |\nwith the header | Name | Consent | Covers |. Swapping in a stranger's or a celebrity's face is never done.`); process.exit(2) }
+  console.log(`${who}: yes on file in ${f}, covering: ${a.covers || '(the Consent cell)'}.${client ? '' : ' Check that it names this client.'} Swap only what it covers; label the ad as AI where the platform asks (node scripts/rights.mjs --disclose --for <platform>).`);
 }
 
 // ---------- self-test, offline: a page served on this machine ----------
@@ -341,11 +389,25 @@ async function test() {
   fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, 2026-12-03 | face and voice in Rossi Motors ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: with the yes on file it goes ahead, with the AI label reminder', () => r.code === 0 && /disclose/.test(r.out));
   r = ok(swap, P, '--person=Dana'); T('swap: a part of the name is not the person', () => r.code === 2);
   const one = (c, cov) => fs.writeFileSync(path.join(P, 'rights.md'), `## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | ${c} | ${cov} |\n`);
-  one('yes, signed 2026-12-01, only for the channel', 'YouTube channel, not ads'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a yes for the channel, not ads, is refused', () => r.code === 2 && /not for ads|limits the yes/.test(r.out));
+  one('yes, signed 2026-12-01, only for the channel', 'YouTube channel, not ads'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a yes for the channel, not ads, is refused', () => r.code === 2 && /a no or a not yet/.test(r.out));
   one('yes, signed 2026-12-01', 'voice only, Rossi Motors ads'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a voice-only yes does not clear a face', () => r.code === 2 && /voice only/.test(r.out));
   r = ok(swap, P, '--person=Dana Ruiz', '--uses=voice'); T('swap: the same voice-only yes clears a voice', () => r.code === 0);
-  one('yes, signed 2026-12-01', 'her photos on the website'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a yes that never says ads is refused', () => r.code === 2 && /does not say it covers ads/.test(r.out));
+  one('yes, signed 2026-12-01', 'her photos on the website'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a yes that never says ads is refused', () => r.code === 2 && /does not say ads/.test(r.out));
   one('yes, signed 2026-12-01', 'only for Rossi Motors ads'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: "only for Rossi Motors ads" is a yes for ads', () => r.code === 0);
+  { const Y = 'yes, signed 2026-12-01', tab = (h, rows, head = '## People and voices') => `${head}\n| ${h.join(' | ')} |\n|${h.map(() => '---').join('|')}|\n${rows.map(r => '| ' + r.join(' | ') + ' |').join('\n')}\n`;
+    const no = (t, why, ...x) => T('swap: no yes when ' + why, () => !adConsent(t, 'Dana Ruiz', ...x).ok);
+    for (const cov of ['Rossi Motors ads but no face', 'everything but ads', 'not to be used in ads', 'channel; never in paid ads', 'website; ads excluded', 'website; ads pending', 'ads: ask her first', 'Rossi Motors ads until 2025-01-01', 'Rossi Motors ads from 2027-03-01']) no(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, cov]]), `Covers says "${cov}"`);
+    no(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'ads for Smith Bakery']]), 'the yes names another client', 'both', 'Rossi Motors');
+    no(tab(['Name', 'Shot', 'Consent', 'Covers'], [['Dana Ruiz', 'ad 3 opening', Y, 'her photos on the website']]), 'the ad word is in the Shot column, not Covers');
+    no(tab(['Name', 'Consent (face)', 'Consent (voice)', 'Covers'], [['Dana Ruiz', Y, 'no', 'Rossi Motors ads']]), 'the voice column says no and the ad uses both');
+    T('swap: a no in any Consent column stops even a face-only ad (a no anywhere wins)', () => adConsent(tab(['Name', 'Consent (face)', 'Consent (voice)', 'Covers'], [['Dana Ruiz', Y, 'no', 'Rossi Motors ads']]), 'Dana Ruiz', 'face').ok === false);
+    no(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'Rossi Motors ads']], '## Locations'), 'the table is under another heading');
+    no(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'Rossi Motors ads']], '## People we did not ask'), 'the heading only contains "people"');
+    no('## People and voices\n| Dana Ruiz | Rossi Motors ads | ' + Y + ' |\n', 'the table has no header row');
+    no('## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n\n    | Dana Ruiz | ' + Y + ' | Rossi Motors ads |\n', 'the row is in an indented code block');
+    no(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'Rossi Motors ads'], ['Dana Ruiz', 'withdrawn', 'all']]), 'a second row says no');
+    T('swap: a plain yes for paid social, naming the client, clears both', () => adConsent(tab(['Name', 'Consent', 'Covers'], [['Dana Ruiz', Y, 'paid social for Rossi Motors, face and voice']]), 'Dana Ruiz', 'both', 'Rossi Motors').ok);
+    T('swap: a voice column yes and a face column yes clear both', () => adConsent(tab(['Name', 'Consent (face)', 'Consent (voice)', 'Covers'], [['Dana Ruiz', Y, Y, 'Rossi Motors ads']]), 'Dana Ruiz').ok) }
   r = ok(buyer, path.join(D, 'buy'), '--product=used cars'); const bf2 = path.join(D, 'buy', 'buyer.md'); T('buyer: the sheet is written with the five stages', () => r.code === 0 && Object.keys(STAGES).every(k => fs.readFileSync(bf2, 'utf8').includes('**' + k + '**')));
   T('buyer: the empty sheet is not ready (no stage, no quotes, empty pains)', () => { const x = buyerErrors(fs.readFileSync(bf2, 'utf8')).errs.join(' '); return /Stage:/.test(x) && /0 sourced quotes/.test(x) && /"Pains" is empty/.test(x) });
   const full = q => `## Who buys\n- a nurse on nights, first car, buys alone\n\n## Their words\n| What they said | Where |\n|---|---|\n${q}\n\n## Pains\n- dealers talk down to her\n\n## Wants\n- a straight price\n\n## What they tried\n- big lots, hours of haggling\n\n## Objections\n- hidden fees\n\n## Stage\nStage: problem aware\n`;
@@ -363,7 +425,7 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
   const a = process.argv.slice(2), o = { _: [] };
   for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) o[a[i].slice(2)] = a[i + 1] === undefined || a[i + 1].startsWith('--') ? true : a[++i]; else o._.push(a[i]);
   const C = { brand, catalog, variants, library, bracket, score: scoreCmd, buyer, swap, test }[o._[0]];
-  const KNOWN = { brand: [], catalog: ['seconds'], variants: [], library: ['country', 'out'], bracket: ['out'], score: [], buyer: ['product', 'check'], swap: ['person', 'uses'], test: [] }[o._[0]] || [];
+  const KNOWN = { brand: [], catalog: ['seconds'], variants: [], library: ['country', 'out'], bracket: ['out'], score: [], buyer: ['product', 'check'], swap: ['person', 'uses', 'client'], test: [] }[o._[0]] || [];
   const extra = Object.keys(o).filter(k => k !== '_' && !KNOWN.includes(k));
   if (!C) { console.error('node scripts/ads.mjs brand <url> <folder> | catalog <stock.csv> <folder> | variants <variants.csv> <folder> | library "<words>" | bracket <entries.txt> | score <bracket.md> | buyer <folder> --product "<what>" | buyer --check <buyer.md> | swap <project> --person "<name>" | test'); process.exit(1) }
   if (extra.length) { console.error(`ads.mjs ${o._[0]} does not take --${extra.join(', --')}`); process.exit(1) }

@@ -48,23 +48,54 @@ export function dayNum(d) {
   if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(t))) return Date.UTC(+m[3], m[2] - 1, +m[1]);
   const p = Date.parse(t); return Number.isFinite(p) ? p : NaN;
 }
+// the decimal mark of a whole column, read once, so 1.234 and € 1.234,00 in one export are read the same way
+export function colStyle(values) {
+  const v = values.map(x => String(x ?? '').replace(/[^0-9.,]/g, '')).filter(Boolean);
+  if (v.some(x => /,\d{1,2}$/.test(x) || /\.\d{3},/.test(x))) return 'eu';
+  if (v.some(x => /\.\d{1,2}$/.test(x) || /,\d{3}\./.test(x))) return 'us';
+  return null;
+}
+const styled = (v, style, whole) => { if (!style) return num(v, whole); let t = String(v ?? '').trim(); const neg = /^\(.*\)$/.test(t) || /^-/.test(t.replace(/[^0-9.,-]/g, '')); t = t.replace(/[^0-9.,]/g, ''); t = style === 'eu' ? t.replace(/\./g, '').replace(',', '.') : t.replace(/,/g, ''); const n = Number(t); return Number.isFinite(n) && t ? (neg ? -n : n) : 0 };
+// days in one export are all written the same way: a first part over 12 means day/month, a second part over 12 means month/day.
+// When every day could be either, the file's own order is kept rather than a guess
+export function dayOrder(days) {
+  const sl = days.map(d => /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})/.exec(String(d).trim())); let dm = null;
+  if (sl.every(Boolean)) { const as = f => sl.map(m => f ? Date.UTC(+m[3], m[2] - 1, +m[1]) : Date.UTC(+m[3], m[1] - 1, +m[2])), span = a => Math.max(...a) - Math.min(...a);
+    if (sl.some(m => +m[1] > 12)) dm = true; else if (sl.some(m => +m[2] > 12)) dm = false; else { const x = span(as(true)), y = span(as(false)); if (x === y) return null; dm = x < y } // both readable: the reading that puts the days closest together
+    return as(dm) }
+  const n = days.map(d => /^\d{4}-\d{1,2}-\d{1,2}/.test(String(d).trim()) || /[a-z]/i.test(d) ? dayNum(d) : NaN); return n.every(Number.isFinite) ? n : null;
+}
+const TOTAL = /^\s*(total|totals|grand total|summary|all)\b|^[\s\-–—]*$/i;
 export function readExport(text) {
-  const rows = csv(text); if (!rows.length) throw Error('The export has no rows under its header');
-  const keys = Object.keys(rows[0]), pick = re => { for (const r of [].concat(re)) { const k = keys.find(x => r.test(x)); if (k) return k } };
-  const c = Object.fromEntries(Object.entries(COLS).map(([k, re]) => [k, pick(re)]));
+  const lines = String(text).replace(/^\uFEFF/, '').split(/\r?\n/); let rows = [], c = {}, first = null;
+  for (let skip = 0; skip <= 5 && skip < lines.length; skip++) { // Google puts a title line or two above the header
+    rows = csv(lines.slice(skip).join('\n')); if (!rows.length) continue;
+    const keys = Object.keys(rows[0]), pick = re => { for (const r of [].concat(re)) { const k = keys.find(x => r.test(x)); if (k) return k } };
+    c = Object.fromEntries(Object.entries(COLS).map(([k, re]) => [k, pick(re)]));
+    c.campaign = pick(/^(campaign name|campaign)$/); c.set = pick(/^(ad set name|ad set|adset name|adgroup name|ad group name|ad group)$/);
+    first ||= { rows, c }; if (c.ad && c.spend && c.impr) break;
+  }
+  if (!(c.ad && c.spend && c.impr) && first) ({ rows, c } = first);
+  if (!rows.length) throw Error('The export has no rows under its header');
   const miss = ['ad', 'spend', 'impr'].filter(k => !c[k]); if (miss.length) throw Error(`This export has no ${miss.map(k => ({ ad: 'ad or campaign name', spend: 'amount spent / cost', impr: 'impressions' }[k])).join(', ')} column. Export by ad with spend, impressions, clicks and results (by day, to see tired ads)`);
-  return rows.filter(r => r[c.ad] && !/^total/i.test(r[c.ad])).map(r => ({ ad: r[c.ad], day: c.day ? r[c.day] : '', spend: num(r[c.spend]), impr: num(r[c.impr], true), clicks: c.clicks ? num(r[c.clicks], true) : 0, results: c.results ? num(r[c.results], true) : 0, freq: c.freq ? num(r[c.freq]) : 0, order: 0 })).map((r, i) => ({ ...r, order: i }));
+  const keep = rows.filter(r => ![c.ad, c.set, c.campaign].filter(Boolean).some(k => /^\s*(total|totals|grand total)\b/i.test(r[k] || '')) && !TOTAL.test(r[c.ad] || ''));
+  const st = Object.fromEntries(['spend', 'impr', 'clicks', 'results', 'freq'].map(k => [k, c[k] ? colStyle(keep.map(r => r[c[k]])) : null]));
+  const val = (r, k, whole) => c[k] ? styled(r[c[k]], st[k], whole) : 0;
+  return keep.map((r, i) => ({ ad: r[c.ad], where: [c.campaign && c.campaign !== c.ad ? r[c.campaign] : '', c.set && c.set !== c.ad ? r[c.set] : ''].filter(Boolean).join(' / '), day: c.day ? r[c.day] : '', spend: val(r, 'spend'), impr: val(r, 'impr', true), clicks: val(r, 'clicks', true), results: val(r, 'results', true), freq: val(r, 'freq'), order: i }));
 }
 export function auditRows(rows, min = 1000) {
-  const by = new Map(); for (const r of rows) (by.get(r.ad) || by.set(r.ad, []).get(r.ad)).push(r);
-  const ads = [...by].map(([ad, d]) => { const s = k => d.reduce((a, r) => a + r[k], 0); return { ad, days: d, spend: s('spend'), impr: s('impr'), clicks: s('clicks'), results: s('results') } });
+  const by = new Map(); for (const r of rows) { const k = r.ad + '\u0000' + (r.where || ''); (by.get(k) || by.set(k, []).get(k)).push(r) } // an ad name reused in another campaign is another ad
+  const names = new Map(); for (const k of by.keys()) { const n = k.split('\u0000')[0]; names.set(n, (names.get(n) || 0) + 1) }
+  const ads = [...by].map(([k, d]) => { const s = key => d.reduce((a, r) => a + r[key], 0), [n, w] = k.split('\u0000'); return { ad: names.get(n) > 1 && w ? `${n} (${w})` : n, days: d, spend: s('spend'), impr: s('impr'), clicks: s('clicks'), results: s('results') } });
   const total = ads.reduce((a, x) => a + x.spend, 0), done = ads.filter(x => x.results > 0), cpa = done.length ? done.reduce((a, x) => a + x.spend, 0) / done.reduce((a, x) => a + x.results, 0) : null;
   for (const x of ads) {
     x.ctr = x.impr ? x.clicks / x.impr : 0; x.cpa = x.results ? x.spend / x.results : null;
-    const dd = x.days.filter(r => r.day), dated = dd.every(r => Number.isFinite(dayNum(r.day))), d = dd.sort((a, b) => dated ? dayNum(a.day) - dayNum(b.day) : a.order - b.order), h = Math.floor(d.length / 2); // days that cannot be read keep the file's order
+    const d = x.days.filter(r => r.day), dn = dayOrder(d.map(r => r.day)); if (dn) d.forEach((r, i) => { r.t = dn[i] }); d.sort((a, b) => dn ? a.t - b.t : a.order - b.order); const h = Math.floor(d.length / 2); // unreadable or two-way days keep the file's order
     if (d.length >= 4) { const ctr = p => { const i = p.reduce((a, r) => a + r.impr, 0); return i ? p.reduce((a, r) => a + r.clicks, 0) / i : 0 }, a = ctr(d.slice(0, h)), b = ctr(d.slice(h)); x.drop = a ? 1 - b / a : 0; x.freqUp = d[d.length - 1].freq > d[0].freq }
-    if (x.impr < min) x.call = 'too early', x.why = `${x.impr} views; judge it after ${min}`;
+    // money first: spend with nothing to show is cut however few views it had
+    if (x.spend > 0 && !x.impr) x.call = 'cut', x.why = `spent ${x.spend.toFixed(2)} and was shown to nobody: check the ad is approved and running`;
     else if (!x.results && cpa && x.spend >= 2 * cpa) x.call = 'cut', x.why = `spent ${x.spend.toFixed(2)} with no result, twice what a result costs elsewhere (${cpa.toFixed(2)})`;
+    else if (x.impr < min) x.call = 'too early', x.why = `${x.impr} views; judge it after ${min}`;
     else if (x.cpa && cpa && x.cpa > 2 * cpa) x.call = 'cut', x.why = `a result costs ${x.cpa.toFixed(2)}, over twice the account's ${cpa.toFixed(2)}`;
     else if (x.drop >= 0.3) x.call = 'tired', x.why = `clicks per view fell ${Math.round(x.drop * 100)}% from the first half of its days to the second${x.freqUp ? ', as the same people saw it more often' : ''}: make a new version, same offer`;
     else if (!x.results && !cpa) x.call = 'no results yet', x.why = 'nothing in the account has a result yet: check the goal and tracking before judging ads';
@@ -82,22 +113,29 @@ function audit(o) {
 }
 
 // ---------- did the variant really win ----------
+// Wilson's interval for one rate, and Newcombe's for the gap between two: it stays honest at zero and on small counts, where the
+// plain (Wald) interval calls winners that are not there. A winner also needs at least 10 successes between the two and 30 trials each
+const wilson = (x, n, z = 1.96) => { const p = x / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, c - h), Math.min(1, c + h)] };
 export function compareRates(a, b) {
   const [x1, n1] = a, [x2, n2] = b; if (a.length !== 2 || b.length !== 2 || ![x1, n1, x2, n2].every(Number.isInteger) || !(n1 > 0 && n2 > 0) || x1 > n1 || x2 > n2 || x1 < 0 || x2 < 0) throw Error('Give each as successes/trials, like 12/400 (clicks out of views)');
-  const p1 = x1 / n1, p2 = x2 / n2, se = Math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2), d = p2 - p1, lo = d - 1.96 * se, hi = d + 1.96 * se;
-  const sure = lo > 0 || hi < 0, gap = Math.abs(d) || 0.001, need = Math.ceil(7.84 * (p1 * (1 - p1) + p2 * (1 - p2) || 0.0001) / gap ** 2);
-  return { p1, p2, d, lo, hi, winner: sure ? (d > 0 ? 'B' : 'A') : null, need: sure ? 0 : Math.max(0, need - Math.min(n1, n2)) };
+  const p1 = x1 / n1, p2 = x2 / n2, d = p2 - p1, [l1, u1] = wilson(x1, n1), [l2, u2] = wilson(x2, n2);
+  const lo = d - Math.sqrt((p2 - l2) ** 2 + (u1 - p1) ** 2), hi = d + Math.sqrt((u2 - p2) ** 2 + (p1 - l1) ** 2);
+  const enough = x1 + x2 >= 10 && Math.min(n1, n2) >= 30, sure = enough && (lo > 0 || hi < 0);
+  const gap = Math.abs(d), need = gap ? Math.ceil(7.84 * (p1 * (1 - p1) + p2 * (1 - p2)) / gap ** 2) : Infinity;
+  return { p1, p2, d, lo, hi, enough, winner: sure ? (d > 0 ? 'B' : 'A') : null, need: sure ? 0 : Number.isFinite(need) ? Math.max(0, need - Math.min(n1, n2)) : null };
 }
 function compare(o) {
   const parse = s => String(s || '').split('/').map(x => x.trim() === '' ? NaN : Number(x.replace(/,/g, ''))); if (!o.a || !o.b) throw Error('node scripts/adspend.mjs compare --a 12/400 --b 17/410');
   const r = compareRates(parse(o.a), parse(o.b)), pc = v => (100 * v).toFixed(2) + '%';
-  console.log(`A ${pc(r.p1)}, B ${pc(r.p2)}; B minus A is ${pc(r.d)} (95% sure it lies between ${pc(r.lo)} and ${pc(r.hi)}).\n${r.winner ? `${r.winner} wins: the range does not cross zero.` : `No winner yet: the range crosses zero. About ${r.need} more views each would show a gap this size, if it is real.`}`);
+  const why = r.winner ? `${r.winner} wins: the range does not cross zero.` : !r.enough ? 'No winner yet: too few to judge (a winner needs at least 10 clicks between the two and 30 views each).' : 'No winner yet: the range crosses zero.';
+  const more = r.winner ? '' : r.need === null ? ' The two are level so far; let both run.' : r.need > 0 ? ` About ${r.need} more views each would show a gap this size, if it is real.` : '';
+  console.log(`A ${pc(r.p1)}, B ${pc(r.p2)}; B minus A is ${pc(r.d)} (95% sure it lies between ${pc(r.lo)} and ${pc(r.hi)}).\n${why}${more}`);
 }
 
 // ---------- a campaign plan, run by the maker ----------
 function plan(o) {
   const budget = Number(o.budget), days = Number(o.days), ads = Math.max(1, Math.min(6, Number(o.ads) || 2)), plat = String(o.platform || 'meta').toLowerCase();
-  if (!(budget > 0) || !(days > 0)) throw Error('node scripts/adspend.mjs plan --budget 300 --days 10 --goal calls --ads 3   (the whole budget, in the account\'s currency)');
+  if (!(budget > 0) || !Number.isInteger(days) || days < 1) throw Error('node scripts/adspend.mjs plan --budget 300 --days 10 --goal calls --ads 3   (the whole budget, in the account\'s currency, over a whole number of days)');
   if (!['meta', 'google', 'tiktok', 'youtube'].includes(plat)) throw Error('--platform is meta, google, tiktok or youtube');
   const goal = o.goal && o.goal !== true ? o.goal : 'leads', daily = budget / days, perAd = daily / ads, out = o.out && o.out !== true ? o.out : 'campaign-plan.md';
   const thin = perAd < 5 ? `\n- **The budget is thin:** ${perAd.toFixed(2)} a day per ad. Fewer ads (${Math.max(1, Math.floor(daily / 5))}) or more days give each enough views to judge.` : '';
@@ -153,7 +191,17 @@ function test() {
   const us = ['12/8/2026', '12/9/2026', '12/10/2026', '12/11/2026'], ux = auditRows(readExport('Ad name,Day,Amount spent,Impressions,Link clicks,Results\n' + [2, 3, 0, 1].map(i => `Hook,${us[i]},10,2000,${[60, 58, 30, 25][i]},1`).join('\n')))
   T('audit: US dates are put in day order before looking for a tired ad', () => ux.ads[0].call === 'tired');
   T('audit: a TikTok "Clicks (destination)" column is read', () => readExport('Ad name,Cost,Impressions,Clicks (destination)\nx,5,1000,12\n')[0].clicks === 12);
-  let e = ''; try { readExport('Name,Views\nx,1\n') } catch (x) { e = x.message } T('audit: an export missing spend is refused with what to export', () => /amount spent[\s\S]*Export by ad/.test(e));
+  const burn = auditRows(readExport('Ad name,Amount spent,Impressions,Link clicks,Results\nGood,100,20000,400,10\nBurner,450,900,3,0\nGhost,300,0,0,0\n')), bz = n => burn.ads.find(x => x.ad === n).call;
+  T('audit: big spend with no result is cut even on few views, and spend shown to nobody is cut', () => bz('Burner') === 'cut' && bz('Ghost') === 'cut' && bz('Good') === 'keep');
+  const gg = auditRows(readExport('Ad performance report\n"All time"\nCampaign,Ad group,Cost,Impr.,Clicks,Conversions\nBrand,Ad group 1,100,20000,400,10\nGeneric,Ad group 1,400,20000,300,0\nGeneric,Ad group 2,50,5000,80,5\nTotal: Account,--,550,45000,780,15\n'));
+  T('audit: Google title lines are skipped, a reused ad group name stays two ads, the total row is dropped', () => gg.ads.length === 3 && gg.total === 550 && gg.ads.find(x => /Generic/.test(x.ad) && /Ad group 1/.test(x.ad)).call === 'cut');
+  T('audit: a TikTok "-" summary row is dropped', () => readExport('Ad name,Cost,Impressions,Clicks (destination)\nx,5,1000,12\n-,5,1000,12\n').length === 1);
+  const uk = ['29/11/2026', '30/11/2026', '01/12/2026', '02/12/2026'], ukr = auditRows(readExport('Ad name,Day,Amount spent,Impressions,Link clicks,Results\n' + [2, 3, 0, 1].map(i => `Hook,${uk[i]},10,2000,${[60, 58, 30, 25][i]},1`).join('\n')));
+  T('audit: UK dates (day first) are put in day order', () => ukr.ads[0].call === 'tired');
+  T('audit: one column is read one way: 1.234 next to 1.234,00 is a thousand and more', () => { const r = readExport('Ad name,Amount spent,Impressions\na,"€ 1.234,00",1000\nb,1.234,1000\n'); return r[0].spend === 1234 && r[1].spend === 1234 });
+  T('compare: zero against three of three is too few to call', () => !compareRates([0, 3], [3, 3]).winner && !compareRates([0, 50], [4, 50]).winner && !compareRates([1, 20], [6, 20]).winner);
+  T('compare: nothing on either side says to let both run', () => compareRates([0, 1000], [0, 1000]).need === null);
+    let e = ''; try { readExport('Name,Views\nx,1\n') } catch (x) { e = x.message } T('audit: an export missing spend is refused with what to export', () => /amount spent[\s\S]*Export by ad/.test(e));
   const a = compareRates([12, 400], [17, 410]), b = compareRates([40, 2000], [80, 2000]);
   T('compare: a small sample is not a winner and says how many more views', () => !a.winner && a.need > 0);
   T('compare: a clear gap on enough views is a winner', () => b.winner === 'B' && b.lo > 0);
@@ -165,6 +213,7 @@ function test() {
   T('plan: a thin budget and finance wording are flagged', () => /budget is thin/.test(p) && /Special Ad Category \(credit\)/.test(p));
   e = ''; try { plan({ _: ['plan'], budget: '100', days: '10', out }) } catch (x) { e = x.message } T('plan: an earlier plan is kept, never written over', () => /already there and is kept/.test(e) && fs.readFileSync(out, 'utf8') === p);
   plan({ _: ['plan'], budget: '100', days: '10', finance: 'Yes', out: path.join(D, 'p2.md') }); T('plan: --finance Yes counts as yes', () => /Special Ad Category/.test(fs.readFileSync(path.join(D, 'p2.md'), 'utf8')));
+  e = ''; try { plan({ _: ['plan'], budget: '100', days: '0.3', out: path.join(D, 'p3.md') }) } catch (x) { e = x.message } T('plan: part of a day is refused', () => /whole number of days/.test(e));
   e = ''; try { plan({ _: ['plan'], budget: '0', days: '5' }) } catch (x) { e = x.message } T('plan: no budget, no plan', () => /--budget/.test(e));
   const src = fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').replace(/\/\/[^\n]*/g, '');
   T('nothing here can reach an ad account: no network call in the code', () => !/\bfetch\(|https?\.request|node:https?'/.test(src));
