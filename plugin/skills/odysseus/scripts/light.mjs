@@ -13,6 +13,7 @@
 import './oops.js';
 import fs from 'fs'; import path from 'path'; import os from 'os'; import { spawnSync } from 'child_process'; import { createRequire } from 'module'; import { fileURLToPath, pathToFileURL } from 'url';
 import { args, sizes } from './browser.mjs'; import { look } from './looks.mjs'; import { say } from './ways.mjs'; import { BRAIN } from './brain-store.js';
+import { ffmpegHas } from './drawtext.mjs'; // optional ffmpeg filters, asked before use (Homebrew's ffmpeg has none)
 const a = args(process.argv.slice(2)), here = f => fileURLToPath(new URL(f, import.meta.url));
 const KDIR = path.join(BRAIN, 'kokoro'), node = process.execPath;
 const run = (cmd, list, quiet) => { const r = spawnSync(cmd, list, { encoding: 'utf8', maxBuffer: 1 << 26 }); if (r.error || r.status) throw Error(`${path.basename(cmd)} failed: ${(r.stderr || r.error?.message || '').trim().split('\n').slice(-4).join('\n')}`); if (!quiet && r.stdout.trim()) console.log(r.stdout.trim()); return r.stdout };
@@ -87,7 +88,7 @@ run(node, [here('render.mjs'), path.join(dir, 'film.html'), pic, '--fps', String
 
 // 4. captions burned in, then the voice under it
 // Burning captions needs an ffmpeg built with libass (the subtitles filter); some builds, like Homebrew's, leave it out.
-const burner = /\bsubtitles\b/.test(spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8' }).stdout || '');
+const burner = ffmpegHas('subtitles');
 let capped = path.join(dir, 'captions.mp4'), capNote = a.captions || 'bold';
 if (capNote === 'none') { capped = pic; capNote = 'none (--captions none)'; }
 else if (burner) run(node, [here('captions.mjs'), path.join(dir, 'words.srt'), path.join(dir, 'captions'), '--style', capNote, '--shape', shape, '--video', pic]);

@@ -18,7 +18,7 @@ const HELP = 'It needs Chrome, Edge or Chromium. Set CHROME to its path, or run:
 // talks to the browser over a pipe, so it also works where the network is blocked
 async function start(exe, w, h, extra, listen) {
   const dir = temp();
-  const proc = spawn(exe, ['--headless=new', '--remote-debugging-pipe', '--user-data-dir=' + dir, '--hide-scrollbars', '--mute-audio', '--disable-dev-shm-usage', '--disable-accelerated-2d-canvas', ...(env.FILM_GPU === '1' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--allow-file-access-from-files', '--force-device-scale-factor=1', `--window-size=${w},${h}`, ...extra, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const proc = spawn(exe, ['--headless=new', '--remote-debugging-pipe', '--user-data-dir=' + dir, '--hide-scrollbars', '--mute-audio', '--disable-dev-shm-usage', '--disable-accelerated-2d-canvas', ...(env.FILM_GPU === '1' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--allow-file-access-from-files', '--force-device-scale-factor=1', `--window-size=${w},${h}`, ...extra, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const [tx, rx] = [proc.stdio[3], proc.stdio[4]]; tx.on('error', () => { }); rx.on('error', () => { });
   const gone = new Promise(r => { proc.once('exit', r); proc.once('error', r) });
   const close = async () => { proc.kill(); await Promise.race([gone, new Promise(r => setTimeout(r, 5000))]); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } catch { } };
@@ -27,7 +27,8 @@ async function start(exe, w, h, extra, listen) {
   rx.on('data', d => { for (let k; (k = d.indexOf(0)) >= 0; d = d.subarray(k + 1)) { parts.push(d.subarray(0, k)); const t = Buffer.concat(parts).toString(); parts = []; got(JSON.parse(t)) } if (d.length) parts.push(d) });
   const fail = t => { for (const p of wait.values()) p[1](Error(t)); wait.clear() };
   let dead = false; gone.then(() => { dead = true; fail('browser closed') });
-  const send = (method, params = {}) => new Promise((a, b) => { if (dead) return b(Error('browser closed')); wait.set(++id, [a, b]); tx.write(JSON.stringify({ id, method, params, ...(sid ? { sessionId: sid } : {}) }) + '\0') });
+  const LIMIT = 1000 * +(env.FILM_CDP_TIMEOUT || 180);
+  const send = (method, params = {}) => new Promise((a, b) => { if (dead) return b(Error('browser closed')); const n = ++id, tm = setTimeout(() => { if (wait.delete(n)) b(Error(`the browser did not answer ${method} in ${LIMIT / 1000} s (a busy machine, or a page that never finishes a frame). FILM_CDP_TIMEOUT raises the limit`)) }, LIMIT); tm.unref?.(); wait.set(n, [v => { clearTimeout(tm); a(v) }, e => { clearTimeout(tm); b(e) }]); tx.write(JSON.stringify({ id: n, method, params, ...(sid ? { sessionId: sid } : {}) }) + '\0') });
   const limit = (p, t) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('browser did not answer')), t).unref())]);
   try {
     const { targetId } = await limit(send('Target.createTarget', { url: 'about:blank' }), 20000);

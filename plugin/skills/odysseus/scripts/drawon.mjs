@@ -54,6 +54,7 @@ import path from 'path';
 import { spawnSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { decodePng, encodePng } from './terrain.mjs';
+import { ffmpegHas } from './drawtext.mjs'; // optional ffmpeg filters, asked before use (Homebrew's ffmpeg has none)
 
 class Refuse extends Error { constructor(m, code = 1) { super(m); this.exit = code } }
 const fail = (m, code = 1) => { throw new Refuse(m, code) };
@@ -518,6 +519,7 @@ function byLetters(strokes, mask, w, h) {
 export function writePicture(text, W, H, font) {
   const ff = font ? ffmpegPath() : null;
   if (font && !fs.existsSync(font)) fail(`no font at ${font}`);
+  if (ff && !ffmpegHas('drawtext')) fail('text in a font needs an ffmpeg with drawtext (libfreetype), and this one has none (on a Mac: brew install ffmpeg-full). Or give the letters as a picture to trace', 2);
   if (ff) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'drawon-text-'));
     try {
