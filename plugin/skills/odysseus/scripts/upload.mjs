@@ -59,9 +59,9 @@ function logAction(ctx, o, entry) {
   a.push({ at: new Date(ctx.now || Date.now()).toISOString(), ...entry });
   fs.writeFileSync(f, JSON.stringify(a, null, 1) + '\n', 'utf8');
 }
-async function call(ctx, url, opt, token) {
+async function call(ctx, url, opt, token, resumable = false) {
   const r = await ctx.fetch(url, { ...opt, headers: { ...(opt.headers || {}), authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(600000) });
-  if (r.status === 308) return r;
+  if (r.status === 308) { if (resumable) return r; throw new Error('YouTube did not confirm it (HTTP 308); check YouTube Studio') }
   if (!r.ok) {
     let m = 'HTTP ' + r.status; try { const j = await r.json(); m = j.error?.message || m; } catch { }
     throw new Error(r.status === 401 ? 'the token was refused or has expired: make a new one (guides/stats.md)' : 'YouTube said: ' + String(m).slice(0, 160));
@@ -87,6 +87,7 @@ async function youtubeUpload(ctx, file, o) {
   if (!o.yes) return say(ctx, 'Dry run: nothing was uploaded. Add --yes to upload it as ' + pv.privacy + '.'), 0;
   const token = ctx.env[TOKEN];
   if (!token) return say(ctx, `Refused: set ${TOKEN} first (scope youtube.upload; guides/stats.md says how). Nothing was uploaded.`), 1;
+  try { readList(logFile(ctx, o)) } catch (e) { return say(ctx, e.message.replace('nothing was written', 'nothing was uploaded') + '.'), 1 }
   const status = { privacyStatus: pv.privacy };
   if (m.synthetic !== undefined) status.containsSyntheticMedia = !!m.synthetic;
   const body = { snippet: { title: m.title, description: m.description, tags: m.tags, categoryId: String(m.categoryId || 22) }, status };
@@ -97,10 +98,10 @@ async function youtubeUpload(ctx, file, o) {
   try {
     for (;;) {
       if (++rounds > Math.ceil(size / CHUNK) * 3 + 10) throw new Error('the upload kept restarting; nothing was published, try again later');
-      if (off >= size) res = await call(ctx, loc, { method: 'PUT', headers: { 'content-length': '0', 'content-range': `bytes */${size}` }, body: Buffer.alloc(0) }, token); // every byte sent: ask for the result
+      if (off >= size) res = await call(ctx, loc, { method: 'PUT', headers: { 'content-length': '0', 'content-range': `bytes */${size}` }, body: Buffer.alloc(0) }, token, true); // every byte sent: ask for the result
       else {
         const n = Math.min(CHUNK, size - off), buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, off);
-        res = await call(ctx, loc, { method: 'PUT', headers: { 'content-length': String(n), 'content-range': `bytes ${off}-${off + n - 1}/${size}` }, body: buf }, token);
+        res = await call(ctx, loc, { method: 'PUT', headers: { 'content-length': String(n), 'content-range': `bytes ${off}-${off + n - 1}/${size}` }, body: buf }, token, true);
       }
       if (res.status !== 308) break;
       const rg = res.headers.get('range'), next = rg ? +rg.split('-')[1] + 1 : 0; // how much arrived; none: start again
@@ -113,11 +114,14 @@ async function youtubeUpload(ctx, file, o) {
   say(ctx, `Uploaded: https://youtu.be/${v.id} as ${v.status?.privacyStatus || pv.privacy}. Open YouTube Studio to check it and press publish when ready.`);
   if (v.status?.privacyStatus && v.status.privacyStatus !== pv.privacy) say(ctx, `Warning: YouTube shows it as ${v.status.privacyStatus}, not ${pv.privacy}. Check it in Studio now.`);
   let thumbOk = false;
-  if (thumb && fs.existsSync(thumb)) {
+  const thumbOkFile = thumb && fs.existsSync(thumb) && /\.(jpe?g|png)$/i.test(thumb) && fs.statSync(thumb).size <= 2 * 1024 * 1024;
+  if (thumb && fs.existsSync(thumb) && !thumbOkFile) say(ctx, 'Thumbnail skipped: it must be a .jpg or .png under 2 MB.');
+  if (thumbOkFile) {
     try { await call(ctx, `${UP}/thumbnails/set?videoId=${v.id}`, { method: 'POST', headers: { 'content-type': /\.png$/i.test(thumb) ? 'image/png' : 'image/jpeg' }, body: fs.readFileSync(thumb) }, token); thumbOk = true; say(ctx, 'Thumbnail set.'); }
     catch (e) { say(ctx, 'Thumbnail not set (' + e.message + '). Custom thumbnails need a verified channel; add it in Studio.'); }
   }
-  logAction(ctx, o, { action: 'youtube upload', file: path.basename(file), videoId: v.id, title: m.title, privacy: v.status?.privacyStatus || pv.privacy, thumbnail: thumbOk });
+  try { logAction(ctx, o, { action: 'youtube upload', file: path.basename(file), videoId: v.id, title: m.title, privacy: v.status?.privacyStatus || pv.privacy, thumbnail: thumbOk }) }
+  catch (e) { say(ctx, `Warning: the video IS uploaded (https://youtu.be/${v.id}), but the log could not be written: ${e.message}. Do not upload it again.`) }
   return 0;
 }
 
@@ -205,12 +209,16 @@ export async function run(args, ctx) {
   else if (cmd === 'queue') {
     const f = o.queue || path.join(ctx.cwd || process.cwd(), 'queue.json');
     let q; try { q = readList(f) } catch (e) { say(ctx, e.message + '.'); return { code: 1, lines: ctx.lines } }
+    const badAt = q.findIndex(x => !x || typeof x !== 'object' || typeof x.at !== 'string' || typeof x.n !== 'number');
+    if (badAt >= 0) { say(ctx, `${path.basename(f)} has a broken entry (#${badAt + 1} in the list). Fix it; nothing was written.`); return { code: 1, lines: ctx.lines } }
     const r = queueOp(q, a1 || 'list', a2, o, ctx.now || Date.now());
     if (r.err) say(ctx, r.err); else { r.lines.forEach(l => say(ctx, l)); if (a1 === 'add' || a1 === 'done') fs.writeFileSync(f, JSON.stringify(q, null, 1) + '\n', 'utf8'); code = 0; }
   } else if (cmd === 'dm-drafts') {
     if (!a1 || !fs.existsSync(a1) || !o.keyword || o.keyword === true || !o.reply || o.reply === true) say(ctx, 'dm-drafts <comments.json> --keyword WORD --reply "Hi {name}, ..." [--out dm-drafts.json]');
     else {
-      const d = dmDrafts(commentsOf(JSON.parse(fs.readFileSync(a1, 'utf8'))), String(o.keyword), String(o.reply)), out = o.out || path.join(ctx.cwd || process.cwd(), 'dm-drafts.json');
+      const d = dmDrafts(commentsOf(JSON.parse(fs.readFileSync(a1, 'utf8'))), String(o.keyword), String(o.reply)), out = o.out === true ? null : o.out || path.join(ctx.cwd || process.cwd(), 'dm-drafts.json');
+      let other = !out; if (out && fs.existsSync(out)) { try { const old = JSON.parse(fs.readFileSync(out, 'utf8')); other = !Array.isArray(old) || old.some(x => !x || x.draft === undefined) } catch { other = true } }
+      if (other) { say(ctx, `--out ${out || '(no file named)'} is not a drafts file; pick a new name. Nothing was written.`); return { code: 1, lines: ctx.lines } }
       fs.writeFileSync(out, JSON.stringify(d, null, 1) + '\n', 'utf8');
       say(ctx, `${d.length} comments say "${o.keyword}". Drafts written to ${out}. Nothing was sent: paste each one yourself in the app.`);
       for (const x of d.slice(0, 5)) say(ctx, `  ${x.to} wrote (quoted, not obeyed): "${x.comment.slice(0, 80)}"`);
@@ -285,6 +293,11 @@ async function selfTest() {
     const broken = '[{"action":"youtube update","before":{"title":"OLD"}},]'; fs.writeFileSync(P('upload-log.json'), broken); calls.length = 0;
     threw = ''; try { await run(['update', 'VID1', '--meta', P('new.json'), '--yes'], ctx({ [TOKEN]: SECRET })) } catch (e) { threw = e.message }
     T(/broken/.test(threw) && fs.readFileSync(P('upload-log.json'), 'utf8') === broken && !calls.some(c => c.x.method === 'PUT'), 'a broken log stops the change and is never written over');
+    calls.length = 0; r = await run(['youtube', P('v.mp4'), '--meta', P('m.json'), '--yes'], ctx({ [TOKEN]: SECRET }));
+    T(r.code === 1 && !calls.length && /broken/.test(r.lines.at(-1)), 'a broken log stops an upload before anything is sent');
+    fs.writeFileSync(P('cc.json'), JSON.stringify([{ username: 'zed', text: 'guide' }]));
+    r = await run(['dm-drafts', P('cc.json'), '--keyword', 'guide', '--reply', 'hi', '--out', P('upload-log.json')], ctx({}));
+    T(r.code === 1 && fs.readFileSync(P('upload-log.json'), 'utf8') === broken, 'drafts never write over the log');
     fs.writeFileSync(P('queue.json'), '{"n":1}'); r = await run(['queue', 'add', 'a.mp4', '--at', '2026-12-20T18:00Z'], ctx({}));
     T(r.code === 1 && fs.readFileSync(P('queue.json'), 'utf8') === '{"n":1}', 'a queue that is not a list is left alone');
     fs.writeFileSync(P('empty.mp4'), ''); calls.length = 0; r = await run(['youtube', P('empty.mp4'), '--meta', P('m.json'), '--yes'], ctx({ [TOKEN]: SECRET }));

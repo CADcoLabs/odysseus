@@ -47,7 +47,7 @@ export const isoDay = d => d.toISOString().slice(0, 10);
 export const isoDur = s => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(s || ''); return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : NaN; };
 const mmss = s => isNaN(s) ? NA : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const cell = v => { if (typeof v === 'string' && /^[=+\-@\t\r]/.test(v)) v = "'" + v; // text from other channels never runs as a formula
-  v = v === undefined || v === null || (typeof v === 'number' && isNaN(v)) ? NA : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  v = v === undefined || v === null || (typeof v === 'number' && isNaN(v)) ? NA : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 export const toCsv = (cols, rows) => [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n') + '\n';
 export const table = j => (j && j.rows || []).map(r => Object.fromEntries((j.columnHeaders || []).map((h, i) => [h.name, r[i]])));
 const r1 = x => typeof x === 'number' && !isNaN(x) ? Math.round(x * 10) / 10 : x;
