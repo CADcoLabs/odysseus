@@ -26,7 +26,7 @@ const CHUNK = 8 * 1024 * 1024;
 export function readMeta(file) {
   const j = JSON.parse(fs.readFileSync(file, 'utf8')), y = j.youtube || j.package?.youtube || j;
   const tags = Array.isArray(y.tags) ? y.tags : typeof y.tags === 'string' ? y.tags.split(',').map(t => t.trim()).filter(Boolean) : [];
-  return { title: y.title, description: y.description || '', tags, thumbnail: y.thumbnail, privacy: y.privacy || y.privacyStatus, categoryId: y.categoryId, synthetic: y.containsSyntheticMedia ?? y.aiLabel };
+  return { title: y.title == null ? undefined : String(y.title), description: String(y.description ?? ''), tags, thumbnail: y.thumbnail, privacy: y.privacy || y.privacyStatus, categoryId: y.categoryId, synthetic: y.containsSyntheticMedia ?? y.aiLabel };
 }
 // the one place the privacy is decided: private, or unlisted when asked; public never
 export function privacyFor(meta, o) {
@@ -46,9 +46,16 @@ export function checkMeta(m) {
 }
 const mb = n => (n / 1048576).toFixed(1) + ' MB';
 const say = (ctx, s) => ctx.lines.push(s);
+// a list kept in a JSON file; missing is empty, but a broken one is never written over (it may hold the only undo record)
+export function readList(f) {
+  let s; try { s = fs.readFileSync(f, 'utf8') } catch (e) { if (e.code === 'ENOENT') return []; throw new Error(`${path.basename(f)} could not be read (${e.code}); nothing was written`) }
+  let a; try { a = JSON.parse(s) } catch { a = null }
+  if (!Array.isArray(a)) throw new Error(`${path.basename(f)} is broken (not a JSON list). Fix it or move it away, then run this again; nothing was written`);
+  return a;
+}
+const logFile = (ctx, o) => o.log || path.join(ctx.cwd || process.cwd(), 'upload-log.json');
 function logAction(ctx, o, entry) {
-  const f = o.log || path.join(ctx.cwd || process.cwd(), 'upload-log.json');
-  let a = []; try { a = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { }
+  const f = logFile(ctx, o), a = readList(f);
   a.push({ at: new Date(ctx.now || Date.now()).toISOString(), ...entry });
   fs.writeFileSync(f, JSON.stringify(a, null, 1) + '\n', 'utf8');
 }
@@ -68,6 +75,7 @@ async function youtubeUpload(ctx, file, o) {
   const m = readMeta(o.meta), pv = privacyFor(m, o);
   if (pv.err) return say(ctx, pv.err), 1;
   const thumb = o.thumb || m.thumbnail, size = fs.statSync(file).size, probs = checkMeta(m);
+  if (!size) return say(ctx, 'The video file is empty (0 bytes): ' + file + '. Nothing was uploaded.'), 1;
   say(ctx, `Plan: upload ${path.basename(file)} (${mb(size)}) to YouTube as ${pv.privacy.toUpperCase()}.`);
   say(ctx, `  title: ${m.title || '(none)'}`);
   say(ctx, `  description: ${m.description.replace(/\s+/g, ' ').slice(0, 140)}${m.description.length > 140 ? '...' : ''}`);
@@ -85,18 +93,19 @@ async function youtubeUpload(ctx, file, o) {
   const init = await call(ctx, `${UP}/videos?uploadType=resumable&part=snippet,status`, { method: 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-length': String(size), 'x-upload-content-type': 'video/*' }, body: JSON.stringify(body) }, token);
   const loc = init.headers.get('location');
   if (!loc) throw new Error('YouTube gave no upload address; try again later');
-  const fd = fs.openSync(file, 'r'); let off = 0, res, partial = 0;
+  const fd = fs.openSync(file, 'r'); let off = 0, res, stalls = 0, rounds = 0;
   try {
-    while (off < size) {
-      const n = Math.min(CHUNK, size - off), buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, off);
-      res = await call(ctx, loc, { method: 'PUT', headers: { 'content-length': String(n), 'content-range': `bytes ${off}-${off + n - 1}/${size}` }, body: buf }, token);
-      if (res.status === 308) { // not finished: the Range header says how much arrived (none: start again)
-        const rg = res.headers.get('range'), next = rg ? +rg.split('-')[1] + 1 : 0;
-        if (++partial > Math.ceil(size / CHUNK) + 5) throw new Error('the upload stopped moving forward; nothing was published, try again later');
-        off = next; if (off >= size) off = size - 1; // all bytes there but not confirmed: send the last byte again
-        continue;
+    for (;;) {
+      if (++rounds > Math.ceil(size / CHUNK) * 3 + 10) throw new Error('the upload kept restarting; nothing was published, try again later');
+      if (off >= size) res = await call(ctx, loc, { method: 'PUT', headers: { 'content-length': '0', 'content-range': `bytes */${size}` }, body: Buffer.alloc(0) }, token); // every byte sent: ask for the result
+      else {
+        const n = Math.min(CHUNK, size - off), buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, off);
+        res = await call(ctx, loc, { method: 'PUT', headers: { 'content-length': String(n), 'content-range': `bytes ${off}-${off + n - 1}/${size}` }, body: buf }, token);
       }
-      off += n;
+      if (res.status !== 308) break;
+      const rg = res.headers.get('range'), next = rg ? +rg.split('-')[1] + 1 : 0; // how much arrived; none: start again
+      if (next <= off || off >= size) { if (++stalls > 5) throw new Error('the upload stopped moving forward; nothing was published, try again later') } else stalls = 0;
+      off = Math.min(next, size);
     }
   } finally { fs.closeSync(fd); }
   const v = await res.json();
@@ -125,7 +134,7 @@ async function update(ctx, id, o) {
   if (!id) return say(ctx, 'Say which video: node scripts/upload.mjs update <videoId> --meta m.json'), 1;
   if (!o.meta || !fs.existsSync(o.meta)) return say(ctx, 'Need --meta <file.json> with the new title, description or tags.'), 1;
   const j = JSON.parse(fs.readFileSync(o.meta, 'utf8')), y = j.youtube || j.package?.youtube || j, m = readMeta(o.meta);
-  const after = { title: y.title, description: y.description, tags: y.tags === undefined ? undefined : m.tags };
+  const after = { title: y.title == null ? undefined : String(y.title), description: y.description == null ? undefined : String(y.description), tags: y.tags == null ? undefined : m.tags }; // null leaves a field alone, like a missing one
   const token = ctx.env[TOKEN];
   let snip = null;
   if (token) { const r = await call(ctx, `${YTD}/videos?part=snippet&id=${encodeURIComponent(id)}`, { method: 'GET' }, token); snip = (await r.json()).items?.[0]?.snippet || null; }
@@ -139,8 +148,10 @@ async function update(ctx, id, o) {
   if (probs.length) return say(ctx, 'Fix first: ' + probs.join('; ') + '.'), 1;
   if (!o.yes) return say(ctx, 'Dry run: nothing was changed. Add --yes to apply it.'), 0;
   if (!token) return say(ctx, `Refused: set ${TOKEN} first (scope youtube.force-ssl to edit; guides/stats.md). Nothing was changed.`), 1;
+  readList(logFile(ctx, o)); // a broken log stops the change: it is where the old values go
   const snippet = { title: after.title ?? snip.title, description: after.description ?? snip.description, tags: after.tags ?? snip.tags, categoryId: snip.categoryId };
   if (snip.defaultLanguage) snippet.defaultLanguage = snip.defaultLanguage;
+  if (snip.defaultAudioLanguage) snippet.defaultAudioLanguage = snip.defaultAudioLanguage; // a full snippet PUT clears what it leaves out
   await call(ctx, `${YTD}/videos?part=snippet`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, snippet }) }, token);
   say(ctx, `Changed video ${id}. The old values are in upload-log.json if you want them back.`);
   logAction(ctx, o, { action: 'youtube update', videoId: id, before: { title: snip.title, description: snip.description, tags: snip.tags }, after: { title: snippet.title, description: snippet.description, tags: snippet.tags } });
@@ -164,13 +175,14 @@ export function queueOp(q, op, a, o, now) {
 }
 
 export function commentsOf(j) {
+  if (!j || typeof j !== 'object') return [];
   const a = Array.isArray(j) ? j : j.comments || j.items || j.data || [];
   return a.map(c => { const s = c.snippet?.topLevelComment?.snippet || c.snippet || c;
     return { id: c.id || s.id || '', name: String(s.authorDisplayName || s.username || s.author || s.from?.username || s.name || 'there'), text: String(s.textOriginal || s.textDisplay || s.text || s.comment || s.message || '') }; });
 }
 export function dmDrafts(comments, keyword, reply) {
   const re = new RegExp(`(^|[^\\p{L}\\p{N}])${keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu');
-  return comments.filter(c => re.test(c.text)).map(c => ({ to: c.name, commentId: c.id, comment: c.text.slice(0, 300), draft: reply.replace(/\{name\}/g, c.name.replace(/^@/, '')), sent: false }));
+  return comments.filter(c => re.test(c.text)).map(c => ({ to: c.name, commentId: c.id, comment: c.text.slice(0, 300), draft: reply.replace(/\{name\}/g, () => c.name.replace(/^@/, '')), sent: false }));
 }
 
 export async function run(args, ctx) {
@@ -192,7 +204,7 @@ export async function run(args, ctx) {
   else if (cmd === 'update') code = await update(ctx, a1, o);
   else if (cmd === 'queue') {
     const f = o.queue || path.join(ctx.cwd || process.cwd(), 'queue.json');
-    let q = []; try { q = JSON.parse(fs.readFileSync(f, 'utf8')); } catch { }
+    let q; try { q = readList(f) } catch (e) { say(ctx, e.message + '.'); return { code: 1, lines: ctx.lines } }
     const r = queueOp(q, a1 || 'list', a2, o, ctx.now || Date.now());
     if (r.err) say(ctx, r.err); else { r.lines.forEach(l => say(ctx, l)); if (a1 === 'add' || a1 === 'done') fs.writeFileSync(f, JSON.stringify(q, null, 1) + '\n', 'utf8'); code = 0; }
   } else if (cmd === 'dm-drafts') {
@@ -270,6 +282,14 @@ async function selfTest() {
     fs.writeFileSync(P('pk.json'), JSON.stringify({ package: { youtube: { title: 'From the package' } } }));
     r = await run(['update', 'VID1', '--meta', P('pk.json')], ctx({ [TOKEN]: SECRET }));
     T(r.lines.some(l => l.includes('+ From the package')), 'update reads a package.json meta like upload does: ' + r.lines.join(' / '));
+    const broken = '[{"action":"youtube update","before":{"title":"OLD"}},]'; fs.writeFileSync(P('upload-log.json'), broken); calls.length = 0;
+    threw = ''; try { await run(['update', 'VID1', '--meta', P('new.json'), '--yes'], ctx({ [TOKEN]: SECRET })) } catch (e) { threw = e.message }
+    T(/broken/.test(threw) && fs.readFileSync(P('upload-log.json'), 'utf8') === broken && !calls.some(c => c.x.method === 'PUT'), 'a broken log stops the change and is never written over');
+    fs.writeFileSync(P('queue.json'), '{"n":1}'); r = await run(['queue', 'add', 'a.mp4', '--at', '2026-12-20T18:00Z'], ctx({}));
+    T(r.code === 1 && fs.readFileSync(P('queue.json'), 'utf8') === '{"n":1}', 'a queue that is not a list is left alone');
+    fs.writeFileSync(P('empty.mp4'), ''); calls.length = 0; r = await run(['youtube', P('empty.mp4'), '--meta', P('m.json'), '--yes'], ctx({ [TOKEN]: SECRET }));
+    T(r.code === 1 && !calls.length && /empty/.test(r.lines.at(-1)), 'an empty file is refused before any call');
+    T(dmDrafts([{ id: '1', name: "$'", text: 'guide' }], 'guide', 'Hi {name}, link')[0].draft === "Hi $', link" && commentsOf(null).length === 0, 'a name is text, never a replace pattern');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   console.log('upload self-test: ok');
 }
