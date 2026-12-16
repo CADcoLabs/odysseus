@@ -22,7 +22,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { consented } from './lora.mjs';
+import { answerOf, WRITE } from './lora.mjs'; // the one strict reader of rights.md, shared with the LoRA, face and voice gates
 
 // ---------- small helpers ----------
 export function csv(text) {
@@ -203,7 +203,8 @@ function scoreCmd(o) {
 // ---------- a real person's face or voice in an ad ----------
 function swap(o) {
   const project = o._[1], who = o.person; if (!project || !who || who === true) throw Error('node scripts/ads.mjs swap <project> --person "<their name>"');
-  if (!consented(project, who)) { console.error(`${who} has no yes on file. A real person's face or voice goes into an ad only with their written yes, for ads, for this client.\nAdd a row for ${who} under People and voices in ${path.join(project, 'rights.md')} (name | yes, by email, <date> | what it covers), then run this again.\nSwapping in a stranger's or a celebrity's face is never done.`); process.exit(2) }
+  const a = answerOf(project, who), why = { absent: 'has no row', no: 'has a row that says no, not yet, or a yes that has run out', none: 'has a row whose Consent cell is empty or unclear', invented: 'is marked as an invented person, not a real one' }[a.says];
+  if (a.says !== 'yes') { console.error(`${who} has no yes on file: ${who} ${why} under People and voices in ${path.join(project, 'rights.md')}. A real person's face or voice goes into an ad only with their written yes, for ads, for this client.\nWrite their Consent cell like this: ${WRITE}, then run this again.\nSwapping in a stranger's or a celebrity's face is never done.`); process.exit(2) }
   console.log(`${who}: yes on file in ${path.join(project, 'rights.md')}. Swap only what it covers; label the ad as AI where the platform asks (node scripts/rights.mjs --disclose --for <platform>).`);
 }
 
@@ -241,7 +242,11 @@ async function test() {
   T('bracket: a pair that flips with the order is a tie, the steady winner is first', () => s.table[0].e === 'Sold twice in a week' && s.table[0].p === 2 && s.ties === 1);
   const P = path.join(D, 'proj'); fs.mkdirSync(P); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: no yes on file, no face or voice', () => r.code === 2 && /no yes on file/.test(r.out));
   fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | pending | ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a pending yes is still a no', () => r.code === 2);
-  fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, 3 Dec | face and voice in Rossi Motors ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: with the yes on file it goes ahead, with the AI label reminder', () => r.code === 0 && /disclose/.test(r.out));
+  fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, 3 Dec | face and voice in Rossi Motors ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a date with no year is unclear, so no (the strict reader the LoRA and lipsync gates use)', () => r.code === 2 && /empty or unclear/.test(r.out));
+  fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, until 2025-06-01 | face and voice in Rossi Motors ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a yes that has run out is a no', () => r.code === 2 && /run out/.test(r.out));
+  fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, maybe for ads | face and voice in Rossi Motors ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a yes with a doubt in it is a no', () => r.code === 2);
+  fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, 2026-12-03 | face and voice in Rossi Motors ads |\n' + '| Dana Ruiz | withdrawn | all |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: a second row saying no wins over a yes', () => r.code === 2);
+  fs.writeFileSync(path.join(P, 'rights.md'), '## People and voices\n| Name | Consent | Covers |\n|---|---|---|\n| Dana Ruiz | yes, by email, 2026-12-03 | face and voice in Rossi Motors ads |\n'); r = ok(swap, P, '--person=Dana Ruiz'); T('swap: with the yes on file it goes ahead, with the AI label reminder', () => r.code === 0 && /disclose/.test(r.out));
   r = ok(swap, P, '--person=Dana'); T('swap: a part of the name is not the person', () => r.code === 2);
   fs.rmSync(D, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   console.log(bad ? `ads self-test: ${bad} failed` : 'ads self-test: ok'); process.exit(bad ? 1 : 0);

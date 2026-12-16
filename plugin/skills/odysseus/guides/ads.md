@@ -56,7 +56,7 @@ Every line goes through `humanize.mjs check`.
 
 ## A real face or voice, or a swapped product
 
-Swapping the person, outfit or product in an existing video while keeping its shots and timing: first `node scripts/ads.mjs swap <project> --person "<name>"`. It reads `rights.md` ("People and voices") through the same check as the LoRA trainer: a row whose name is exactly that person, a yes, and no word saying no ("pending" is a no). Without it, nothing is made. A stranger's or a famous person's face is never used. The ad is labelled as AI where the platform asks (`rights.mjs --disclose`). A swapped product must be the client's own, shown as it really is.
+Swapping the person, outfit or product in an existing video while keeping its shots and timing: first `node scripts/ads.mjs swap <project> --person "<name>"`. It reads `rights.md` ("People and voices") through the one strict reader the LoRA trainer, the face and voice gates and lipsync use (`readAnswer` in `lora.mjs`): a row whose name is exactly that person, a yes written like `yes, 2026-12-01`, and no row or word saying no. "Pending", "maybe", a date with no year and a yes that has run out are all a no. Without it, nothing is made. A stranger's or a famous person's face is never used. The ad is labelled as AI where the platform asks (`rights.mjs --disclose`). A swapped product must be the client's own, shown as it really is.
 
 ## Paid ads: read, plan, never run
 
