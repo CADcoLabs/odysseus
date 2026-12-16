@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Publishing checklists and a package check. See guides/publishing.md.
-//   node scripts/publish.mjs --plan [--for youtube,shorts,reels,tiktok,facebook]
+//   node scripts/publish.mjs --plan [--for youtube,shorts,reels,tiktok,facebook]   also douyin, xiaohongshu, bilibili, kuaishou, channels (WeChat)
 //   node scripts/publish.mjs --check package.txt [--for youtube]
 // package.txt holds TITLE:, DESCRIPTION:, CAPTION:, TAGS: and HASHTAGS: blocks; each runs until the next one.
 import './oops.js'; // plain-English errors
@@ -20,7 +20,19 @@ const P = {
   tiktok: { name: 'TikTok', shape: '9:16', caption: 4000, seen: 100, hash: [3, 5], hashMax: 8,
     steps: ['Final file 9:16, motion or a face in the first frame', 'Cover: a frame with text, or vertical.jpg from thumb.mjs, readable in the profile grid', 'Caption: a second hook first, then 3 to 5 exact hashtags', 'Search words said in the video and written in the caption', 'Burned-in captions inside the safe area', 'A sound: your own or a licensed one', 'Reply to comments with video replies'] },
   facebook: { name: 'Facebook Reels', shape: '9:16', caption: 2200, seen: 125, hash: [1, 3], hashMax: 5,
-    steps: ['Final file 9:16, works with the sound off', 'Big captions burned in', 'Cover from thumb.mjs', 'Caption: plain first line saying what it is and why to watch', '1 to 3 hashtags', 'Post natively (no other platform watermark)', 'Answer comments; share to a group where it really helps'] }
+    steps: ['Final file 9:16, works with the sound off', 'Big captions burned in', 'Cover from thumb.mjs', 'Caption: plain first line saying what it is and why to watch', '1 to 3 hashtags', 'Post natively (no other platform watermark)', 'Answer comments; share to a group where it really helps'] },
+  // China (limits change often: scripts/fresh.json says when they were checked). China's rules for labelling AI content (from 1 September 2025)
+  // need a visible AI label on AI-made pictures, voices and video, and each platform has a declaration to tick when posting.
+  douyin: { name: 'Douyin', shape: '9:16', title: 30, seen: 30, caption: 1000, hash: [3, 5], hashMax: 10,
+    steps: ['Final file 9:16, no watermark from another platform', 'Tick the "AI-generated" declaration; a visible AI label on the video when AI made it', 'Title (30 characters) with the topic first; cover chosen in the app', 'Description: a second hook, then 3 to 5 exact topic tags (#话题)', 'Location and music: your own sound or one from the Douyin library', 'Answer comments in the first hour'] },
+  xiaohongshu: { name: 'Xiaohongshu (RedNote)', shape: '3:4', title: 20, seen: 20, caption: 1000, hash: [3, 6], hashMax: 10,
+    steps: ['Video 3:4 or 9:16, or an image post (carousel.mjs --for xiaohongshu)', 'Tick the AI content declaration; label AI-made pictures and video', 'Title 20 characters at most: the search words first', 'Body: useful steps or facts first, then 3 to 6 exact tags', 'Cover: a clear picture with large title text', 'Answer comments and questions; save-worthy notes travel'] },
+  bilibili: { name: 'Bilibili', shape: '16:9', title: 80, seen: 40, desc: 2000, descSeen: 80, hash: [3, 10], hashMax: 10,
+    steps: ['Final file 16:9 (or vertical for its short feed), chapters planned', 'Declare AI-generated content in the upload form; a visible AI label where AI made it', 'Title 80 characters at most, the topic and the hook', 'Partition (分区) chosen to match the topic; up to 10 tags', 'Description with sources and chapters', 'Cover 16:9 checked small; pinned comment; answer danmaku questions'] },
+  kuaishou: { name: 'Kuaishou', shape: '9:16', caption: 500, seen: 50, hash: [2, 5], hashMax: 8,
+    steps: ['Final file 9:16, the topic in the first second', 'Tick the AI content declaration; a visible AI label when AI made it', 'Caption: a plain first line, then 2 to 5 topic tags', 'Cover chosen in the app', 'Answer comments in the first hour'] },
+  channels: { name: 'WeChat Channels', shape: '9:16', title: 16, seen: 16, caption: 1000, hash: [1, 3], hashMax: 5,
+    steps: ['Final file 9:16 or 16:9', 'Declare AI-generated content; a visible AI label when AI made it', 'Short title 6 to 16 characters', 'Description: what it is and why to watch, 1 to 3 topic tags', 'Share to your WeChat Moments and groups only where it helps'] }
 };
 const forList = (opt('for') && opt('for') !== true ? opt('for') : 'youtube,shorts,reels,tiktok,facebook').split(',').map(s => s.trim()).filter(Boolean);
 for (const k of forList) if (!P[k]) { console.error(`No platform "${k}". Use: ${Object.keys(P).join(', ')}`); process.exit(1); }
@@ -80,7 +92,7 @@ for (const k of plats) {
     else {
       if (c.length > p.caption) warn.push(`${n}: caption is ${c.length} characters; the limit is ${p.caption}.`);
       const first = c.split('\n')[0];
-      if (first.length > p.seen) warn.push(`${n}: the first line is ${first.length} characters; about ${p.seen} show before "more". Put the hook in them.`);
+      if (!(p.title && p.caption) && first.length > p.seen) warn.push(`${n}: the first line is ${first.length} characters; about ${p.seen} show before "more". Put the hook in them.`);
       if (/^#/.test(first)) warn.push(`${n}: the caption opens with hashtags. Open with a hook.`);
     }
   }

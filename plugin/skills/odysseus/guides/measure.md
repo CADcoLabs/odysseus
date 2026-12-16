@@ -13,7 +13,7 @@ node scripts/measure.mjs --project project-folder
 `examples/measure/` holds a made-up export, a retention line and a log to try the commands on.
 
 <!-- contents -->
-**Contents:** When to look · Which number points to which part · Compare with your own usual · Reading the retention line · One change at a time · The log · What numbers can't tell you · No slop in measuring · Check before the next video · Levels
+**Contents:** When to look · Which number points to which part · Compare with your own usual · When the channel turned · Reading the retention line · One change at a time · The log · What numbers can't tell you · No slop in measuring · Check before the next video · Levels
 <!-- /contents -->
 
 ## When to look
@@ -59,6 +59,10 @@ In YouTube Studio: Analytics, Advanced mode, choose the videos and the columns (
 It shows each video against your median, marks outliers (twice your usual or more), says per video which part was weaker or stronger than usual, and names one change for the next video, taken from what your weakest third have in common. With fewer than five videos it says the usual is rough.
 
 For what your outliers share, run `ideas.mjs --outliers` on the same list (`guides/idea.md`).
+
+## When the channel turned
+
+Export the channel's daily views (Studio > Analytics > Advanced mode > the channel's totals over time, Export, a CSV with a date and views per day) and run `node scripts/measure.mjs --turns daily.csv --videos table.csv`. Each week is compared with the four before it: 1.5x or more is a rise, two-thirds or less a fall. Next to each turn it lists the videos published in the 10 days before it. A rise with a video just before it points to that video's topic, packaging or format: make the next one like it. A turn with no video before it came from outside (a trend, a search, a share, a feed change), so look there before changing anything. It needs at least five weeks of days.
 
 ## Reading the retention line
 

@@ -1,8 +1,24 @@
 # Changelog
 
-## UNRELEASED-SHIP-GATE
+## 3.120.0
 
 - **Checks that pass the first time.** A retrospective of the reds that cost CI rounds is in LESSONS.md, each with what now catches it before the push. `tools/portable.mjs` (run by every `ready.mjs`) finds platform traps in seconds: optional ffmpeg filters used without asking, ffmpeg probed directly, paths from another computer split on one separator, Windows-only commands, and CRLF in committed files. `ODYSSEUS_FFMPEG=mac` makes ffmpeg answer like Homebrew's (no drawtext, libass or zscale), through one shared `ffmpegHas()`; `ready.mjs --full` runs those self-tests again that way, and in CI one Linux job runs the whole harness that way, so the Mac road is checked even when no Mac runner is free. A Mac job cancelled alone is rerun once (`rerun-mac.yml`), and the offline second pass runs on one Linux job, not two. The harness retries a failed test once: passing the second time is FLAKY and still red unless `tools/flaky.json` lists it with a reason and an expiry; a test killed by the time limit says TIMEOUT and how long (limit 15 min, `HARNESS_TIMEOUT`). Browser calls have a time limit and Chrome no longer throttles hidden pages, which is what hung the ocean self-test. `ready.mjs --changed` runs only the self-tests of the changed scripts, also in Mac mode, for fast rounds. `export --subs` and `drawon` text now refuse plainly when ffmpeg lacks libass or drawtext. CLAUDE.md rule 3 has the routine.
+## 3.119.0
+
+- **Grow the channel, the whole road after posting** (the grow theme: all 101 finds built, plus 2 moved from lipsync). Every tool is free and works without a key; paid engines are opt-in plug-ins that show their price first, and nothing posts, sends or signs in.
+- **Is anyone looking?** `demand.mjs`: YouTube search completions and Wikipedia readers against a year ago say ASKED, NICHE or QUIET, rising or falling, and the busiest recent day (guides/idea.md, Demand).
+- **Listen** (`listen.mjs`, `guides/listen.md`): search a topic across Reddit, Hacker News, YouTube (through scroll.mjs), Bluesky and Bilibili; what is rising today across Wikipedia, Google Trends and Hacker News; new repos on a topic; mentions of the maker's name; imports from Douyin, Xiaohongshu, Bilibili and Telegram exports into the niche CSV.
+- **Carousels and image posts** (`carousel.mjs`, `guides/carousel.md`): slides from a script or cut from the finished video at each platform's size and count, CJK wrapping, long stitched images, a year-in-review set, a size check.
+- **Your own numbers** (`stats.mjs`, `guides/stats.md`): private YouTube Analytics, Instagram insights and GA4 into the measure CSV, every missing number said so; public counts for any channel; CSV cells never run as spreadsheet formulas.
+- **Guarded uploads** (`upload.mjs`): a private YouTube draft only after a bare --yes, never public, unlisted only with --unlisted; metadata updates show a diff and keep an undo log that is never written over; a posting queue that reminds and never posts; DM replies drafted to a file, never sent. Reviewed three times.
+- **One video, many places** (`repurpose.mjs`, `geo.mjs`, `guides/repurpose.md`): a sourced blog post with FAQ and VideoObject data, a newsletter issue, a Telegram post, web keyword research; an AI-search audit of a site with a score, an llms.txt draft, and a check of whether AI answers mention the maker.
+- **A research wiki with sources** (`wiki.mjs`, `guides/wiki.md`): gather free sources and papers (OpenAlex, CrossRef), add pages, PDFs and books, ask questions answered with the exact passage and its page, verse or section, see when a page changed, import Zotero.
+- **Papers checked** (`sources.mjs`): a DOI that does not exist is refused, a real one shows its title and year beside the claim; --papers searches "Author, Title, Year" cells (guides/research.md, Papers).
+- **When the channel turned** (`measure.mjs --turns`): the weeks views rose or fell against the four before, with the videos published just before each turn.
+- **Chinese platforms** (`publish.mjs`): Douyin, Xiaohongshu, Bilibili, Kuaishou and WeChat Channels checklists, limits and the AI declaration on every one.
+- **Channel branding** (`channelkit.mjs`, `guides/channelkit.md`): name ideas, a code-drawn brand mark or your own logo (traced to SVG with potrace when present), fanned out to every platform's avatar and banner size inside the safe areas, with a contact sheet and a check. Handles are never checked or claimed online.
+- **Upkeep of the skill itself** (`upkeep.mjs`, `guides/upkeep.md`): lint for dead links and contradictions, context cost of installed skills, leaked secrets masked, a prompt-injection regression set, a planted-fault benchmark, big CSV queries, cited GitHub code search, a release dry run.
+- **Extras** (`guides/extras.md`): GPS tracks to route films (`gpx.mjs`), seamless planet textures (`planettex.mjs`), a layered mascot with its sheet (`mascot.mjs`), a stills index by prompt (`stills.mjs`), metadata scrub that keeps AI labels (`scrub.mjs`), frame-cited answers checked against the video (`framecite.mjs`).
 
 ## 3.118.0
 
