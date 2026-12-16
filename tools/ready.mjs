@@ -2,7 +2,7 @@
 // node tools/ready.mjs --hook    the same, then refuse (exit 1) if a rebuilt file differs from what is committed (the pre-push hook)
 // node tools/ready.mjs --changed self-tests of the scripts this branch changed, also in Mac mode: fast rounds while fixing
 // node tools/ready.mjs --full    also run the harness test, as the pull request checks do, and every self-test that uses an
-//                                optional ffmpeg filter again in Mac mode (ODYSSEUS_FFMPEG=mac: no drawtext, libass or zscale)
+//                                optional ffmpeg filter again in Mac mode (ODYSSEUS_FFMPEG_AS=mac: no drawtext, libass or zscale)
 // Every run checks for platform traps first (tools/portable.mjs): the reds only CI used to find. LESSONS.md has why.
 // One command so a branch never reaches main with stale generated files: that was most of the red checks in December 2026.
 import { spawnSync } from 'node:child_process';
@@ -27,7 +27,7 @@ run('Checking for platform traps (Linux, Mac, Windows)', process.execPath, ['too
 // the self-tests worth a second run in Mac mode: scripts that ask for an optional ffmpeg filter
 const SCRIPTS = 'plugin/skills/odysseus/scripts', selfTested = f => { try { return /=== 'test'|case 'test'/.test(fs.readFileSync(path.join(root, f), 'utf8')) } catch { return false } };
 const usesOptional = f => { try { return /from '\.\/drawtext\.mjs'/.test(fs.readFileSync(path.join(root, f), 'utf8')) } catch { return false } };
-const selfTest = (f, mac) => { process.stdout.write(`  ${path.basename(f)} self-test${mac ? ' (Mac mode)' : ''}... `); const r = spawnSync(process.execPath, [f, 'test'], { cwd: root, encoding: 'utf8', timeout: 900000, env: { ...process.env, ...(mac ? { ODYSSEUS_FFMPEG: 'mac' } : {}) } }); if (r.status !== 0) { console.log('FAILED\n' + ((r.stdout || '') + (r.stderr || '')).slice(-1500)); process.exit(1); } console.log('ok'); };
+const selfTest = (f, mac) => { process.stdout.write(`  ${path.basename(f)} self-test${mac ? ' (Mac mode)' : ''}... `); const r = spawnSync(process.execPath, [f, 'test'], { cwd: root, encoding: 'utf8', timeout: 900000, env: { ...process.env, ...(mac ? { ODYSSEUS_FFMPEG_AS: 'mac' } : {}) } }); if (r.status !== 0) { console.log('FAILED\n' + ((r.stdout || '') + (r.stderr || '')).slice(-1500)); process.exit(1); } console.log('ok'); };
 if (changedOnly) {
   const base = spawnSync('git', ['merge-base', 'HEAD', 'origin/main'], { cwd: root, encoding: 'utf8' }).stdout.trim();
   const names = [...new Set([...spawnSync('git', ['diff', '--name-only', base], { cwd: root, encoding: 'utf8' }).stdout.split('\n'), ...spawnSync('git', ['ls-files', '--others', '--exclude-standard', SCRIPTS], { cwd: root, encoding: 'utf8' }).stdout.split('\n')])].filter(f => f.startsWith(SCRIPTS + '/') && /\.mjs$/.test(f) && fs.existsSync(path.join(root, f)));

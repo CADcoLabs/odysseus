@@ -2,7 +2,7 @@ name: Rerun a Mac job left without a runner
 # The Mac job is sometimes cancelled before it starts because no Mac machine is free. That shows as a red X
 # and was chased as a failure (LESSONS.md). When a Check run ends with only its Mac job cancelled and every
 # other job green, run that job once more. A run cancelled by a newer push (every job cancelled) is left alone,
-# and a second cancellation is left for a person: the Mac road is also checked on Linux (ODYSSEUS_FFMPEG=mac).
+# and a second cancellation is left for a person: the Mac road is also checked on Linux (ODYSSEUS_FFMPEG_AS=mac).
 on:
   workflow_run:
     workflows: [Check]

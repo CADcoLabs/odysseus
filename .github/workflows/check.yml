@@ -69,7 +69,7 @@ jobs:
         env:
           # one Linux job runs as Homebrew's ffmpeg would (no drawtext, libass or zscale), so the Mac road is
           # checked even when no Mac runner is free (LESSONS.md)
-          ODYSSEUS_FFMPEG: ${{ matrix.ffmpeg }}
+          ODYSSEUS_FFMPEG_AS: ${{ matrix.ffmpeg }}
       - name: Again as root with the network off, like a locked sandbox
         if: runner.os == 'Linux' && matrix.ffmpeg != 'mac'
         run: sudo unshare -n sh -c 'ip link set lo up && env "PATH=$0" node tools/harness-test.mjs' "$PATH"

@@ -1,12 +1,12 @@
 // Optional ffmpeg filters: drawtext (freetype), subtitles and ass (libass), zscale (zimg). Some builds leave them out
 // (Homebrew's on a Mac has none of them), so every script asks here before it uses one, and has a way without it.
-// ODYSSEUS_FFMPEG=mac makes this ffmpeg answer like Homebrew's, so a Windows or Linux machine can test the Mac road
+// ODYSSEUS_FFMPEG_AS=mac makes this ffmpeg answer like Homebrew's, so a Windows or Linux machine can test the Mac road
 // before a push (tools/ready.mjs --full does); ODYSSEUS_NO_DRAWTEXT=1 turns off drawtext alone.
 import { spawnSync } from 'node:child_process';
 let list;
 const MAC_LEAVES_OUT = ['drawtext', 'subtitles', 'ass', 'zscale'];
 export const ffmpegHas = name => {
-  if (process.env.ODYSSEUS_FFMPEG === 'mac' && MAC_LEAVES_OUT.includes(name)) return false;
+  if (process.env.ODYSSEUS_FFMPEG_AS === 'mac' && MAC_LEAVES_OUT.includes(name)) return false;
   if (name === 'drawtext' && process.env.ODYSSEUS_NO_DRAWTEXT === '1') return false;
   if (list === undefined) list = String(spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8' }).stdout || '');
   return new RegExp(`\\b${name}\\b`).test(list);

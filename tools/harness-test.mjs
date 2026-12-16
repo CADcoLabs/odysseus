@@ -4,8 +4,8 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'any harness ')), skill = pat
 fs.cpSync(new URL('../plugin/skills/odysseus', import.meta.url), skill, { recursive: true });
 process.env.ODYSSEUS_BRAIN = path.join(root, 'brain'); // a throwaway brain: the harness never writes to the maker's own
 let bad = 0;
-const { ffmpegHas } = await import(new URL('../plugin/skills/odysseus/scripts/drawtext.mjs', import.meta.url).href); // ODYSSEUS_FFMPEG=mac: answer like Homebrew's ffmpeg
-if (process.env.ODYSSEUS_FFMPEG === 'mac') console.log('Mac mode: ffmpeg answers as Homebrew\'s does (no drawtext, libass or zscale)');
+const { ffmpegHas } = await import(new URL('../plugin/skills/odysseus/scripts/drawtext.mjs', import.meta.url).href); // ODYSSEUS_FFMPEG_AS=mac: answer like Homebrew's ffmpeg
+if (process.env.ODYSSEUS_FFMPEG_AS === 'mac') console.log('Mac mode: ffmpeg answers as Homebrew\'s does (no drawtext, libass or zscale)');
 // No "known flakes" (LESSONS.md): a test that fails is run once more. Passing the second time is FLAKY, which still fails the
 // run unless tools/flaky.json lists it with a reason and an expiry (at most 7 days), so a red line is never left to be ignored.
 // A test killed by the time limit says TIMEOUT and how long, never a bare FAIL. HARNESS_TIMEOUT (seconds) raises the limit.

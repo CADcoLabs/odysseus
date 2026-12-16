@@ -16,7 +16,7 @@ export const RULES = [
     file: t => /drawtext=|[\s,;'"`\]]subtitles=|[\s,;'"`\]]ass=|zscale=/.test(t) && !/ffmpegHas\(|hasDrawtext\(|\blabel\(|hasZscale\(/.test(t),
     line: l => /drawtext=|subtitles=|[\s,;'"`\]]ass=|zscale=/.test(l),
     fix: "ask first with ffmpegHas('drawtext' | 'subtitles' | 'zscale') from ./drawtext.mjs, and have a way without it (or a plain refusal)" },
-  { id: 'filter-probe', lesson: 'a script that reads ffmpeg -filters itself cannot be tested in Mac mode (ODYSSEUS_FFMPEG=mac)',
+  { id: 'filter-probe', lesson: 'a script that reads ffmpeg -filters itself cannot be tested in Mac mode (ODYSSEUS_FFMPEG_AS=mac)',
     file: (t, f) => !/drawtext\.mjs$/.test(f), line: l => /['"]-filters['"]/.test(l),
     fix: "use ffmpegHas('<filter>') from ./drawtext.mjs" },
   { id: 'one-separator', lesson: 'a path written on Windows (C:\\Users\\...) split on "/" keeps the whole path on Linux and the Mac: wiki failed only on Ubuntu',
