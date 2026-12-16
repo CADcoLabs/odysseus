@@ -33,6 +33,8 @@ Log money with any result: `--spent` and `--earned` are totals so far. Something
 - **Stage 13 (package):** the cover, the headline, the button text, and every size the platform needs (9:16, 1:1, 16:9).
 - **Stage 14 (publish):** the maker launches it in their ad account; nothing is posted or paid for by the agent. Log `--spent` and `--earned` at each check-in.
 
+- **A client's ads end to end** (their brand off their site, one ad per car in stock, variants, competitor research, the paid side read and planned): `guides/ads.md`.
+
 ### Brief, board and variants
 
 From scenario-labs/skills (MIT).
