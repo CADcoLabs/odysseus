@@ -11,7 +11,7 @@ node scripts/ideas.mjs --score ideas.txt --for shorts    # rank your list: clear
 ```
 
 <!-- contents -->
-**Contents:** What a good idea is · Where ideas come from · Outliers · Proven formats · Niche teardown: from what is blowing up to the maker's scripts · Their own words · Angles: many ways into one topic · Options that are really different · Sharpen the idea · Test before you make · Scoring a list · Series · Short-form ideas · No slop in ideas · Check before you move on · Levels
+**Contents:** What a good idea is · Where ideas come from · Demand · Outliers · Proven formats · Niche teardown: from what is blowing up to the maker's scripts · Their own words · Angles: many ways into one topic · Options that are really different · Sharpen the idea · Test before you make · Scoring a list · Series · Short-form ideas · No slop in ideas · Check before you move on · Levels
 <!-- /contents -->
 
 ## What a good idea is
@@ -39,6 +39,15 @@ Then test it with five questions. A strong idea gets a clear yes to all five.
 5. **Old ideas, new angle.** A topic that worked ten years ago, told with a new picture, a new test or new facts.
 6. **Things in the news, explained.** The question behind the headline ("why does this keep happening?"), not the headline itself.
 7. **Your life and work.** Your job, your town, your hobby: the details insiders know and outsiders don't.
+
+## Demand
+
+Before scoring a list, ask whether anyone is looking. `node scripts/demand.mjs "the odyssey" "ramayana"` (or `--file ideas.txt`) is free and needs no key:
+
+- **Searched**: what YouTube's search box completes the topic to. These are the words people type, so they are the title's words. ASKED means six or more completions keep the topic's words, NICHE two to five, QUIET none.
+- **Interest**: the topic's Wikipedia article, its readers a day over the last 30 days against the same days a year before (rising, steady, falling), and its busiest day in the last 90. A busy day 3x or more a normal one points to a film, an anniversary or a news story: ride it.
+
+It says where each number came from and never guesses one. For volume and competition numbers, vidIQ's keyword research is the paid next step (ask before spending its credits). What is rising today across platforms: `node scripts/listen.mjs rising` (guides/listen.md).
 
 ## Outliers
 
