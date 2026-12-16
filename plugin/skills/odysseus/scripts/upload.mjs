@@ -85,16 +85,22 @@ async function youtubeUpload(ctx, file, o) {
   const init = await call(ctx, `${UP}/videos?uploadType=resumable&part=snippet,status`, { method: 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-length': String(size), 'x-upload-content-type': 'video/*' }, body: JSON.stringify(body) }, token);
   const loc = init.headers.get('location');
   if (!loc) throw new Error('YouTube gave no upload address; try again later');
-  const fd = fs.openSync(file, 'r'); let off = 0, res;
+  const fd = fs.openSync(file, 'r'); let off = 0, res, partial = 0;
   try {
     while (off < size) {
       const n = Math.min(CHUNK, size - off), buf = Buffer.alloc(n); fs.readSync(fd, buf, 0, n, off);
       res = await call(ctx, loc, { method: 'PUT', headers: { 'content-length': String(n), 'content-range': `bytes ${off}-${off + n - 1}/${size}` }, body: buf }, token);
+      if (res.status === 308) { // not finished: the Range header says how much arrived (none: start again)
+        const rg = res.headers.get('range'), next = rg ? +rg.split('-')[1] + 1 : 0;
+        if (++partial > Math.ceil(size / CHUNK) + 5) throw new Error('the upload stopped moving forward; nothing was published, try again later');
+        off = next; if (off >= size) off = size - 1; // all bytes there but not confirmed: send the last byte again
+        continue;
+      }
       off += n;
-      if (res.status === 308) { const rg = res.headers.get('range'); if (rg) off = +rg.split('-')[1] + 1; }
     }
   } finally { fs.closeSync(fd); }
   const v = await res.json();
+  if (!res.ok || !v?.id) throw new Error('the upload did not finish (YouTube gave no video id); check YouTube Studio before trying again');
   say(ctx, `Uploaded: https://youtu.be/${v.id} as ${v.status?.privacyStatus || pv.privacy}. Open YouTube Studio to check it and press publish when ready.`);
   if (v.status?.privacyStatus && v.status.privacyStatus !== pv.privacy) say(ctx, `Warning: YouTube shows it as ${v.status.privacyStatus}, not ${pv.privacy}. Check it in Studio now.`);
   let thumbOk = false;
@@ -118,7 +124,7 @@ export function diff(before, after) {
 async function update(ctx, id, o) {
   if (!id) return say(ctx, 'Say which video: node scripts/upload.mjs update <videoId> --meta m.json'), 1;
   if (!o.meta || !fs.existsSync(o.meta)) return say(ctx, 'Need --meta <file.json> with the new title, description or tags.'), 1;
-  const j = JSON.parse(fs.readFileSync(o.meta, 'utf8')), y = j.youtube || j, m = readMeta(o.meta);
+  const j = JSON.parse(fs.readFileSync(o.meta, 'utf8')), y = j.youtube || j.package?.youtube || j, m = readMeta(o.meta);
   const after = { title: y.title, description: y.description, tags: y.tags === undefined ? undefined : m.tags };
   const token = ctx.env[TOKEN];
   let snip = null;
@@ -170,7 +176,16 @@ export function dmDrafts(comments, keyword, reply) {
 export async function run(args, ctx) {
   ctx.lines = [];
   const o = {}, pos = [];
-  for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) o[args[i].slice(2)] = args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[++i]; else pos.push(args[i]);
+  const BOOL = ['yes', 'unlisted', 'public'];
+  for (let i = 0; i < args.length; i++) {
+    if (!args[i].startsWith('--')) { pos.push(args[i]); continue }
+    const k = args[i].slice(2);
+    if (BOOL.includes(k)) { // switches never take a value: "--yes false" must not count as a yes
+      if (/^(true|false|yes|no|y|n|0|1|on|off)$/i.test(args[i + 1] || '')) { say(ctx, `--${k} takes no value ("--${k} ${args[i + 1]}"). Leave the switch out for no. Nothing was done.`); return { code: 1, lines: ctx.lines } }
+      o[k] = true; continue;
+    }
+    o[k] = args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[++i];
+  }
   const [cmd, a1, a2] = pos;
   let code = 1;
   if (cmd === 'youtube') code = await youtubeUpload(ctx, a1, o);
@@ -246,6 +261,15 @@ async function selfTest() {
     calls.length = 0;
     r = await run(['dm-drafts', P('c.json'), '--keyword', 'guide', '--reply', 'Hi {name}'], ctx({ [TOKEN]: SECRET }));
     T(r.code === 0 && !calls.length && JSON.parse(fs.readFileSync(P('dm-drafts.json'), 'utf8'))[0].draft === 'Hi zed', 'dm-drafts writes a file and sends nothing');
+    for (const w of ['false', 'no', '0']) { calls.length = 0; r = await run(['youtube', P('v.mp4'), '--meta', P('m.json'), '--yes', w], ctx({ [TOKEN]: SECRET })); T(r.code === 1 && !calls.length, `"--yes ${w}" is not a yes`) }
+    calls.length = 0; r = await run(['youtube', P('v.mp4'), '--meta', P('unl.json'), '--unlisted', 'no', '--yes'], ctx({ [TOKEN]: SECRET }));
+    T(r.code === 1 && !calls.length, '"--unlisted no" is refused, not read as unlisted');
+    const stuck = async (u, x) => ({ ok: x.method !== 'PUT', status: x.method === 'PUT' ? 308 : 200, headers: { get: k => k === 'location' ? 'https://upload.example/s' : null }, json: async () => ({}) });
+    let threw = ''; try { await run(['youtube', P('v.mp4'), '--meta', P('m.json'), '--yes'], { env: { [TOKEN]: SECRET }, fetch: stuck, cwd: dir }) } catch (e) { threw = e.message }
+    T(/stopped moving forward|did not finish/.test(threw) && !fs.readFileSync(P('upload-log.json'), 'utf8').includes('undefined'), 'an upload that never finishes is an error, never "uploaded"');
+    fs.writeFileSync(P('pk.json'), JSON.stringify({ package: { youtube: { title: 'From the package' } } }));
+    r = await run(['update', 'VID1', '--meta', P('pk.json')], ctx({ [TOKEN]: SECRET }));
+    T(r.lines.some(l => l.includes('+ From the package')), 'update reads a package.json meta like upload does: ' + r.lines.join(' / '));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   console.log('upload self-test: ok');
 }

@@ -84,8 +84,9 @@ export function parseFacts(raw) {
 
 // numbers said in the script that no sourced claim carries
 export function uncheckedNumbers(beats, facts) {
-  const known = facts.sourced.map(f => f.claim).join(' ');
-  return beats.flatMap(b => sentences(b.text)).filter(s => (s.match(/\d[\d,.]*/g) || []).some(n => !known.includes(n.replace(/[.,]$/, ''))));
+  const norm = n => n.replace(/[.,]+$/, '').replace(/,/g, ''); // whole numbers only: "20" is not inside "2014"
+  const known = new Set(facts.sourced.flatMap(f => (f.claim.match(/\d[\d,.]*/g) || []).map(norm)));
+  return beats.flatMap(b => sentences(b.text)).filter(s => (s.match(/\d[\d,.]*/g) || []).some(n => !known.has(norm(n))));
 }
 
 const ytId = u => { const m = String(u || '').match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : null; };

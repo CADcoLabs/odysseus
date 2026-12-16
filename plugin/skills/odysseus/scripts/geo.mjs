@@ -198,6 +198,7 @@ async function runAsk(a, o) {
   const cost = plan.reduce((s, p) => s + p.usd, 0);
   log.push(`Paid check: ${plan.map(p => `${p.engine} ${p.calls} calls (key from ${p.varName})`).join(', ')}, about $${cost.toFixed(2)} in all. Only the 10 questions are sent.`);
   if (!o.yes) { log.push('Dry run: nothing was asked. Add --yes to ask and pay.'); return { mode: 'dry run', calls: 0, log: log.join('\n') }; }
+  if (o.print !== false) console.log(log.splice(0).join('\n')); // the price shows before any paid call goes out
   const res = []; let calls = 0;
   for (const p of plan) for (let i = 0; i < qs.length; i++) { try { res.push({ prompt: qs[i], engine: p.engine, text: await askPaid(p.engine, qs[i], o.env) }); calls++; } catch (e) { log.push(String(e.message || e).slice(0, 80)); break; } }
   const md = qs.flatMap((q2, i) => [`## Prompt ${i + 1}: ${q2}`, '', ...res.filter(r => r.prompt === q2).flatMap(r => [`### ${r.engine}`, '', r.text, ''])]).join('\n');

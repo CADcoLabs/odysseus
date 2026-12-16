@@ -14,7 +14,7 @@ import './oops.js'; // plain-English errors
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 class Use extends Error {}
 const W = 200, H = 240;
@@ -134,7 +134,7 @@ if (process.argv[1] && ((a, b) => { try { return fs.realpathSync(path.resolve(a)
         try { fs.unlinkSync(png); } catch {}
         let r = spawnSync('ffmpeg', ['-y', '-v', 'error', '-i', out, png], { encoding: 'utf8', windowsHide: true });
         if (r.status !== 0) for (const b of [process.env.ODYSSEUS_BROWSER, 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'google-chrome', 'chromium'].filter(Boolean)) {
-          if (b.includes('/') && !fs.existsSync(b)) continue; r = spawnSync(b, ['--headless=new', '--disable-gpu', `--screenshot=${png}`, `--window-size=${size.join(',')}`, 'file:///' + path.resolve(out).replace(/\\/g, '/')], { encoding: 'utf8', windowsHide: true, timeout: 60000 }); if (fs.existsSync(png)) break; }
+          if (b.includes('/') && !fs.existsSync(b)) continue; r = spawnSync(b, ['--headless=new', '--disable-gpu', `--screenshot=${png}`, `--window-size=${size.join(',')}`, pathToFileURL(path.resolve(out)).href], { encoding: 'utf8', windowsHide: true, timeout: 60000 }); if (fs.existsSync(png)) break; }
         console.log(fs.existsSync(png) ? `Wrote ${png}` : 'No PNG: neither ffmpeg nor a browser could draw the SVG. Open the SVG in a browser and save it; the SVG is the master.'); }
     } else { console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').filter(l => /^\/\/ {2,}/.test(l)).map(l => l.slice(3)).join('\n')); process.exit(1); }
   } catch (e) { if (e instanceof Use) { console.error(e.message); process.exit(1); } throw e; }

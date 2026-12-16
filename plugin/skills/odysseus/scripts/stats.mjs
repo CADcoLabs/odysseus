@@ -155,6 +155,7 @@ export async function run(args, ctx) {
   const o = {}, pos = [];
   for (let i = 0; i < args.length; i++) if (args[i].startsWith('--')) o[args[i].slice(2)] = args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[++i]; else pos.push(args[i]);
   const cmd = pos[0], lines = [];
+  for (const k of ['days', 'sources', 'max']) if (o[k] !== undefined && !/^[1-9]\d{0,4}$/.test(String(o[k]))) return { code: 1, lines: [`--${k} takes a whole number, for example --${k} ${k === 'days' ? 28 : 10}.`] };
   const res = cmd === 'youtube' ? await youtube(ctx, o) : cmd === 'public' ? await publicStats(ctx, pos[1], o) : cmd === 'instagram' ? await instagram(ctx, o) : cmd === 'ga4' ? await ga4(ctx, o)
     : { err: 'node scripts/stats.mjs youtube|public <@handle>|instagram|ga4 --property <id> [--csv out.csv]   (guides/stats.md)' };
   if (res.err) return { code: 1, lines: [res.err] };

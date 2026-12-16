@@ -92,7 +92,7 @@ for (const k of plats) {
     else {
       if (c.length > p.caption) warn.push(`${n}: caption is ${c.length} characters; the limit is ${p.caption}.`);
       const first = c.split('\n')[0];
-      if (first.length > p.seen) warn.push(`${n}: the first line is ${first.length} characters; about ${p.seen} show before "more". Put the hook in them.`);
+      if (!(p.title && p.caption) && first.length > p.seen) warn.push(`${n}: the first line is ${first.length} characters; about ${p.seen} show before "more". Put the hook in them.`);
       if (/^#/.test(first)) warn.push(`${n}: the caption opens with hashtags. Open with a hook.`);
     }
   }

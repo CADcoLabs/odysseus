@@ -109,7 +109,7 @@ export function mask(v, kind = '') {
   if (/email/.test(kind)) { const [u, d = ''] = v.split('@'), dot = d.lastIndexOf('.'); return u[0] + '***@' + d[0] + '***' + (dot > 0 ? d.slice(dot) : '') }
   if (/phone/.test(kind)) return '***' + v.replace(/\D/g, '').slice(-2);
   if (/home folder/.test(kind)) return v.replace(/(Users|home)([\\/])[^\\/]+/, '$1$2***');
-  return v.length <= 10 ? v[0] + '***' : v.slice(0, 4) + '***' + v.slice(-2);
+  return v[0] + '*** (' + v.length + ' characters)'; // never enough of a secret to guess it
 }
 export function findLeaks(line) {
   const out = [];

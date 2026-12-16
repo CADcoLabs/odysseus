@@ -30,10 +30,13 @@ export const KINDS = [
   ['software', /encoder|software|handler|vendor|writing_library|creation_tool|com\.apple\.quicktime\.software/i],
   ['date', /creation_time|date/i],
 ];
-// sort one tag; an AI label wins on its value too, so "comment: Made with AI" is kept
+// sort one tag by its name; a free-text tag (comment, description) that says AI is kept as a label, but a place,
+// device or account tag is never kept for its value ("artist: AI Studio Jane Doe" still names a person)
 export function classify(key, value = '') {
-  if (KINDS[0][1].test(key) || KINDS[0][1].test(String(value))) return 'ai';
-  for (const [k, re] of KINDS.slice(1)) if (re.test(key)) return k;
+  if (KINDS[0][1].test(key)) return 'ai';
+  for (const [k, re] of KINDS.slice(1, 4)) if (re.test(key)) return k;
+  if (KINDS[0][1].test(String(value))) return 'ai';
+  for (const [k, re] of KINDS.slice(4)) if (re.test(key)) return k;
   return 'other';
 }
 export function tagsOf(probe) {
