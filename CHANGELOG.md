@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.117.0
+
+- **Openverse sounds** (`stock.mjs`, source `openverse`; `sounddesign.mjs find`): millions of openly licensed sounds searched free, a preview saved and the licence and credit line written to the rights file. A whip, spiral, grid, glitch, film burn, light leak, page turn, cursor or zoom-through transition gets a sound cue of its own, a little before the cut; a cue already bound to the maker's library keeps its file (`guides/editing.md`).
+- **Movement rules for every action** (`guides/motion-cycles.md`, `cycles.mjs`): walk, run, jump, fall, fight, climb, talk and the rest, with frame counts, the poses that sell each one and a check.
+- **Style nicknames** (`names.json`): the names people use for a look ("german expressionism", "gothic toon", "surreal spooky") find the right style.
+- **Particles in code films** (`vendor/proton`, MIT): sparks, smoke, fire, snow and confetti that give the same frame for the same t, played in order or after a cold seek (`guides/code-film.md`, "Particles").
+- **Character sheets** (`cast.mjs`, `guides/characters.md`): three panels (close-up, front, back) on flat mid-grey, a face sheet for main characters, expressions only when needed, place sheets for locations (`L<n>`), and a sheet drawn on white refused.
+- **Camera fields in every picture prompt** (`plan.js` `cameraLine`, `find.mjs`): lens, light, film stock, digital or film and the aspect ratio, fitted to the style (a photo, a render or a drawn medium). `make.mjs --lint --still` refuses a still prompt without them.
+- **Set a code project up once** (`guides/code-film.md`; `advise.mjs`): Anthropic's read-only claude-code-setup plugin (Apache-2.0) suggests the hooks, skills, MCP servers, subagents and commands for a new code film, game or site; the maker picks, nothing changes without a yes.
+- **From four code-film studios** (`guides/code-film.md`, all MIT): every-frame-is-code's `studio.js` bundled (blur by speed that never crosses a cut, a drawn chart checked against its numbers); scenes where only the camera moves, per-scene loudness and a moving opening (cinecode); one voice take per section split at the pauses and a narration lint (cinematic-skill); one render at a time, cut hand-offs written before agents start, handles and shot-relative cues, and a stills exposure check (escapement).
+- **Fix: `render.mjs --parts` no longer stitches stale pieces.** The parts folder is stamped with the page, the files beside it and the settings; when any changes, old pieces move to `old-<stamp>/` and are made again (idea from cinecode).
+
 ## 3.116.0
 
 - **Fix raw footage in one call.** New `clipfix.mjs`: `steady` (hand shake), `deinterlace`, `denoise`, `straighten --deg` (zoomed to hide the corners), `bars` (finds and crops black bars), `blur --box x,y,w,h --from --to` (a face or plate for a span), `proxy` (never larger than the source) and `reverse`. Each writes a new file and leaves the source alone. Routed by `ways.mjs --ask` ("stabilise my shaky footage", "blur out the number plate"); guide section "Fix raw footage" in `guides/tools/ffmpeg.md`. Only the jobs kajisho5/ffmpeg-skill (MIT, ideas only) had that Odysseus did not; its cuts, joins, captions, loudness, sync and exports were already covered.

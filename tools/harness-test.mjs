@@ -1079,7 +1079,27 @@ spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', \`aevalsrc=\${e}:
   T('stock: the pick is logged beside its script line', () => /The harbour wakes before the town does\./.test(fs.readFileSync(path.join(pj, 'stock', 'picks.md'), 'utf8')));
   const t2 = st('take', pj, '2');
   T('stock: taking a non-commercial pick for a money-making film is refused', () => t2.code === 2 && /NC|non-commercial/i.test(t2.out));
+  // Openverse: sounds with their licences, found for each sound cue and bound with them
+  const boom = path.join(fx, 'boom.wav'); spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=mono:d=0.3', '-f', 'lavfi', '-i', 'sine=f=90:d=0.5', '-filter_complex', '[0][1]concat=n=2:v=0:a=1', boom]);
+  const bu = 'file:///' + boom.replace(/\\/g, '/');
+  fs.writeFileSync(path.join(fx, 'openverse.json'), JSON.stringify({ results: [
+    { title: 'Door slam loud', creator: 'nc_person', license: 'by-nc', license_version: '3.0', foreign_landing_url: 'https://freesound.org/s/1', url: bu, duration: 900, provider: 'freesound' },
+    { title: 'Door slam heavy', creator: 'cc_person', license: 'cc0', license_version: '1.0', foreign_landing_url: 'https://freesound.org/s/2', url: bu, duration: 800, provider: 'freesound' }] }));
+  const ov = st('search', 'door slam', '--kind', 'audio', '--money', 'yes');
+  T('stock: a sound search goes to Openverse and shows licence, length and where it came from', () => ov.code === 0 && /Door slam heavy \(Openverse, freesound, 0\.8 s\)/.test(ov.out) && /CC0/.test(ov.out) && /CC BY-NC 3\.0[^\n]*\n[^\n]*STOP/.test(ov.out) && !/Harbour/.test(ov.out));
+  fs.writeFileSync(path.join(pj, 'spots.json'), JSON.stringify({ spots: [{ t: 1, kind: 'impact', name: 'door slam' }, { t: 3, kind: 'silence', name: 'hold' }] }));
+  const sd = (...a) => { const q = spawnSync(process.execPath, [S('sounddesign.mjs'), ...a], { encoding: 'utf8', env, cwd: root }); return { code: q.status, out: q.stdout + q.stderr } };
+  const f1 = sd('find', path.join(pj, 'spots.json'), '--project', pj, '--money', 'yes');
+  const lib = path.join(pj, 'assets', 'sounds', 'openverse'), cat = (() => { try { return JSON.parse(fs.readFileSync(path.join(lib, 'catalog.json'), 'utf8')) } catch { return { assets: [] } } })();
+  T('sound design: find takes the licensed Openverse sound for a cue (never the non-commercial one), saves it and writes its rights row', () => f1.code === 0 && cat.assets.length === 1 && /heavy/.test(cat.assets[0].id) && cat.assets[0].license.id === 'CC0' && /door-slam-heavy[^\n]*\| sound \|[^\n]*\| CC0 \|/.test(fs.readFileSync(path.join(pj, 'rights.md'), 'utf8')));
+  const b1 = sd('bind', path.join(pj, 'spots.json'), '--library', lib), sp = JSON.parse(fs.readFileSync(path.join(pj, 'spots.json'), 'utf8')).spots[0];
+  T('sound design: the found sound binds to its cue as final, with its licence', () => b1.code === 0 && sp.status === 'final' && sp.licence === 'CC0' && /door-slam-heavy/.test(sp.asset));
   run('stock: the rights sheet with the pick still passes its check', /./, S('rights.mjs'), '--check', path.join(pj, 'rights.md'));
+  // a cue the maker bound to their own library keeps its file when bind runs over the Openverse folder
+  const own = path.join(pj, 'mine'); fs.mkdirSync(own, { recursive: true }); fs.copyFileSync(boom, path.join(own, 'glass-crash.wav'));
+  fs.writeFileSync(path.join(pj, 'spots2.json'), JSON.stringify({ spots: [{ t: 1, kind: 'impact', name: 'glass crash', asset: 'mine/glass-crash.wav' }] }));
+  const b2 = sd('bind', path.join(pj, 'spots2.json'), '--library', lib), sp2 = JSON.parse(fs.readFileSync(path.join(pj, 'spots2.json'), 'utf8')).spots[0];
+  T('sound design: bind on another library keeps a cue bound earlier', () => b2.code === 0 && sp2.asset === 'mine/glass-crash.wav' && /kept/.test(b2.out));
 }
 { // diagrams as frames: a small spec to an editorial SVG, checked for overlaps, then built up node by node on the voice words
   const DG = path.join(root, 'diagram'); fs.mkdirSync(DG, { recursive: true });
@@ -1177,6 +1197,62 @@ spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', \`aevalsrc=\${e}:
   T('team: in make, free renders may run side by side after the pilot; paid shots stay one at a time with the price checked', () => /pilot/i.test(mk.out) && /one at a time/i.test(mk.out) && /spend\.mjs/.test(mk.out));
 }
 { // the playable route: a game brief whose every line is checked by pressing keys in a headless browser, and real play recorded for the trailer
+  // character sheets: three panels on grey; a sheet on white is refused; places get sheets too; older picture names still count
+  {
+    const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+    const P = path.join(root, 'sheets'); fs.mkdirSync(P, { recursive: true });
+    const cs = (...a) => spawnSync(process.execPath, [S('cast.mjs'), ...a], { encoding: 'utf8' });
+    const pic = (f, c) => spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', `color=c=${c}:s=300x120`, '-frames:v', '1', f]);
+    fs.writeFileSync(path.join(P, 'script.txt'), '[1] WHO: Mara\n[2] WHO: Mara\n[3] WHO: Mara\n');
+    cs('new', P, 'Mara', '--role', 'main'); cs('new', P, 'Kitchen', '--role', 'place');
+    for (const f of fs.readdirSync(path.join(P, 'cast')).filter(f => f.endsWith('.md'))) { const p = path.join(P, 'cast', f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/\[[^\]]+\]/g, 'set').replace(/(\*\*(Expressions|Mouth shapes)\*\*: )set/g, '$1none')); }
+    const M = path.join(P, 'cast', 'M1-mara'), L = path.join(P, 'cast', 'L1-kitchen');
+    pic(path.join(M, 'sheet.png'), '0x808080'); pic(path.join(M, 'face.png'), '0x808080'); for (const n of ['wide', 'reverse', 'details']) pic(path.join(L, n + '.png'), '0x6a7a6a');
+    const md = fs.readFileSync(path.join(P, 'cast', 'M1-mara.md'), 'utf8');
+    T('cast: a main sheet asks for three panels (close-up, front, back) and a face sheet, on grey, with the camera named', () => /sheet\.png: three panels[^\n]*close-up[^\n]*front[^\n]*back/.test(md) && /face\.png: two panels/.test(md) && /never white/.test(md) && /film stock/.test(md));
+    T('cast: grey sheets and a place with its wide, reverse and details pass', () => cs('check', P).status === 0);
+    pic(path.join(M, 'sheet.png'), 'white');
+    const w = cs('check', P); T('cast: a sheet on white is refused (white kills the light)', () => w.status === 2 && /on white/.test(w.stdout));
+    fs.rmSync(path.join(M, 'sheet.png')); pic(path.join(M, 'front.png'), '0x707070');
+    T('cast: an older project with front.png still passes', () => cs('check', P).status === 0);
+    const lintS = p => spawnSync(process.execPath, [S('make.mjs'), '--lint', p, '--still'], { encoding: 'utf8' }), END = 'Real unedited photo, plain light, ordinary colours, mild noise. Fills the entire frame edge to edge, no border.';
+    T('camera fields: a still prompt without lens, film stock, digital or film and aspect ratio is refused; with them it passes', () => /camera fields missing/.test(lintS('A woman sands a wall in a garage. ' + END).stdout) && lintS('A woman sands a wall in a garage, 35mm, overcast window light, Kodak Portra 400, digital, 9:16. ' + END).status === 0);
+    const fp = (s, ...a) => spawnSync(process.execPath, [S('find.mjs'), '--prompt', s, '--subject', 'a lighthouse keeper', '--shape', '9:16', ...a], { encoding: 'utf8' }).stdout;
+    T('camera fields: every picture prompt names lens, light, film stock, digital or film and the ratio, fitted to the style', () => ['watercolor', 'polaroid', 'low-poly'].every(s => [fp(s), fp(s, '--short', 'yes')].every(x => /Lens: [^.]*35mm/.test(x) && /Light: /.test(x) && /Film stock: /.test(x) && /Digital or film: /.test(x) && /Aspect ratio: 9:16/.test(x))) && /Film stock: Polaroid/.test(fp('polaroid')) && /digital render/.test(fp('low-poly')));
+  }
+  // Proton particles (vendor/proton): the same picture for the same t, in order or cold
+  {
+    const { findBrowser: fb, open: ob, fileUrl: fu } = await import(new URL('../plugin/skills/odysseus/scripts/browser.mjs', import.meta.url));
+    if (!fb()) console.log('ok   particles: skipped, no Chrome, Edge or Chromium on this machine');
+    else {
+      const pd = path.join(root, 'particles'); fs.mkdirSync(pd, { recursive: true });
+      for (const f of ['proton.web.min.js', 'particles.js']) fs.copyFileSync(path.join(skill, 'vendor', 'proton', f), path.join(pd, f));
+      fs.writeFileSync(path.join(pd, 'film.html'), `<!DOCTYPE html><meta charset="utf-8"><canvas width="320" height="180"></canvas><script src="proton.web.min.js"></script><script src="particles.js"></script><script>
+const c=document.querySelector('canvas'),x=c.getContext('2d');
+const P=Particles((p,Pr,cv)=>{const e=new Pr.Emitter();e.rate=new Pr.Rate(new Pr.Span(4,8),0.05);e.addInitialize(new Pr.Radius(2,6));e.addInitialize(new Pr.Life(0.6,1.2));e.addInitialize(new Pr.Velocity(new Pr.Span(2,4),new Pr.Span(0,40,true),'polar'));e.addBehaviour(new Pr.Color('#ffd27a','#ff4a1c'));e.addBehaviour(new Pr.Alpha(1,0));e.p.x=160;e.p.y=120;e.emit();p.addEmitter(e);p.addRenderer(new Pr.CanvasRenderer(cv));},{width:320,height:180,seed:7});
+window.film={seconds:3,ready:Promise.resolve(),draw(t){x.fillStyle='#123';x.fillRect(0,0,320,180);x.drawImage(P.at(t),0,0);}};
+window.sig=()=>{const d=x.getImageData(0,0,320,180).data;let h=0,l=0;for(let i=0;i<d.length;i+=4){h=(h*31+d[i])|0;if(d[i]>120)l++}return h+':'+l};
+</script>`);
+      let r = {}; try { const b = await ob(fu(path.join(pd, 'film.html')), 320, 180); r.seq = await b.run('(()=>{for(let f=0;f<=60;f++)film.draw(f/30);return sig()})()'); r.cold = await b.run('(()=>{film.draw(1.5);film.draw(2);return sig()})()'); await b.close(); } catch (e) { r.err = String(e.message || e); }
+      const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+      T('particles: Proton draws the same frame at 2 s in order and after a cold seek, and the sparks are there', () => !r.err && r.seq === r.cold && +String(r.seq).split(':')[1] > 50);
+      // render --parts: pieces from an older page are moved aside, never stitched into the new film (idea from cinecode)
+      const rd = path.join(root, 'parts-stamp'); fs.mkdirSync(rd, { recursive: true });
+      const pg = c => fs.writeFileSync(path.join(rd, 'film.html'), `<!DOCTYPE html><meta charset="utf-8"><canvas width="160" height="90"></canvas><script>const x=document.querySelector('canvas').getContext('2d');window.film={seconds:1,ready:Promise.resolve(),draw(t){x.fillStyle='${c}';x.fillRect(0,0,160,90)}};</script>`);
+      const rr = () => spawnSync(process.execPath, [S('render.mjs'), path.join(rd, 'film.html'), path.join(rd, 'out.mp4'), '--fps', '4', '--parts', path.join(rd, 'parts'), '--chunk', '0.5'], { encoding: 'utf8', timeout: 120000 });
+      pg('#123'); const r1 = rr(), r2 = rr(); pg('#a52'); const r3 = rr();
+      T('render: --parts reuses pieces of the same page and moves pieces of an edited page aside', () => r1.status === 0 && r2.status === 0 && !/moved them/.test(r2.stdout) && r3.status === 0 && /moved them/.test(r3.stdout) && fs.readdirSync(path.join(rd, 'parts')).some(f => f.startsWith('old-')));
+    }
+  }
+  // every-frame-is-code's studio.js (vendor): a drawn chart checked against its numbers; blur samples never cross the shot's end
+  {
+    const T = (t, f) => { let ok = false; try { ok = !!f() } catch {} if (!ok) bad++; console.log((ok ? 'ok  ' : 'FAIL') + ' ' + t) };
+    const { createRequire } = await import('node:module'), St = createRequire(import.meta.url)(path.join(skill, 'vendor', 'every-frame-is-code', 'studio.js'));
+    T('studio.js: bars drawn to scale pass, a bar drawn too tall fails', () => St.check([{ id: 'a', type: 'bars', values: [1, 2, 4], marks: [25, 50, 100] }])[0].ok && !St.check([{ id: 'b', type: 'bars', values: [1, 2, 4], marks: [25, 70, 100] }])[0].ok);
+    T('studio.js: fast layers get more blur samples, and none fall past the cut', () => { const s = St.exposure(0.99, { fps: 24, speed: 2000, end: 1 }); return s.length > 4 && s.every(t => t < 1) && St.exposure(0.5, { fps: 24, speed: 0 }).length === 1 });
+    const ad = spawnSync(process.execPath, [S('advise.mjs'), '--pipeline', 'code', '--make', 'open', '--problem', 'set up claude code hooks for a new code project'], { encoding: 'utf8' });
+    T('advise: a new code project is pointed at claude-code-setup first', () => /1\. claude-code-setup/.test(ad.stdout));
+  }
   const { findBrowser } = await import(new URL('../plugin/skills/odysseus/scripts/browser.mjs', import.meta.url));
   if (!findBrowser()) console.log('ok   play: skipped, no Chrome, Edge or Chromium on this machine');
   else {

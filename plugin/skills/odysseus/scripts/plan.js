@@ -18,6 +18,16 @@ function cleanNeg(list) { const seen = new Map(); for (let x of list) { if (TIME
 // A sentence said once is enough.
 function once(lines) { const seen = new Set(); return lines.map(l => { const i = l.indexOf(': '); if (i < 0) return l; const parts = l.slice(i + 2).split(/(?<=\.)\s+/).filter(p => { const k = p.toLowerCase().replace(/[^a-z ]/g, '').trim(); if (k.length < 18) return true; if (seen.has(k)) return false; seen.add(k); return true }); return parts.length ? l.slice(0, i + 2) + parts.join(' ') : '' }) }
 
+// Lens, light, film stock, digital or film, aspect ratio: named in every picture prompt, filled by what the style is made with.
+export function cameraLine(o, shape) {
+  const photo = /^(Photography|Film and documentary|Camera and shots|Lighting|Direction)$/.test(o.section) || /\b(photo|film still|35mm|polaroid|cctv|footage)\b/i.test(o.look);
+  const cg = /^(3D and miniature|Games)$/.test(o.section) || /\b(3d|render|cgi|voxel|low.poly)\b/i.test(o.look);
+  const stock = (o.look.match(/\b(kodak \w+|portra \d+|ektachrome|kodachrome|cinestill \w+|fuji\w* \w+|ilford \w+|tri-x|hp5|vision3 \w+|technicolor|polaroid( \w+)?|instax)\b/i) || [])[0];
+  return photo ? `Lens: 35mm at eye level (24mm for a place, 85mm for a face). Light: one named source (the scene's own window, lamp or sun). Film stock: ${stock || 'Kodak Portra 400, unless the style names another'}. Digital or film: ${/\b(digital|cctv|phone|webcam)\b/i.test(o.look) ? 'digital' : 'shot on film'}. Aspect ratio: ${shape}.`
+    : cg ? `Lens: a 35mm view for the render (no fisheye unless the style has it). Light: one named key light. Film stock: none, a 3D render${stock ? ' graded like ' + stock : ''}. Digital or film: digital render. Aspect ratio: ${shape}.`
+    : `Lens: the view of a 35mm lens, no wide-angle bend unless the style draws one. Light: one named source, as the medium paints it. Film stock: none, made by hand in the medium below${stock ? ' (colours like ' + stock + ')' : ''}. Digital or film: neither a photo nor a render, the medium itself. Aspect ratio: ${shape}.`;
+}
+
 // Everything a picture needs: subject, look, medium, colour, light, frame, surface, and what to keep out.
 export function detail(o, P, subject, shape = '16:9', D = null) {
   const { img, grp, own, not, r, move, hand } = parts(o, P), sec = P.sections[o.section], look = o.look.replace(/[.]$/, '');
@@ -41,6 +51,8 @@ export function detail(o, P, subject, shape = '16:9', D = null) {
     'PALETTE: ' + (o.palette ? dot(up(o.palette)) + ' ' : '') + dot(up(grp.palette)) + ' ' + dot(up(sec.colour)),
     'LIGHT AND TONE: ' + (D ? dot(D.light) + ' ' : '') + dot(up(img.light)) + ' One light logic for the whole picture, and a clear light, middle and dark.',
     'VIEWPOINT: ' + (D ? 'as the DIRECTION line frames it.' : dot(up(sec.camera))),
+    // every picture prompt names the five camera fields (the maker's rule, guides/characters.md "The sheet rules")
+    'CAMERA: ' + cameraLine(o, shape),
     'COMPOSITION: ' + dot(up(img.frame)) + ' ' + up(view) + ', ' + shape + ', artwork edge to edge, nothing important touching the border, one focal point with the strongest contrast.',
     'DEPTH: foreground, subject and background are separated by scale, overlap and value, only as far as this style allows depth.',
     'SURFACE: ' + dot(up(img.surface)) + ' ' + dot(up(sec.material)),
