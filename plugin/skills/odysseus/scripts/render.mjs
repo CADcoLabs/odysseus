@@ -1,7 +1,8 @@
 // node render.mjs film.html picture.mp4 [--fps 24] [--hold 2] [--shape 16:9] [--still 3.5,8] [--parts <folder> [--chunk 5]]
 // --blur 8 [--shutter 180]: real motion blur. Each frame is drawn 8 times across the time the shutter is open (180 = half a frame, as a film camera)
 //   and the drawings are averaged, so fast moves smear the way a camera sees them. It costs 8 drawings a frame (estimate.mjs --blur 8 says how long).
-// --parts renders in pieces of --chunk seconds and skips pieces already made: a restart (watch.mjs) carries on where it stopped
+// --parts renders in pieces of --chunk seconds and skips pieces already made: a restart (watch.mjs) carries on where it stopped;
+//   pieces made before the page or the settings changed are moved to old-<stamp>/ and made again
 import './oops.js'; // plain-English errors
 import { spawn } from 'child_process'; import fs from 'fs'; import { open, sizes, args, fileUrl } from './browser.mjs';
 const a = args(process.argv.slice(2)), [page, out] = a._;
@@ -38,6 +39,14 @@ try {
     };
     if (a.parts) { // --parts <folder>: render in pieces and skip the ones already made, so a restart carries on where it stopped
       fs.mkdirSync(a.parts, { recursive: true }); const per = Math.round(+(a.chunk || 5) * fps), list = [];
+      // pieces made from an older page or other settings are moved aside, never stitched into the new film (idea from cinecode's capture.mjs)
+      // shortcut: hashes the page and the .js/.css/.json beside it, not pictures or fonts; delete the parts folder after swapping those
+      const { createHash } = await import('crypto'), dir = page.replace(/[^\\/]+$/, '') || './', hash = createHash('sha1');
+      for (const f of [page, ...fs.readdirSync(dir).filter(f => /\.(js|css|json)$/i.test(f) && !/\.(build|estimate)\.json$|^project\.json$/i.test(f) && fs.statSync(dir + f).isFile()).sort().map(f => dir + f)]) hash.update(fs.readFileSync(f));
+      hash.update(JSON.stringify([fps, hold, blur, shutter, w, h, per])); const stamp = hash.digest('hex').slice(0, 12), sf = `${a.parts}/stamp.txt`;
+      const old = fs.existsSync(sf) ? fs.readFileSync(sf, 'utf8').trim() : null, made = fs.readdirSync(a.parts).filter(f => /^part_\d+\.mp4$/.test(f));
+      if (made.length && old !== stamp) { const aside = `${a.parts}/old-${old || 'unknown'}-${Date.now()}`; fs.mkdirSync(aside); for (const f of made) fs.renameSync(`${a.parts}/${f}`, `${aside}/${f}`); console.log(`the page or the settings changed since ${made.length} pieces were made: moved them to ${aside}, rendering again`) }
+      fs.writeFileSync(sf, stamp);
       for (let i = 0, f = 0; f < n; i++, f += per) {
         const p = `${a.parts}/part_${String(i).padStart(4, '0')}.mp4`; list.push(p);
         if (fs.existsSync(p) && fs.statSync(p).size > 0) continue;

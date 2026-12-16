@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.117.0
+## 3.119.0
 
 - **Grow the channel, the whole road after posting** (the grow theme: all 101 finds built, plus 2 moved from lipsync). Every tool is free and works without a key; paid engines are opt-in plug-ins that show their price first, and nothing posts, sends or signs in.
 - **Is anyone looking?** `demand.mjs`: YouTube search completions and Wikipedia readers against a year ago say ASKED, NICHE or QUIET, rising or falling, and the busiest recent day (guides/idea.md, Demand).
@@ -16,6 +16,26 @@
 - **Channel branding** (`channelkit.mjs`, `guides/channelkit.md`): name ideas, a code-drawn brand mark or your own logo (traced to SVG with potrace when present), fanned out to every platform's avatar and banner size inside the safe areas, with a contact sheet and a check. Handles are never checked or claimed online.
 - **Upkeep of the skill itself** (`upkeep.mjs`, `guides/upkeep.md`): lint for dead links and contradictions, context cost of installed skills, leaked secrets masked, a prompt-injection regression set, a planted-fault benchmark, big CSV queries, cited GitHub code search, a release dry run.
 - **Extras** (`guides/extras.md`): GPS tracks to route films (`gpx.mjs`), seamless planet textures (`planettex.mjs`), a layered mascot with its sheet (`mascot.mjs`), a stills index by prompt (`stills.mjs`), metadata scrub that keeps AI labels (`scrub.mjs`), frame-cited answers checked against the video (`framecite.mjs`).
+
+## 3.118.0
+
+- **Ads for clients, end to end** (`guides/ads.md`, the whole ads theme: 102 finds). `ads.mjs brand` reads the client's brand (colours, fonts, logo) off one public page the maker names, never behind a sign-in, as a draft for `brand.mjs approve`. `ads.mjs catalog` makes one ad folder per row of a stock list (every car on a dealer's lot), the price and numbers as edit text, never drawn. `ads.mjs variants` refuses a variant that changes more than one thing. `ads.mjs library` gives Meta's public Ad Library link and a research sheet. `ads.mjs bracket` and `score` judge hooks in both orders, a flip counting as a tie. `ads.mjs swap` refuses a real person's face or voice without their yes in rights.md, read by the same strict reader as the LoRA, face, voice and lipsync gates (`readAnswer` in `lora.mjs`): a pending, doubtful, undated or run-out yes is a no, and the refusal says which. The row must also name ads and not narrow the yes to something else; a voice-only yes clears a voice, never a face. `ads.mjs brand` looks the name up and checks every redirect hop before asking for it, so a private address in any form (IPv6, carrier NAT, a public name pointing inside) is never read. A file the maker may have filled (a bracket, variants, a campaign plan, a listing, shots) is never written over.
+- **The buyer before the copy** (`ads.mjs buyer`): a sheet of who buys, their own words each with where it was read, pains, objections and the awareness stage (unaware, problem, solution, product, most); `buyer --check` refuses a sheet with no stage or fewer than three sourced quotes and says what the first seconds must do for that stage.
+- **SKILL.md:** the "A character that talks" row (`guides/talking-characters.md`) is back; an earlier merge on main had left conflict markers around it, and the row fell out.
+- **The paid side, read and planned, never run** (`adspend.mjs`): `audit` reads a Meta, Google or TikTok Ads export and says what to cut, what is tired and what to keep; `compare` says whether a variant really won or how many more views it needs; `plan` writes a dry-run campaign with the daily cap. It has no network code at all; a connector that can act on an account is opt-in, a yes per action.
+- **Around the ad** (`adsets.mjs`): a shop listing's picture set and a main-picture check (white edge, 85% fill, size), a carousel cut from a script in the brand colours, and which App Store or Google Play slot a screenshot or preview fits.
+
+## 3.117.0
+
+- **Openverse sounds** (`stock.mjs`, source `openverse`; `sounddesign.mjs find`): millions of openly licensed sounds searched free, a preview saved and the licence and credit line written to the rights file. A whip, spiral, grid, glitch, film burn, light leak, page turn, cursor or zoom-through transition gets a sound cue of its own, a little before the cut; a cue already bound to the maker's library keeps its file (`guides/editing.md`).
+- **Movement rules for every action** (`guides/motion-cycles.md`, `cycles.mjs`): walk, run, jump, fall, fight, climb, talk and the rest, with frame counts, the poses that sell each one and a check.
+- **Style nicknames** (`names.json`): the names people use for a look ("german expressionism", "gothic toon", "surreal spooky") find the right style.
+- **Particles in code films** (`vendor/proton`, MIT): sparks, smoke, fire, snow and confetti that give the same frame for the same t, played in order or after a cold seek (`guides/code-film.md`, "Particles").
+- **Character sheets** (`cast.mjs`, `guides/characters.md`): three panels (close-up, front, back) on flat mid-grey, a face sheet for main characters, expressions only when needed, place sheets for locations (`L<n>`), and a sheet drawn on white refused.
+- **Camera fields in every picture prompt** (`plan.js` `cameraLine`, `find.mjs`): lens, light, film stock, digital or film and the aspect ratio, fitted to the style (a photo, a render or a drawn medium). `make.mjs --lint --still` refuses a still prompt without them.
+- **Set a code project up once** (`guides/code-film.md`; `advise.mjs`): Anthropic's read-only claude-code-setup plugin (Apache-2.0) suggests the hooks, skills, MCP servers, subagents and commands for a new code film, game or site; the maker picks, nothing changes without a yes.
+- **From four code-film studios** (`guides/code-film.md`, all MIT): every-frame-is-code's `studio.js` bundled (blur by speed that never crosses a cut, a drawn chart checked against its numbers); scenes where only the camera moves, per-scene loudness and a moving opening (cinecode); one voice take per section split at the pauses and a narration lint (cinematic-skill); one render at a time, cut hand-offs written before agents start, handles and shot-relative cues, and a stills exposure check (escapement).
+- **Fix: `render.mjs --parts` no longer stitches stale pieces.** The parts folder is stamped with the page, the files beside it and the settings; when any changes, old pieces move to `old-<stamp>/` and are made again (idea from cinecode).
 
 ## 3.116.0
 
