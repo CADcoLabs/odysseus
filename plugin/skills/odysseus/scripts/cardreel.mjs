@@ -22,8 +22,9 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), SFX = path.join(HERE,
 export const LOOKS = ['journal', 'newspaper', 'scrapbook', 'film', 'letter', 'museum', 'ledger'], MOODS = ['warm', 'bittersweet', 'hopeful', 'mystery'];
 export const RULES = { total: [25, 35], card: [3, 4], wps: 2.6, gap: 0.35, renders: 2 };
 const LOCKED = ['look', 'mood', 'accent', 'channel']; // what a template fixes for every reel after it
-const OK_LICENCE = /^(cc0|cc[ -]by(-sa)?\b|public domain|pd\b|no restrictions)/i;
-const rd = f => JSON.parse(fs.readFileSync(f, 'utf8')), wr = (f, o) => fs.writeFileSync(f, JSON.stringify(o, null, 1) + '\n');
+// CC BY and BY-SA only: "(?![-\w])" so BY-NC, BY-ND and BY-NC-SA never pass
+export const OK_LICENCE = /^(cc0|cc[ -]by(-sa)?(?![-\w])|public domain|pd\b|no restrictions)/i;
+const rd = f => JSON.parse(fs.readFileSync(f, 'utf8').replace(/^﻿/, '')), wr = (f, o) => fs.writeFileSync(f, JSON.stringify(o, null, 1) + '\n');
 const reelOf = dir => { const f = path.join(dir, 'reel.json'); if (!fs.existsSync(f)) throw Error(`No reel.json in ${dir}: node scripts/cardreel.mjs new ${dir}`); return rd(f) };
 const ff = (...a) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-v', 'error', '-y', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }); if (r.status) throw Error('ffmpeg: ' + (r.stderr || '').trim().split('\n').slice(-2).join(' ')); return r.stderr || '' };
 const ffLog = (...a) => spawnSync('ffmpeg', ['-hide_banner', '-y', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }).stderr || '';
@@ -49,14 +50,15 @@ export function newReel(dir, o = {}) {
 }
 
 // seconds each card speaks: measured (from the voice) or estimated at 2.6 words a second plus a breath
-export function seconds(R) { return R.timing ? R.cards.map((_, i) => +(R.timing.starts[i + 1] - R.timing.starts[i]).toFixed(2)) : R.cards.map(c => +(spoken(c) / RULES.wps + RULES.gap).toFixed(2)) }
+export function seconds(R) { if (R.timing && R.timing.starts.length !== R.cards.length + 1) delete R.timing; // the cards changed since the voice was timed
+  return R.timing ? R.cards.map((_, i) => +(R.timing.starts[i + 1] - R.timing.starts[i]).toFixed(2)) : R.cards.map(c => +(spoken(c) / RULES.wps + RULES.gap).toFixed(2)) }
 export function check(R, dir) {
   const bad = [], C = R.cards || [], S = seconds(R), est = !R.timing, slack = est ? 0.3 : 0;
   if (!LOOKS.includes(R.look)) bad.push(`look "${R.look}" is not one of ${LOOKS.join(', ')}`);
   const total = R.timing ? R.timing.speechEnd : S.reduce((a, b) => a + b, 0);
   if (total < RULES.total[0] - slack || total > RULES.total[1] + slack) bad.push(`the reel speaks ${total.toFixed(1)} s${est ? ' (estimated at 2.6 words a second)' : ''}; a card reel is 25 to 35 s`);
-  C.forEach((c, i) => { const last = i === C.length - 1, s = last && R.timing ? R.timing.speechEnd - R.timing.starts[i] : S[i], shown = last ? s + (R.timing ? R.timing.starts[i + 1] - R.timing.speechEnd : 2) : s; // the last card also holds through the tail
-    if (shown < RULES.card[0] - slack || s > RULES.card[1] + slack) bad.push(`card ${i + 1} speaks ${s.toFixed(1)} s${est ? ' (estimated)' : ''}: each card is 3 to 4 s (${s < 3 ? 'add a few words or merge it' : 'split it'})`);
+  C.forEach((c, i) => { const s = i === C.length - 1 && R.timing ? R.timing.speechEnd - R.timing.starts[i] : S[i];
+    if (s < RULES.card[0] - slack || s > RULES.card[1] + slack) bad.push(`card ${i + 1} speaks ${s.toFixed(1)} s${est ? ' (estimated)' : ''}: each card is 3 to 4 s (${s < 3 ? 'add a few words or merge it' : 'split it'})`);
     if (!c.img || /^</.test(c.img)) bad.push(`card ${i + 1} has no photo: every card is its own real photo`);
     if (!c.big || /^</.test(c.big)) bad.push(`card ${i + 1} has no line on it`); });
   const imgs = C.map(c => c.img).filter(Boolean), dup = imgs.filter((k, i) => imgs.indexOf(k) !== i); if (dup.length) bad.push(`photo ${[...new Set(dup)].join(', ')} is on more than one card: every card its own photo`);
@@ -66,7 +68,9 @@ export function check(R, dir) {
   if (pay.length !== 1) bad.push(`${pay.length} payoff cards: exactly one card carries the payoff, on its own`); else if (pay[0] === 0) bad.push('the payoff is on card 1: the first card asks, the payoff answers later');
   for (const k of new Set(imgs)) if (!/^</.test(k) && !(R.photos || {})[k]) bad.push(`photo "${k}" is not in "photos" (its Commons file name)`);
   if (dir) { const rights = fs.existsSync(path.join(dir, 'rights.md')) ? fs.readFileSync(path.join(dir, 'rights.md'), 'utf8') : '';
-    for (const k of new Set(imgs)) { if (/^</.test(k)) continue; if (!fs.existsSync(path.join(dir, 'photos', k + '.jpg'))) bad.push(`photos/${k}.jpg is missing: node scripts/cardreel.mjs photos ${dir}`); else if (!rights.includes(`photos/${k}.jpg`)) bad.push(`photos/${k}.jpg has no licence row in rights.md`) } }
+    for (const k of new Set(imgs)) { if (/^</.test(k)) continue; if (!fs.existsSync(path.join(dir, 'photos', k + '.jpg'))) bad.push(`photos/${k}.jpg is missing: node scripts/cardreel.mjs photos ${dir}`); else { const row = rights.split(/\r?\n/).find(l => l.startsWith(`| photos/${k}.jpg |`)), cols = row ? row.split('|').map(x => x.trim()) : [];
+        if (!row) bad.push(`photos/${k}.jpg has no licence row in rights.md`);
+        else if (!/commons\.wikimedia\.org/i.test(cols[3] || '') || !OK_LICENCE.test(cols[4] || '')) bad.push(`photos/${k}.jpg: its rights row needs a Wikimedia Commons source and a CC0, public domain, CC BY or CC BY-SA licence (has "${cols[3]}", "${cols[4]}")`) } } }
   if (R.template) { if (!fs.existsSync(R.template)) bad.push(`the template ${R.template} is gone`); else { const T = rd(R.template); for (const k of LOCKED) if ((T[k] || null) !== (R[k] || null)) bad.push(`${k} is "${R[k] || ''}", the locked template says "${T[k] || ''}": the template is changed only with the maker's yes (lock again)`) } }
   return bad;
 }
@@ -76,12 +80,14 @@ async function photos(dir) {
   R.credits = R.credits || {}; const strip = s => String(s || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/\s+/g, ' ').trim(), UA = { 'User-Agent': 'OdysseusCardReel/1.0 (video tool; photos credited as licensed)' };
   for (const [key, file] of Object.entries(R.photos || {})) {
     const out = path.join(dir, 'photos', key + '.jpg'); if (/^</.test(key) || /^File:</.test(file)) continue; if (fs.existsSync(out) && R.credits[key]) { console.log('have', key); continue }
-    const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1600&titles=' + encodeURIComponent(/^File:/.test(file) ? file : 'File:' + file);
-    let j = null; for (let tr = 0; tr < 4 && !j; tr++) { await new Promise(r => setTimeout(r, 1000 + tr * 3000)); try { j = await (await fetch(u, { headers: UA })).json() } catch { console.log('Commons busy, waiting') } }
+    const u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&redirects=1&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=1600&titles=' + encodeURIComponent(/^File:/.test(file) ? file : 'File:' + file);
+    let j = null; for (let tr = 0; tr < 4 && !j; tr++) { await new Promise(r => setTimeout(r, 1000 + tr * 3000)); try { const res = await fetch(u, { headers: UA }); j = res.ok ? await res.json() : null; if (j?.error) j = null; if (!j) console.log('Commons busy, waiting') } catch { console.log('Commons busy, waiting') } }
     const ii = j && Object.values(j.query?.pages || {})[0]?.imageinfo?.[0]; if (!ii) { console.log(`NOT FOUND ${key}: ${file}`); continue }
     const m = ii.extmetadata || {}, lic = strip(m.LicenseShortName?.value), who = strip(m.Artist?.value).split(/ from | \/ |, uploaded/)[0].slice(0, 60) || 'unknown';
     if (!OK_LICENCE.test(lic)) { console.log(`REFUSED ${key}: "${lic}" (only CC0, public domain, CC BY and CC BY-SA)`); continue }
-    fs.writeFileSync(out, Buffer.from(await (await fetch(ii.thumburl || ii.url, { headers: UA })).arrayBuffer()));
+    const img = await fetch(ii.thumburl || ii.url, { headers: UA });
+    if (!img.ok || !/^image\//.test(img.headers.get('content-type') || '')) { console.log(`NOT FETCHED ${key}: ${img.status} ${img.headers.get('content-type') || ''} (try again later)`); continue }
+    fs.writeFileSync(out, Buffer.from(await img.arrayBuffer()));
     R.credits[key] = { file, author: who, licence: lic, page: ii.descriptionurl };
     const row = `| photos/${key}.jpg | image | ${ii.descriptionurl} | ${lic} | ${ii.descriptionurl} | ${/^unknown/i.test(who) ? '-' : who} |`;
     rights = rights.includes(`photos/${key}.jpg`) ? rights.replace(new RegExp(`^\\| photos/${key}\\.jpg .*$`, 'm'), row) : rights.trimEnd() + '\n' + row + '\n';
@@ -146,11 +152,15 @@ function build(dir, o) {
   fs.writeFileSync(path.join(dir, 'sound', 'script.txt'), R.cards.map(c => 'HEAR: ' + c.say).join('\n') + '\n');
   let wf = o.words; if (!wf) { const t = spawnSync(process.execPath, [path.join(HERE, 'transcript.mjs'), voice, path.join(dir, 'sound', 'script.txt'), '--reuse'], { encoding: 'utf8' }); wf = voice + '.transcript.json'; if (!fs.existsSync(wf)) throw Error('The voice could not be heard (transcript.mjs): ' + ((t.stdout || '') + (t.stderr || '')).trim().split('\n').slice(-2).join(' ') + '. Or give the word times with --words') }
   const T = timeCards(R, readWords(wf)); R.timing = { starts: T.starts, speechEnd: T.speechEnd };
-  const bad = check(R, dir); if (bad.length) { wr(path.join(dir, 'reel.json'), R); console.log("On the voice's real timing:\n- " + bad.join('\n- ')); throw Error(`The reel breaks ${bad.length} of its rules on the voice's real timing (listed above); nothing was rendered`) }
+  const bad = check(R, dir); if (bad.length) { console.log("On the voice's real timing:\n- " + bad.join('\n- ')); throw Error(`The reel breaks ${bad.length} of its rules on the voice's real timing (listed above); nothing was rendered`) }
+  // the kept picture has the old cuts and captions burned in: it only fits a voice timed the same, to the frame
+  if (keep) { const P = R.pictureTiming; if (!P || P.length !== T.starts.length || P.some((t, i) => Math.abs(t - T.starts[i]) > 1 / 24)) throw Error('The voice is timed differently from the kept picture (its cards and captions would be out of step): a new picture needs a render, or the old voice back') }
   pageData(dir, R, T); const OUT = path.join(dir, 'out'); fs.mkdirSync(OUT, { recursive: true });
-  // 2. the picture (one of two)
+  // 2. the picture (one of two), counted the moment it is made
   const pic = path.join(OUT, 'picture.mp4');
-  if (!keep) { const r = spawnSync(process.execPath, [path.join(HERE, 'render.mjs'), path.join(dir, 'film.html'), pic, '--shape', '9:16', '--fps', '24'], { stdio: 'inherit' }); if (r.status) throw Error('render.mjs failed'); R.renders = [...(R.renders || []), new Date().toISOString()] }
+  if (!keep) { R.renders = [...(R.renders || []), new Date().toISOString()]; wr(path.join(dir, 'reel.json'), R);
+    const r = spawnSync(process.execPath, [path.join(HERE, 'render.mjs'), path.join(dir, 'film.html'), pic, '--shape', '9:16', '--fps', '24'], { stdio: 'inherit' }); if (r.status) throw Error('render.mjs failed (it still counts as a render)');
+    R.pictureTiming = T.starts; wr(path.join(dir, 'reel.json'), R) }
   // 3. sound: the voice on top, an original piano bed ducked under it, room tone, a CC0 sound on each cut and on the payoff
   const END = T.starts[T.starts.length - 1], SND = path.join(dir, 'sound'), A = 'aformat=sample_rates=48000:channel_layouts=mono';
   score(path.join(SND, 'music.wav'), T.starts, R.mood);
@@ -191,11 +201,15 @@ function selfTest() {
     ok(check({ ...R, cards: R.cards.slice(0, 5).concat([{ ...R.cards[8] }]) }).some(b => /a card reel is 25 to 35 s/.test(b)), 'a reel of 6 cards is too short');
     ok(check(R, dir).some(b => /photos\/p0\.jpg is missing/.test(b)), 'a photo not fetched is refused');
     fs.writeFileSync(path.join(dir, 'photos', 'p0.jpg'), 'x'); ok(check(R, dir).some(b => /photos\/p0\.jpg has no licence row/.test(b)), 'a photo with no licence row is refused');
+    ok(!['CC BY-NC 4.0', 'CC BY-ND 2.0', 'CC BY-NC-SA 3.0', 'All rights reserved'].some(l => OK_LICENCE.test(l)) && ['CC0', 'CC BY 4.0', 'CC BY-SA 4.0', 'Public domain'].every(l => OK_LICENCE.test(l)), 'only CC0, public domain, CC BY and CC BY-SA licences pass');
+    fs.appendFileSync(path.join(dir, 'rights.md'), '| photos/p0.jpg | image | my own scan | All rights reserved | - | - |\n'); ok(check(R, dir).some(b => /p0\.jpg: its rights row needs a Wikimedia Commons source/.test(b)), 'a hand-typed row with no Commons source or open licence is refused');
+    ok(check({ ...R, cards: R.cards.map((c, i) => i === 8 ? { ...c, say: 'Yes.' } : c) }).some(b => /card 9 speaks/.test(b)), 'a one-word payoff is refused (the tail does not count as speaking)');
     // timing: each card starts just before its first words; captions in chunks of up to three
     const W = []; let t = 0.2; R.cards.forEach(c => { c.say.split(' ').forEach(w => { W.push({ w, s: t, e: t + 0.3 }); t += 0.36 }); t += 0.3 });
     const TT = timeCards(R, W); ok(TT.found === 8 && Math.abs(TT.starts[1] - (W[8].s + 0.03)) < 1e-6 && TT.words.every(x => x.c < 3), 'cards timed to their first words, captions three at a time');
     R.timing = { starts: TT.starts, speechEnd: TT.speechEnd };
     ok(seconds(R).slice(0, -1).every(s => s > 2.9 && s < 3.5), 'measured card lengths come from the voice: ' + seconds(R).join(', '));
+    const R4 = { ...R, timing: { ...R.timing }, cards: [...R.cards, { ...R.cards[3], img: 'p9' }] }; ok(seconds(R4).every(Number.isFinite) && !R4.timing, 'a card added after the voice was timed drops the old timing');
     let threw = false; try { timeCards({ cards: [R.cards[0], { say: 'nothing like this at all' }] }, W) } catch (e) { threw = /were not heard/.test(e.message) } ok(threw, 'a card whose words are not in the voice is refused');
     fs.writeFileSync(path.join(d, 'w1.json'), JSON.stringify({ transcription: [{ text: ' Hello', timestamps: { from: '00:00:01,200', to: '00:00:01,500' } }] }));
     fs.writeFileSync(path.join(d, 'w2.json'), JSON.stringify([{ word: 'Hello', start: 1.2, end: 1.5 }]));

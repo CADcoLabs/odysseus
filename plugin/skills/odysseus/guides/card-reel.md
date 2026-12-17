@@ -8,12 +8,12 @@ The rules come from a channel that made these reels for weeks; the ones that hel
 |---|---|
 | Card 1 is a face and a question | `"face": true` with where the face is (`fx`, `fy`), and the line ends with "?" |
 | 25 to 35 s spoken | estimated at 2.6 words a second before the voice; measured on the voice at build |
-| 3 to 4 s a card | the same; the payoff card counts the 2 s it holds at the end |
+| 3 to 4 s a card | the same, spoken time only (the payoff card's 2 s hold at the end does not count) |
 | Every card its own real photo | a photo on two cards is refused; a card with no photo is refused |
 | The payoff on its own card | exactly one card has `"payoff": true`, never card 1 |
 | A licence row for every photo | `photos/<key>.jpg` must have a row in rights.md (the photos step writes it) |
 | One look, locked once | no build before the maker's yes is locked into a template; a reel that drifts from its template is refused |
-| At most two renders | a third picture render is refused; `--keep-picture` remakes the sound, cover and caption only |
+| At most two renders | a render counts the moment it starts; a third is refused; `--keep-picture` remakes the sound, cover and caption only, and only for a voice timed the same as the picture |
 
 Routing: `node scripts/ways.mjs --ask "a card reel about ..."` names it.
 
