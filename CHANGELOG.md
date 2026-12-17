@@ -1,5 +1,13 @@
 # Changelog
 
+## UNRELEASED-CARDREEL
+
+- **Card reel: a true story as photo cards** (`cardreel.mjs`, guides/card-reel.md). Lines and photos in; the video, cover and caption out. Rewritten for Odysseus from the photo-card reel engine the maker ran on a channel, keeping the rules that held up as checks that refuse: a face and a question on card 1, 25 to 35 s, 3 to 4 s a card, every card its own real photo in the top 60 % with a slow push-in, the payoff on its own card.
+- Photos come from Wikimedia Commons, licence checked (CC0, public domain, CC BY, CC BY-SA only), each with its row in rights.md and its credit in the caption.
+- The look is locked once with the maker's own words (`lock --yes`) after a free preview sheet, and every later reel from that template keeps it; no build before the lock, and at most two renders a reel (`--keep-picture` remakes only the sound, cover and caption).
+- Cards start on the voice's own words (whisper.cpp through transcript.mjs, or a whisperX or plain word list), the rules are checked again on the real timing, and the spoken words show three at a time. The score is written in code by mood; the cut sounds are CC0 from the sound pack. Seven looks share one layout.
+- project.json says `format: card-reel`, so the send check runs in its card-reel mode. `ways.mjs --ask` routes "card reel" requests to it.
+
 ## 3.119.0
 
 - **Grow the channel, the whole road after posting** (the grow theme: all 101 finds built, plus 2 moved from lipsync). Every tool is free and works without a key; paid engines are opt-in plug-ins that show their price first, and nothing posts, sends or signs in.

@@ -114,6 +114,8 @@ run('scroll plan: time words left out of the searches', /searches: +blender anim
   refuse('camera --check: an unknown signature shot and two big ones without a reason are refused', /no signature shot called "moonwalk-cam"[\s\S]*2 big signature shots/, S('camera.mjs'), '--check', sp); }
 { // 3.85.0: one take, four methods (guides/talking-head-ai.md)
   run('multicam: planner rules, refusals, supers, collage, prompts, free render and measure', /multicam self-test: ok/, S('multicam.mjs'), 'test');
+  run('cardreel: the rules, the locked template, timing to the voice and two renders at most', /cardreel self-test: ok/, S('cardreel.mjs'), 'test');
+  run('routing: a card reel request reaches the card reel', /\[cardreel\]/, S('ways.mjs'), '--ask', 'a card reel about a true story with old photos');
   run('lookbook: the 10.00 s timeline, the worn-product gate and the dossier gates', /lookbook self-test: ok/, S('lookbook.mjs'), 'test');
   const mw = (name, parts) => { let t = 0.3; const W = []; for (const [s, g] of parts) { for (const w of s.split(' ')) { W.push({ word: w, start: +t.toFixed(2), end: +(t + 0.28).toFixed(2) }); t += 0.34 } t += g } fs.writeFileSync(path.join(root, name), JSON.stringify(W)) };
   mw('mc words.json', [['Stop editing like', 0.05], ['this.', 0.35], ['One take is enough', 0.4], ['when the cuts land', 0.3], ['on your breaths.', 0.4], ['Try it today.', 0]]);
