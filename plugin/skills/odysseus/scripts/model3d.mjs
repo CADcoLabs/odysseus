@@ -216,6 +216,7 @@ export function check(dir) {
   const html = fs.existsSync(f('viewer.html')) ? fs.readFileSync(f('viewer.html'), 'utf8') : '';
   T('viewer.html is one file that opens on double-click (nothing on disk, no internet)', !!html && !diskLinks(html).length && !/(src|href)=["']https?:/i.test(html) && /OrbitControls/.test(html) && /gltf-binary;base64/.test(html), html ? 'it still names a file or a web address; make it again with model3d.mjs make' : 'viewer.html is missing');
   const mp4 = f('turntable.mp4');
+  if (!HAS_FFMPEG()) { T('the turntable and poster', null, 'ffmpeg and ffprobe are not installed, so the frames were not looked at: install ffmpeg, then run the check again'); return rows }
   if (!fs.existsSync(mp4)) T('turntable.mp4 is there', false, 'missing: make it again with model3d.mjs make');
   else {
     const d = dur(mp4); T('turntable.mp4 plays for at least 2 s', d >= 2, `it is ${d.toFixed(1)} s`);
@@ -228,8 +229,11 @@ export function check(dir) {
   if (fs.existsSync(f('poster.png'))) { const s = subject(grey(f('poster.png'))); T('poster.png shows the whole model', s.fill > 0.02 && !s.cut.length, s.cut.length ? `cut at the ${s.cut.join(', ')}` : 'the poster is empty') }
   return rows;
 }
+// a row is [true, what] passed, [false, what, why] failed, [null, what, why] could not run: NOT RUN counts as a failure,
+// because what was never checked must not be delivered
+export const HAS_FFMPEG = () => spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
 export function report(rows, tool) {
-  let bad = 0; for (const [ok, what, why] of rows) { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + what + (!ok && why ? ': ' + why : '')) }
+  let bad = 0; for (const [ok, what, why] of rows) { if (ok !== true) bad++; console.log((ok === true ? 'ok   ' : ok === null ? 'NOT RUN ' : 'FAIL ') + what + (ok !== true && why ? ': ' + why : '')) }
   console.log(bad ? `${bad} failed` : `${tool} check: ok`); return bad;
 }
 
@@ -263,6 +267,7 @@ function selfTest() {
   T('a lathe faces out (the side of a cup points away from its middle)', () => { const g = lathe({ pts: [[0, 0], [1, 0], [1, 1], [0, 1]] }); const side = g[1]; const i = side.pos.findIndex(p => p[1] > 0.4 && p[1] < 0.6 && Math.abs(p[2] - 1) < 1e-6) ?? 0; return side.nor.some((n, k) => side.pos[k][2] > 0.99 && n[2] > 0.9) });
   T('the 3D check fails a folder with a broken model and nothing else', () => { const d = path.join(tmp, 'broken'); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'model.glb'), 'not a model'); const r = check(d); return r.filter(x => !x[0]).length >= 3 });
   T('the 3D check fails a viewer that still points at disk', () => { const d = path.join(tmp, 'disk'); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'viewer.html'), '<script type="module">import x from "file:///C:/three.module.js"</script>OrbitControls gltf-binary;base64'); return check(d).some(([ok, w]) => !ok && /one file/.test(w)) });
+  T('the 3D check fails a blank turntable', () => { if (!HAS_FFMPEG()) return true; const d = path.join(tmp, 'blankturn'); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'model.glb'), glb(build('mug'))); spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0xe8e4dc:s=360x360:d=3', '-pix_fmt', 'yuv420p', path.join(d, 'turntable.mp4')]); return check(d).some(([ok, w]) => ok === false && /every turntable frame/.test(w)) });
   T('the backdrop test: a flat picture is blank, a shape in the middle is not cut, a shape off the edge is', () => { const w = 40, h = 40, mk = f => { const px = Buffer.alloc(w * h, 230); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (f(x, y)) px[y * w + x] = 60; return { px, w, h } };
     const blank = subject(mk(() => false)), mid = subject(mk((x, y) => x > 12 && x < 28 && y > 10 && y < 30)), off = subject(mk((x, y) => x > 25 && y > 10 && y < 30));
     return blank.fill === 0 && mid.fill > 0.1 && !mid.cut.length && off.cut.includes('right') });

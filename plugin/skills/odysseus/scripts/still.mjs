@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { RECIPES, COLOURS, pick, colourOf, build, glb, writePage, render, grey, subject, report, backdropFor } from './model3d.mjs';
+import { RECIPES, COLOURS, pick, colourOf, build, glb, writePage, render, grey, subject, report, backdropFor, HAS_FFMPEG } from './model3d.mjs';
 import { needThree } from './three-path.mjs';
 import { sizes } from './browser.mjs';
 
@@ -40,6 +40,7 @@ export function make({ request = '', from, out, shape = '4:5', colour, bg }) {
 // the picture finish check: the right size, something in it, the subject whole and a fair size, not a stock sample
 export function check(file, { shape, sample } = {}) {
   const rows = [], T = (what, ok, why = '') => rows.push([ok, what, why]);
+  if (!HAS_FFMPEG()) { T('the picture', null, 'ffmpeg and ffprobe are not installed, so the picture was not looked at: install ffmpeg, then run the check again'); return rows }
   const sz = fs.existsSync(file) ? probe(file) : null; T('the picture opens', !!sz, fs.existsSync(file) ? 'it is not a picture ffmpeg can read' : 'file not found: ' + file);
   if (!sz) return rows;
   if (shape) { const [w, h] = shapeOf(shape); T(`it is ${w}x${h} (${shape})`, sz[0] === w && sz[1] === h, `it is ${sz.join('x')}`) }
