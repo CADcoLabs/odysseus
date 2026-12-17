@@ -15,7 +15,7 @@ for (const [name, list] of Object.entries(SHEETS)) {
     const p = path.join(img, slug + '.jpg');
     if (!fs.existsSync(p)) { console.error('missing picture ' + slug); process.exit(1); }
     args.push('-i', p);
-    f.push(`[${i}]scale=480:270,drawtext=${font}text='${label.replace(/'/g, "\u2019")}':x=12:y=h-th-12:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=7[v${i}]`);
+    f.push(`[${i}]scale=480:270,drawtext=${font}text='${label.replace(/'/g, "\u2019")}':x=12:y=h-th-12:fontsize=22:fontcolor=white:box=1:boxcolor=black@0.72:boxborderw=7[v${i}]`); // portable-ok: a maintainer tool for the gallery pictures, run on a machine whose ffmpeg has drawtext
   });
   const lay = list.map((_, i) => `${(i % 4) * 484}_${Math.floor(i / 4) * 274}`).join('|');
   f.push(list.map((_, i) => `[v${i}]`).join('') + `xstack=inputs=${list.length}:layout=${lay}:fill=0x111111`);

@@ -10,6 +10,7 @@ import './oops.js'; // plain-English errors
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { ffmpegHas } from './drawtext.mjs'; // optional ffmpeg filters, asked before use (Homebrew's ffmpeg has none)
 import { fileURLToPath } from 'node:url';
 
 const opts = list => { const o = { _: [] }; for (let i = 0; i < list.length; i++) { const k = list[i]; if (!k.startsWith('--')) { o._.push(k); continue } const v = list[i + 1]; if (v === undefined || v.startsWith('--')) o[k.slice(2)] = true; else { o[k.slice(2)] = v; i++ } } return o };
@@ -43,7 +44,7 @@ function v360(o) {
   console.log(`flat shot: ${W}x${H}, looking ${yaw} degrees across and ${pitch} up, ${fov} degrees wide: ${path.resolve(out)}`);
 }
 // HDR and ACES need ffmpeg's zscale filter (libzimg); some builds (Homebrew's) leave it out
-export const hasZscale = () => / zscale /.test(spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8' }).stdout || '');
+export const hasZscale = () => ffmpegHas('zscale');
 const needZscale = what => { if (!hasZscale()) throw Error(`${what} needs ffmpeg's zscale filter, and this ffmpeg was built without it: install a full build (gyan.dev on Windows, the static builds from johnvansickle.com on Linux, or ffmpeg from the official macOS builds), then run this again`) };
 function hdr(o) {
   needZscale('An HDR master');

@@ -1,0 +1,32 @@
+name: Rerun a Mac job left without a runner
+# The Mac job is sometimes cancelled before it starts because no Mac machine is free. That shows as a red X
+# and was chased as a failure (LESSONS.md). When a Check run ends with only its Mac job cancelled and every
+# other job green, run that job once more. A run cancelled by a newer push (every job cancelled) is left alone,
+# and a second cancellation is left for a person: the Mac road is also checked on Linux (ODYSSEUS_FFMPEG_AS=mac).
+on:
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+permissions:
+  actions: write
+  contents: read
+jobs:
+  rerun:
+    if: github.event.workflow_run.run_attempt == 1 && github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN/jobs" --jq '.jobs[] | "\(.conclusion) \(.name)"')
+          echo "$jobs"
+          mac_cancelled=$(echo "$jobs" | grep -c '^cancelled .*macos' || true)
+          others_bad=$(echo "$jobs" | grep -v 'macos' | grep -vc '^success ' || true)
+          if [ "$mac_cancelled" -ge 1 ] && [ "$others_bad" -eq 0 ]; then
+            echo "Only the Mac job was cancelled (no runner): running it once more."
+            gh run rerun "$RUN" --repo "$REPO" --failed
+          else
+            echo "Nothing to rerun: either a real failure, or the whole run was replaced by a newer push."
+          fi

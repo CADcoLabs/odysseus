@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readCues, buildAss } from './captions.mjs';
+import { ffmpegHas } from './drawtext.mjs'; // optional ffmpeg filters, asked before use (Homebrew's ffmpeg has none)
 
 const argv = process.argv.slice(2), a = { _: [] };
 for (let i = 0; i < argv.length; i++) argv[i].startsWith('--') ? a[argv[i].slice(2)] = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true : a._.push(argv[i]);
@@ -89,6 +90,7 @@ for (const k of list) {
   else vf = `split[a][b];[b]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},gblur=sigma=40,eq=brightness=-0.08[bg];[a]scale=${W}:${H}:force_original_aspect_ratio=decrease:flags=lanczos[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2`;
   let dir = null, subsArg = '';
   if (a.subs) {
+    if (!ffmpegHas('subtitles')) throw new Error('captions cannot be burned in: this ffmpeg has no subtitles filter (libass). Leave out --subs and upload the captions file beside the video, or install an ffmpeg built with libass (on a Mac: brew install ffmpeg-full)');
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'exp-'));
     if (/.ass$/i.test(a.subs)) { const t = fs.readFileSync(a.subs, 'utf8'), m = t.match(/PlayResX:s*(d+)[sS]*?PlayResY:s*(d+)/); if (m && Math.abs(m[1] / m[2] - W / H) > 0.01) console.log(`${k}: ${a.subs} was made for ${m[1]}x${m[2]}, so it will stretch. Give an .srt instead and the captions are made for each shape.`); fs.writeFileSync(path.join(dir, 'c.ass'), t); }
     else fs.writeFileSync(path.join(dir, 'c.ass'), buildAss(readCues(a.subs), { style: a.style || (H > W ? 'bold' : 'film'), shape: H > W ? '9:16' : W === H ? '1:1' : '16:9', font: a.font, accent: a.accent }).ass);
