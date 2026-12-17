@@ -53,7 +53,7 @@ export const BSKY_HOW = 'Bluesky public search answered "sign in needed" for an 
 async function bluesky(q, cov) {
   try {
     const j = await getJson(`https://public.api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(q)}&sort=top&limit=50`, 'bluesky');
-    return (j.posts || []).map(p => ({ platform: 'bluesky', url: `https://bsky.app/profile/${p.author?.handle}/post/${String(p.uri).split('/').pop()}`, title: tidy(p.record?.text, 300), text: tidy(p.record?.text, 280), author: '@' + (p.author?.handle || ''), date: iso(p.record?.createdAt || p.indexedAt), likes: p.likeCount ?? null, comments: p.replyCount ?? null, shares: p.repostCount ?? null, views: null }));
+    return (j.posts || []).map(p => ({ platform: 'bluesky', url: `https://bsky.app/profile/${p.author?.handle}/post/${String(p.uri).split('/').pop()}`, title: tidy(p.record?.text, 300), text: tidy(p.record?.text, 280), author: '@' + (p.author?.handle || ''), date: iso(p.record?.createdAt || p.indexedAt), likes: p.likeCount ?? null, comments: p.replyCount ?? null, shares: p.repostCount ?? null, views: null })); // portable-ok: an at:// URI, always "/"
   } catch (e) { cov.push(e.status === 401 || e.status === 403 ? BSKY_HOW : 'bluesky: ' + e.message); return []; }
 }
 export const BILI_HOW = 'Bilibili search refused an anonymous reader (it wants a browser cookie, which Odysseus never asks for or keeps); use a plug-in (listen.mjs plugins) and import its export';

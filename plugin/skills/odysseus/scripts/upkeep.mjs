@@ -283,7 +283,7 @@ export function releaseCheck(root) {
 function npmPack(root) {
   for (const d of [root, SKILL]) { const f = path.join(d, 'package.json'); if (!fs.existsSync(f)) continue; const j = JSON.parse(fs.readFileSync(f, 'utf8'));
     if (!j.name || !j.version) { console.log(`${path.relative(root, f) || 'package.json'}: no name or version, so it is not an npm package; npm pack skipped.`); continue }
-    const r = spawnSync('npm pack --dry-run --json', { cwd: d, encoding: 'utf8', shell: true }); if (r.status) { console.log('npm pack --dry-run failed: ' + (r.stderr || '').trim().split('\n').pop()); continue }
+    const r = spawnSync('npm pack --dry-run --json', { cwd: d, encoding: 'utf8', shell: true }); if (r.status) { console.log('npm pack --dry-run failed: ' + (r.stderr || '').trim().split('\n').pop()); continue } // portable-ok: a fixed command with no paths in it
     const p = JSON.parse(r.stdout)[0]; console.log(`npm pack would ship ${p.entryCount} files, ${(p.size / 1024).toFixed(0)} KB, as ${p.filename}.`) }
 }
 
