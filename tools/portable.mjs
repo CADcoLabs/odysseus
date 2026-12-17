@@ -25,6 +25,9 @@ export const RULES = [
   { id: 'foreign-basename', lesson: 'path.basename only splits on this computer\'s separator: a Zotero path from Windows kept its folders on Linux',
     file: () => true, line: l => /path\.basename\(\s*[\w.]*(pdf|zotero|bib|ref\b|refs\[)/i.test(l),
     fix: 'for a path that came from a file or another computer, split on both separators (.split(/[\\\\/]/).pop()) or use path.win32.basename' },
+  { id: 'shell-splits-paths', lesson: 'with shell: true, Windows joins the arguments with spaces, so "E:\\YouTube Channel\\build.ps1" arrived as E:\\YouTube: watch.mjs failed for every maker with a space in a folder name',
+    file: (t, f) => !/spawnargs\.mjs$/.test(f), line: l => /[{,]\s*shell:\s*(?!false\b)[^,}\s]/.test(l) || /spawn(Sync)?\(\s*\[[^\]]*\]\.join\(\s*' '\s*\)/.test(l),
+    fix: "use spawnArgs / spawnArgsSync from ./spawnargs.mjs (quotes each argument when Windows needs its shell); a whole command line the maker wrote can stay a string: mark it // portable-ok" },
   { id: 'windows-only-command', lesson: 'where, cmd, powershell and reg exist only on Windows',
     file: t => !/process\.platform|win32/.test(t), line: l => /spawn(Sync)?\(\s*['"](where|cmd|powershell|reg)(\.exe)?['"]/.test(l),
     fix: 'check process.platform first, or use a command every system has' },
@@ -48,10 +51,10 @@ export function scan(list = files) {
 function selfTest() {
   const tmp = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TEMP || process.env.TMPDIR || '/tmp'), 'portable-'));
   const w = (n, t) => { const p = path.join(tmp, n); fs.writeFileSync(p, t); return p; };
-  const bad = [w('a.mjs', "run('ffmpeg', ['-vf', `drawtext=text=x`]);\n"), w('b.mjs', "const n = ref.pdf.split('/').pop();\n"), w('c.mjs', "spawnSync('where', ['ffmpeg']);\n"), w('d.mjs', "spawnSync('ffmpeg', ['-hide_banner', '-filters']);\n"), w('e.mjs', "const n = path.basename(r.pdf);\n")];
-  const good = [w('f.mjs', "import { ffmpegHas } from './drawtext.mjs'; if (ffmpegHas('drawtext')) run('ffmpeg', ['-vf', 'drawtext=text=x']);\n"), w('g.mjs', "const n = ref.pdf.split(/[\\\\/]/).pop();\nconst m = x.split('/').pop(); // portable-ok: a URL path\n"), w('h.mjs', "if (process.platform === 'win32') spawnSync('where', ['ffmpeg']);\n")];
+  const bad = [w('a.mjs', "run('ffmpeg', ['-vf', `drawtext=text=x`]);\n"), w('b.mjs', "const n = ref.pdf.split('/').pop();\n"), w('c.mjs', "spawnSync('where', ['ffmpeg']);\n"), w('d.mjs', "spawnSync('ffmpeg', ['-hide_banner', '-filters']);\n"), w('e.mjs', "const n = path.basename(r.pdf);\n"), w('i.mjs', "spawn(cmd, args, { stdio: 'inherit', shell: WIN });\n")];
+  const good = [w('f.mjs', "import { ffmpegHas } from './drawtext.mjs'; if (ffmpegHas('drawtext')) run('ffmpeg', ['-vf', 'drawtext=text=x']);\n"), w('g.mjs', "const n = ref.pdf.split(/[\\\\/]/).pop();\nconst m = x.split('/').pop(); // portable-ok: a URL path\n"), w('h.mjs', "if (process.platform === 'win32') spawnSync('where', ['ffmpeg']);\n"), w('j.mjs', "spawnSync(cmd, args, { shell: false }); ok('it suits the shell: ' + x);\n")];
   const hit = f => scan([f]).filter(x => x.rule !== 'crlf');
-  const want = ['optional-filter', 'one-separator', 'windows-only-command', 'filter-probe', 'foreign-basename'];
+  const want = ['optional-filter', 'one-separator', 'windows-only-command', 'filter-probe', 'foreign-basename', 'shell-splits-paths'];
   bad.forEach((f, i) => { if (!hit(f).some(x => x.rule === want[i])) { console.error('FAIL portable: missed ' + want[i]); process.exit(1); } });
   good.forEach(f => { const h = hit(f); if (h.length) { console.error('FAIL portable: false alarm ' + JSON.stringify(h)); process.exit(1); } });
   fs.rmSync(tmp, { recursive: true, force: true });

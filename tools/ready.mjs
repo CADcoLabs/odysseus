@@ -9,12 +9,12 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnArgsSync } from '../plugin/skills/odysseus/scripts/spawnargs.mjs';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const hook = process.argv.includes('--hook'), full = process.argv.includes('--full'), changedOnly = process.argv.includes('--changed');
 const run = (what, cmd, args, cwd = root) => {
   process.stdout.write(what + '... ');
-  const viaShell = process.platform === 'win32' && cmd === 'npm'; // npm is a .cmd file on Windows
-  const r = viaShell ? spawnSync([cmd, ...args].join(' '), { cwd, encoding: 'utf8', shell: true }) : spawnSync(cmd, args, { cwd, encoding: 'utf8' });
+  const r = spawnArgsSync(cmd, args, { cwd, encoding: 'utf8' }); // npm is a .cmd on Windows: quoted, never split
   if (r.status !== 0) { console.log('FAILED\n' + (r.stdout || '') + (r.stderr || '')); process.exit(1); }
   console.log('ok');
 };
