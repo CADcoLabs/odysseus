@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { RECIPES, COLOURS, pick, colourOf, build, glb, writePage, render, grey, subject, report } from './model3d.mjs';
+import { RECIPES, COLOURS, pick, colourOf, build, glb, writePage, render, grey, subject, report, backdropFor } from './model3d.mjs';
 import { needThree } from './three-path.mjs';
 import { sizes } from './browser.mjs';
 
@@ -28,9 +28,9 @@ export function make({ request = '', from, out, shape = '4:5', colour, bg }) {
   else {
     const name = pick(request); if (!name) throw Error(`No free picture subject matches "${request}". It can picture: ${Object.keys(RECIPES()).join(', ')}. Or bring a model: still.mjs make --from your.glb --out <folder>`);
     const col = colour ? (COLOURS[String(colour).toLowerCase()] || colour) : colourOf(request);
-    fs.writeFileSync(g, glb(build(name, { colour: col }))); meta = { request, subject: name, colour: col || null };
+    fs.writeFileSync(g, glb(build(name, { colour: col }))); meta = { request, subject: name, colour: col || RECIPES()[name].materials.main?.c || null };
   }
-  const back = bg ? (COLOURS[String(bg).toLowerCase()] || bg) : colourOf(request, 'bg'), b = back ? [mix(back, 0.55), mix(back, 0.25)] : ['#f3f1ec', '#d8d3ca'];
+  const back = bg ? (COLOURS[String(bg).toLowerCase()] || bg) : colourOf(request, 'bg'), b = back ? [mix(back, 0.55), mix(back, 0.25)] : backdropFor(meta.colour);
   const page = writePage(path.join(out, 'picture.html'), { glbFile: g, mode: 'still', bg: b, title: meta.subject || 'picture' });
   const pic = path.join(out, 'picture.png'); render(page, pic, ['--still', '0', '--shape', `${w}x${h}`]);
   fs.writeFileSync(path.join(out, 'picture.json'), JSON.stringify({ ...meta, background: back || 'studio grey', size: [w, h], made: new Date().toISOString(), tool: 'still.mjs' }, null, 2));
@@ -46,7 +46,7 @@ export function check(file, { shape, sample } = {}) {
   else T('it is big enough to post (1080 px or more on its short side)', Math.min(...sz) >= 1080, `it is ${sz.join('x')}: render it at 1080 or more`);
   const s = subject(grey(file, { w: 160 }));
   T('it is not blank or flat', s.sd > 6, 'almost one colour: the render failed or the subject is missing');
-  T('the subject is a fair size (8% to 85% of the frame)', s.fill >= 0.08 && s.fill <= 0.85, `the subject is ${(s.fill * 100).toFixed(0)}% of the frame: ${s.fill < 0.08 ? 'too small, move the camera in' : 'too big, it fills the frame'}`);
+  T('the subject is a fair size (it spans at least 40% of the frame one way, and leaves some backdrop)', s.span >= 0.4 && s.fill <= 0.85, s.span < 0.4 ? `it spans only ${(s.span * 100).toFixed(0)}% of the frame: move the camera in` : `it covers ${(s.fill * 100).toFixed(0)}% of the frame: give it room`);
   T('the subject is whole (not cut off at an edge)', !s.cut.length, `cut at the ${s.cut.join(', ')}: give it room`);
   if (sample) { const q = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-i', sample, '-filter_complex', '[0]scale=256:256,format=gray[a];[1]scale=256:256,format=gray[b];[a][b]ssim=stats_file=-', '-f', 'null', '-'], { encoding: 'utf8' }); const m = /All:([\d.]+)/.exec((q.stderr || '') + (q.stdout || '')) || /All:([\d.]+)/.exec(q.stdout || ''), v = m ? +m[1] : NaN;
     T('it is not the style\'s sample picture', Number.isFinite(v) && v < 0.9, Number.isFinite(v) ? `it matches the sample (SSIM ${v.toFixed(2)}): make the subject asked for` : 'could not compare it with the sample') }
@@ -56,7 +56,7 @@ export function check(file, { shape, sample } = {}) {
 function selfTest() {
   let bad = 0; const T = (t, f) => { let ok = false; try { ok = !!f() } catch (e) { t += ` (${e.message})` } if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + t) };
   const tmp = fs.mkdtempSync(path.join(process.env.TEMP || process.env.TMPDIR || '/tmp', 'still-')), mk = (n, vf) => { const f = path.join(tmp, n); spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=0xe8e4dc:s=1080x1350', '-frames:v', '1', ...(vf ? ['-vf', vf] : []), f]); return f };
-  const good = mk('good.png', 'drawbox=x=340:y=420:w=400:h=520:color=0x2f6fb5:t=fill'), blank = mk('blank.png'), cut = mk('cut.png', 'drawbox=x=800:y=420:w=400:h=520:color=0x2f6fb5:t=fill'), tiny = mk('tiny.png', 'drawbox=x=520:y=650:w=40:h=40:color=0x2f6fb5:t=fill');
+  const good = mk('good.png', 'drawbox=x=340:y=360:w=400:h=640:color=0x2f6fb5:t=fill'), blank = mk('blank.png'), cut = mk('cut.png', 'drawbox=x=800:y=420:w=400:h=520:color=0x2f6fb5:t=fill'), tiny = mk('tiny.png', 'drawbox=x=520:y=650:w=40:h=40:color=0x2f6fb5:t=fill');
   const fails = (f, o, re) => check(f, o).some(([ok, w]) => !ok && re.test(w)), clean = (f, o) => check(f, o).every(([ok]) => ok);
   T('a picture with a whole subject passes', () => clean(good, { shape: '4:5' }));
   T('a blank picture fails', () => fails(blank, {}, /blank/));

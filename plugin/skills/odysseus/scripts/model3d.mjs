@@ -145,14 +145,21 @@ const canvas = document.getElementById('c'), r = new THREE.WebGLRenderer({ canva
 r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), pm = new THREE.PMREMGenerator(r); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
 const cam = new THREE.PerspectiveCamera(30, 1, 0.001, 1000), key = new THREE.DirectionalLight(0xffffff, 1.6); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6; scene.add(key, key.target, new THREE.HemisphereLight(0xffffff, 0x8a8070, 0.35));
-const pivot = new THREE.Group(); scene.add(pivot); let ready, driven = false, controls, dist = 1, centre = new THREE.Vector3();
-function frame() { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * cam.aspect), half = Math.min(vf, hf); cam.position.copy(centre).add(new THREE.Vector3(Math.sin(0.6) * Math.cos(0.32), Math.sin(0.32), Math.cos(0.6) * Math.cos(0.32)).multiplyScalar(dist / Math.sin(half))); cam.lookAt(centre); cam.updateProjectionMatrix(); }
+const pivot = new THREE.Group(); scene.add(pivot); let ready, driven = false, controls, centre = new THREE.Vector3(), pts = [];
+// fit the camera to the model's own outline (every angle it turns through, for a turntable), not a sphere round it,
+// so a long jet fills a tall frame and a tall rocket a wide one
+function frame() { const w = innerWidth, h = innerHeight; r.setSize(w, h, false); cam.aspect = w / h; const tv = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2), th = tv * cam.aspect, m = 0.84;
+  const d = new THREE.Vector3(Math.sin(0.6) * Math.cos(0.32), Math.sin(0.32), Math.cos(0.6) * Math.cos(0.32)), fw = d.clone().negate(), rt = new THREE.Vector3().crossVectors(fw, new THREE.Vector3(0, 1, 0)).normalize(), up = new THREE.Vector3().crossVectors(rt, fw);
+  let D = 0; for (const p of pts) { const q = p.clone().sub(centre), x = Math.abs(q.dot(rt)), y = Math.abs(q.dot(up)), z = q.dot(fw); D = Math.max(D, x / (th * m) - z, y / (tv * m) - z) }
+  cam.position.copy(centre).addScaledVector(d, D); cam.near = D / 100; cam.far = D * 100; cam.lookAt(centre); cam.updateProjectionMatrix(); }
 window.film = { seconds: SECONDS, ready: ready = new Promise((ok, no) => {
   const b = Uint8Array.from(atob(GLB.split(',')[1]), c => c.charCodeAt(0));
   new GLTFLoader().parse(b.buffer, '', g => {
     const m = g.scene; m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true } }); pivot.add(m);
     const bb = new THREE.Box3().setFromObject(m), s = bb.getBoundingSphere(new THREE.Sphere()); m.position.x -= (bb.min.x + bb.max.x) / 2; m.position.z -= (bb.min.z + bb.max.z) / 2; m.position.y -= bb.min.y;
-    centre.set(0, (bb.max.y - bb.min.y) / 2, 0); dist = s.radius * 1.12;
+    const H = bb.max.y - bb.min.y, X = (bb.max.x - bb.min.x) / 2, Z = (bb.max.z - bb.min.z) / 2; centre.set(0, H / 2, 0);
+    if (MODE === 'turntable') { const rr = Math.hypot(X, Z); for (let k = 0; k < 32; k++) for (const y of [0, H]) pts.push(new THREE.Vector3(rr * Math.cos(k / 32 * Math.PI * 2), y, rr * Math.sin(k / 32 * Math.PI * 2))) }
+    else for (const x of [-X, X]) for (const y of [0, H]) for (const z of [-Z, Z]) pts.push(new THREE.Vector3(x, y, z));
     const R = s.radius; key.position.set(R * 2.2, R * 4, R * 3); key.target.position.copy(centre); Object.assign(key.shadow.camera, { left: -R * 2, right: R * 2, top: R * 2, bottom: -R * 2, near: R * 0.1, far: R * 12 }); key.shadow.camera.updateProjectionMatrix(); key.shadow.bias = -0.0005; key.shadow.normalBias = R * 0.01;
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(R * 40, R * 40), FLOOR ? new THREE.MeshStandardMaterial({ color: FLOOR, roughness: 0.85 }) : new THREE.ShadowMaterial({ opacity: 0.22 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
     frame(); ok(1);
@@ -177,19 +184,23 @@ export function render(page, out, args) {
 // ---------- the 3D final check ----------
 // pixels of a picture or a video frame, grey, small: for blank, flat and cut-off tests
 export function grey(file, { w = 96, at } = {}) {
-  const q = spawnSync('ffmpeg', ['-v', 'error', ...(at !== undefined ? ['-ss', String(at)] : []), '-i', file, '-frames:v', '1', '-vf', `scale=${w}:-2:flags=area,format=gray`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 });
+  const q = spawnSync('ffmpeg', ['-v', 'error', ...(at !== undefined ? ['-ss', String(at)] : []), '-i', file, '-frames:v', '1', '-vf', `scale=${w}:-2:flags=area,format=rgb24`, '-f', 'rawvideo', '-'], { maxBuffer: 1 << 24 });
   if (q.status !== 0 || !q.stdout.length) throw Error(`ffmpeg could not read ${path.basename(file)}`);
-  return { px: q.stdout, w, h: q.stdout.length / w };
+  return { px: q.stdout, w, h: q.stdout.length / w / 3, ch: 3 };
 }
 // what stands out from the backdrop: the backdrop is guessed from the four corners (a gradient allowed)
-export function subject({ px, w, h }) {
-  const c = s => { const v = []; for (let y = s[1]; y < s[1] + 3; y++) for (let x = s[0]; x < s[0] + 3; x++) v.push(px[y * w + x]); v.sort((a, b) => a - b); return v[4] };
-  const tl = c([0, 0]), tr = c([w - 3, 0]), bl = c([0, h - 3]), br = c([w - 3, h - 3]); let n = 0, mean = 0, sd = 0; const edge = { top: 0, bottom: 0, left: 0, right: 0 };
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / (w - 1), v = y / (h - 1), bg = (tl * (1 - u) + tr * u) * (1 - v) + (bl * (1 - u) + br * u) * v, p = px[y * w + x]; mean += p; if (Math.abs(p - bg) > 22) { n++; if (y === 0) edge.top++; if (y === h - 1) edge.bottom++; if (x === 0) edge.left++; if (x === w - 1) edge.right++ } }
-  mean /= w * h; for (const p of px) sd += (p - mean) ** 2; sd = Math.sqrt(sd / (w * h));
-  const corners = Math.max(tl, tr, bl, br) - Math.min(tl, tr, bl, br);
-  return { fill: n / (w * h), sd, cut: Object.entries(edge).filter(([k, v]) => v > (/top|bottom/.test(k) ? w : h) * 0.04).map(([k]) => k), corners };
+export function subject({ px, w, h, ch = 1 }) {
+  const at = (x, y, c) => px[(y * w + x) * ch + c], corner = (x0, y0, c) => { const v = []; for (let y = y0; y < y0 + 3; y++) for (let x = x0; x < x0 + 3; x++) v.push(at(x, y, c)); v.sort((a, b) => a - b); return v[4] };
+  const C = [[0, 0], [w - 3, 0], [0, h - 3], [w - 3, h - 3]].map(([x, y]) => [...Array(ch).keys()].map(c => corner(x, y, c)));
+  let n = 0, mean = 0, sd = 0, x0 = w, x1 = -1, y0 = h, y1 = -1; const edge = { top: 0, bottom: 0, left: 0, right: 0 }, L = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / (w - 1), v = y / (h - 1); let d = 0, l = 0;
+    for (let c = 0; c < ch; c++) { const bg = (C[0][c] * (1 - u) + C[1][c] * u) * (1 - v) + (C[2][c] * (1 - u) + C[3][c] * u) * v, p = at(x, y, c); d = Math.max(d, Math.abs(p - bg)); l += p / ch }
+    L.push(l); mean += l; if (d > 14) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (y === 0) edge.top++; if (y === h - 1) edge.bottom++; if (x === 0) edge.left++; if (x === w - 1) edge.right++ } }
+  mean /= w * h; for (const l of L) sd += (l - mean) ** 2; sd = Math.sqrt(sd / (w * h));
+  return { fill: n / (w * h), span: n ? Math.max((x1 - x0 + 1) / w, (y1 - y0 + 1) / h) : 0, sd, cut: Object.entries(edge).filter(([k, v]) => v > (/top|bottom/.test(k) ? w : h) * 0.04).map(([k]) => k) };
 }
+// a backdrop the subject stands out from: a light subject gets a dark backdrop
+export function backdropFor(hex) { const n = parseInt(String(hex || '#888888').slice(1), 16), l = (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; return l > 0.72 ? ['#6b7480', '#3f454e'] : ['#f3f1ec', '#d8d3ca'] }
 const dur = f => +(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout || 0);
 export function check(dir) {
   const rows = [], T = (what, ok, why = '') => rows.push([ok, what, why]), f = n => path.join(dir, n);
@@ -234,7 +245,7 @@ export function make({ request = '', from, out, colour, seconds = 6, size = 1080
     fs.writeFileSync(path.join(out, 'model.glb'), glb(m)); meta = { request, recipe: name, colour: col || null, size: m.size, parts: m.parts.length };
   }
   fs.writeFileSync(path.join(out, 'model.json'), JSON.stringify({ ...meta, made: new Date().toISOString(), tool: 'model3d.mjs' }, null, 2));
-  const page = writePage(path.join(out, 'viewer.html'), { glbFile: path.join(out, 'model.glb'), seconds, title: meta.recipe || path.basename(from || 'model') });
+  const page = writePage(path.join(out, 'viewer.html'), { glbFile: path.join(out, 'model.glb'), seconds, bg: backdropFor(meta.colour || (meta.recipe && RECIPES()[meta.recipe].materials.main?.c)), title: meta.recipe || path.basename(from || 'model') });
   render(page, path.join(out, 'turntable.mp4'), ['--fps', '30', '--shape', `${size}x${size}`]);
   render(page, path.join(out, 'poster.png'), ['--still', '0', '--shape', `${size}x${size}`]);
   return meta;
