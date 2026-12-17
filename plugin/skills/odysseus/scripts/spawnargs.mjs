@@ -22,7 +22,8 @@ const plan = (cmd, args, opts) => needsShell(cmd) ? [[cmd, ...args].map(winQuote
 export const spawnArgs = (cmd, args = [], opts = {}) => spawn(...plan(cmd, args, opts));
 export const spawnArgsSync = (cmd, args = [], opts = {}) => spawnSync(...plan(cmd, args, opts));
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url) && process.argv[2] === 'test') {
+const fsMain = await import('node:fs'), isMain = !!process.argv[1] && ((a, b) => { try { return fsMain.realpathSync(path.resolve(a)) === fsMain.realpathSync(b); } catch { return path.resolve(a) === b; } })(process.argv[1], fileURLToPath(import.meta.url));
+if (isMain && process.argv[2] === 'test') {
   const fs = await import('node:fs'), os = await import('node:os');
   const ok = (c, t) => { if (!c) { console.error('FAIL ' + t); process.exit(1); } console.log('ok   ' + t); };
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'spawn args ')), f = path.join(d, 'a script with spaces.mjs');

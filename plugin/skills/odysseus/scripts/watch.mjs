@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
-import { spawnArgs, spawnArgsSync } from './spawnargs.mjs'; // arguments kept whole, spaces and all (LESSONS.md)
+import { spawnArgs } from './spawnargs.mjs'; // arguments kept whole, spaces and all (LESSONS.md)
 
 const argv = process.argv.slice(2), cut = argv.indexOf('--'), opts = cut < 0 ? argv : argv.slice(0, cut), cmd = cut < 0 ? [] : argv.slice(cut + 1), o = {}, pos = [];
 for (let i = 0; i < opts.length; i++) if (opts[i].startsWith('--')) o[opts[i].slice(2)] = opts[i + 1] === undefined || opts[i + 1].startsWith('--') ? true : opts[++i]; else pos.push(opts[i]);
@@ -34,7 +34,7 @@ export async function watch(command, out, { idleMs, tries, done, pollMs, minFree
   for (let t = 1; t <= tries; t++) {
     const gb = freeGB(out); // a full drive fails a render halfway and can stall the whole machine: stop before it starts
     if (gb < minFree) { log(`Not started: only ${gb.toFixed(1)} GB free where it writes (${path.resolve(out)}); it needs ${minFree} GB. Free space first: move finished videos to another drive, or let archive.mjs list the heavy files to back up or delete, then run it again.`); return 2; }
-    const started = Date.now(), child = spawnArgs(command[0], command.slice(1), { stdio: 'inherit', detached: !WIN });
+    const started = Date.now(), child = command.length === 1 && /\s/.test(command[0]) ? spawn(command[0], [], { stdio: 'inherit', detached: !WIN, shell: true }) : spawnArgs(command[0], command.slice(1), { stdio: 'inherit', detached: !WIN }); // portable-ok: one element is a whole command line the maker wrote
     saveJobs([...jobs().filter(j => j.pid !== child.pid), { pid: child.pid, cmd: command.join(' ').slice(0, 200), out: path.resolve(out), started: new Date(started).toISOString() }]);
     const r = await new Promise(res => {
       let seen = Math.max(started, scan(out).last);
