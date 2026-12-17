@@ -1,8 +1,14 @@
 # Changelog
 
-## UNRELEASED-LOOK-SLUG
+## 3.123.0
 
 - **The look gate reads the library.** The watchdog accepted a Look slug only if it had a hyphen, so a valid one-word slug such as `cutaway` always failed ("promised style cutaway"), and an unknown hyphenated one passed. It now looks the slug up in `styles.json`. Harness test: one-word and hyphenated pass, an unknown slug fails.
+
+## 3.122.0
+
+- **The master spec: a Short and a long form as equals** (`master.mjs`, guides/master.md). Root cause of the jitter, dead scenes, sudden cuts and squashed sound in every Short-to-long conversion (Odyssey, Dune): the long form was derived from the Short (its camera stretched, its voice spliced, its parts stream-copied, each stem levelled alone) and its faults were waived. Now each cut has its own script, whole voice take and timeline, one render, one frame rate for the whole project, and loudness set once. `master.mjs check --cut short|long` fails a delivered file on a mixed or unsteady frame rate, frame or sound gaps, sound and picture of different lengths, loudness off -14 or squashed under 3 LU, flash cuts under 0.4 s, stutter, cadence judder, and still stretches (2.5 s Short, 4 s long). It reads no waiver. `longform.mjs --cut short --seconds 40` makes the Short from short.txt in the same project, and both cuts run it before "ready"; the first cut records the project's frame rate in master.json.
+- **The route checks its own hand-over** (CEO ruling R2): after the sound is finished, the delivery check and the build record, `longform.mjs` (and `longform.mjs finish`) runs qc, `framegate audit` and `framegate handover` on the finished file. It prints "For the maker: ... ready" only when they pass; otherwise it prints REFUSED with the reason. On a 5-minute video the gate adds about 3 minutes.
+- **Long form, one command** (`longform.mjs`, parts/routes.md "light mode, long form"). `longform.mjs plan --minutes 5` says first how many words to write and how long the making takes, from measured runs (timeline.mjs quick long when it has its own). The voice is fitted to the asked length before anything else is made: kept within 5 %, set 0.87 to 1.15 times faster or slower, or stopped with how many words to cut or add (the baseline 856-word script for 5 minutes now stops instead of making 6.5 minutes). Wide 16:9 for YouTube by default. The film is built by light mode with a progress line every five minutes; then the delivered file is measured (length within 10 % of the ask, plays to the end, size, loudness), its build record written, and the real minutes per step kept in times.json.
 
 ## 3.121.0
 
