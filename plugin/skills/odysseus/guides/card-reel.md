@@ -7,7 +7,7 @@ The rules come from a channel that made these reels for weeks; the ones that hel
 | Rule | Checked |
 |---|---|
 | Card 1 is a face and a question | `"face": true` with where the face is (`fx`, `fy`), and the line ends with "?" |
-| 25 to 35 s spoken | estimated at 2.6 words a second before the voice; measured on the voice at build |
+| 25 to 35 s spoken, or the length the maker asked for within 10 % (`new --seconds 20`) | estimated at 2.6 words a second before the voice; measured on the voice at build |
 | 3 to 4 s a card | the same, spoken time only (the payoff card's 2 s hold at the end does not count) |
 | Every card its own real photo | a photo on two cards is refused; a card with no photo is refused |
 | The payoff on its own card | exactly one card has `"payoff": true`, never card 1 |

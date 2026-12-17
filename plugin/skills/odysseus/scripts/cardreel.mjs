@@ -47,6 +47,7 @@ export function newReel(dir, o = {}) {
   const look = T ? T.look : (o.look || 'journal'); if (!LOOKS.includes(look)) throw Error(`--look is one of ${LOOKS.join(', ')}`);
   fs.mkdirSync(path.join(dir, 'photos'), { recursive: true }); fs.mkdirSync(path.join(dir, 'sound'), { recursive: true });
   const R = { look, mood: T ? T.mood : (o.mood || 'warm'), accent: T ? T.accent || null : null, channel: T ? T.channel : (o.channel || ''), template: o.template ? path.resolve(o.template) : null, renders: [], caption: '', sources: '',
+    ...(+o.seconds > 0 && !o.points ? { asked: +o.seconds } : {}), // the length the maker asked for: the story reel is held to it (±10 %) instead of 25 to 35 s
     photos: { face: 'File:<the Commons file of the person, face visible>.jpg' },
     cards: [{ say: '<the hook, a question, about 3 s spoken>', big: '<the question on the card>?', img: 'face', face: true, fx: 0.5, fy: 0.35 },
       { say: '<one line, 8 to 10 words>', big: '<the line on the card>', img: '<photo key>' },
@@ -56,7 +57,7 @@ export function newReel(dir, o = {}) {
     Object.assign(R, { kind: 'points', points: n, seconds: sec, title: '<the hook on every card, e.g. 5 money mistakes>', ...(o.voice === 'computer' ? { voice: 'computer' } : {}), photos: {}, cards: Array.from({ length: n }, (_, i) => ({ say: `<point ${i + 1}, spoken, about ${Math.max(4, Math.round(((sec - RULES.tail) / n - RULES.gap) * (R.voice === 'computer' ? 1.85 : RULES.wps)))} words>`, big: `<point ${i + 1} on the card, a few words>` })) }) }
   wr(path.join(dir, 'reel.json'), R);
   const pf = path.join(dir, 'project.json'), P = fs.existsSync(pf) ? rd(pf) : { name: path.basename(dir), for: 'shorts', shape: '9:16' };
-  wr(pf, { ...P, format: 'card-reel', pipeline: P.pipeline || 'code', seconds: R.seconds || P.seconds || 30 });
+  wr(pf, { ...P, format: 'card-reel', pipeline: P.pipeline || 'code', seconds: R.seconds || R.asked || P.seconds || 30 });
   const rf = path.join(dir, 'rights.md'); if (!fs.existsSync(rf)) fs.writeFileSync(rf, `# Rights: ${path.basename(dir)}\n\n| Asset | Kind | Source | Licence | Proof | Credit |\n|---|---|---|---|---|---|\n| sound/voice | voice | the maker's voice tool | the maker's own | - | - |\n`);
   return R;
 }
@@ -89,7 +90,8 @@ export function check(R, dir) {
   const bad = [], C = R.cards || [], S = seconds(R), est = !R.timing, slack = est ? 0.3 : 0;
   if (!LOOKS.includes(R.look)) bad.push(`look "${R.look}" is not one of ${LOOKS.join(', ')}`);
   const total = R.timing ? R.timing.speechEnd : S.reduce((a, b) => a + b, 0);
-  if (total < RULES.total[0] - slack || total > RULES.total[1] + slack) bad.push(`the reel speaks ${total.toFixed(1)} s${est ? ' (estimated at 2.6 words a second)' : ''}; a card reel is 25 to 35 s`);
+  const win = R.asked ? [R.asked * .9, R.asked * 1.1] : RULES.total;
+  if (total < win[0] - slack || total > win[1] + slack) bad.push(`the reel speaks ${total.toFixed(1)} s${est ? ' (estimated at 2.6 words a second)' : ''}; ${R.asked ? `the maker asked for ${R.asked} s (${win[0].toFixed(0)} to ${win[1].toFixed(0)}): ${total > win[1] ? 'cut' : 'add'} a few words` : 'a card reel is 25 to 35 s'}`);
   C.forEach((c, i) => { const s = i === C.length - 1 && R.timing ? R.timing.speechEnd - R.timing.starts[i] : S[i];
     if (s < RULES.card[0] - slack || s > RULES.card[1] + slack) bad.push(`card ${i + 1} speaks ${s.toFixed(1)} s${est ? ' (estimated)' : ''}: each card is 3 to 4 s (${s < 3 ? 'add a few words or merge it' : 'split it'})`);
     if (!c.img || /^</.test(c.img)) bad.push(`card ${i + 1} has no photo: every card is its own real photo`);
@@ -231,7 +233,9 @@ function build(dir, o) {
   // 2. the picture (one of two), counted the moment it is made
   const pic = path.join(OUT, 'picture.mp4');
   if (!keep) { R.renders = [...(R.renders || []), new Date().toISOString()]; wr(path.join(dir, 'reel.json'), R);
-    const r = spawnSync(process.execPath, [path.join(HERE, 'render.mjs'), path.join(dir, 'film.html'), pic, '--shape', '9:16', '--fps', '24'], { stdio: 'inherit' }); if (r.status) throw Error('render.mjs failed (it still counts as a render)');
+    const n = Math.max(1, Math.ceil((T.starts[T.starts.length - 1] || 30) * 2.5 / 60)), t0 = Date.now(); console.log(`Working on the pictures, about ${n} minute${n > 1 ? 's' : ''}.`);
+    const r = spawnSync(process.execPath, [path.join(HERE, 'render.mjs'), path.join(dir, 'film.html'), pic, '--shape', '9:16', '--fps', '24'], { encoding: 'utf8', maxBuffer: 1 << 26 }); if (r.status) throw Error('render.mjs failed (it still counts as a render): ' + ((r.stderr || r.stdout || '').trim().split('\n').slice(-1)[0] || ''));
+    console.log(`  the pictures: done (${Math.round((Date.now() - t0) / 1000)} s).`);
     R.pictureTiming = T.starts; wr(path.join(dir, 'reel.json'), R) }
   // 3. sound: the voice on top, an original piano bed ducked under it, room tone, a CC0 sound on each cut and on the payoff
   const END = T.starts[T.starts.length - 1], SND = path.join(dir, 'sound'), A = 'aformat=sample_rates=48000:channel_layouts=mono';
@@ -265,10 +269,12 @@ function build(dir, o) {
   const run = (s, a) => spawnSync(process.execPath, [path.join(HERE, s), ...a], { encoding: 'utf8' }), last = r => ((r.stdout || '') + (r.stderr || '')).trim().split('\n').filter(Boolean).slice(-1)[0] || '';
   const qc = run('qc.mjs', [fin, '--project', dir]), dc = run('delivercheck.mjs', [fin, '--seconds', END.toFixed(3), '--fps', '24', '--lufs', '-14']);
   const pv = run('provenance.mjs', ['record', fin, '--from', ['reel.json', 'film.html', 'cardreel.data.js', path.join('sound', 'mix.wav'), 'photos'].map(f => path.join(dir, f)).join(','), '--by', 'cardreel.mjs']);
-  const want = +R.seconds, lenOk = !pts || Math.abs(END - want) / want <= RULES.fit;
-  fs.writeFileSync(path.join(OUT, 'checks.txt'), [`qc exit ${qc.status}`, qc.stdout, `delivercheck exit ${dc.status}`, dc.stdout, dc.stderr, `provenance exit ${pv.status}`, pv.stdout].join('\n'));
-  console.log(`Card reel ${name}: ${END.toFixed(1)} s${pts ? ` (asked ${want} s)` : ''}, ${R.cards.length} cards, look ${R.look}, picture ${R.renders.length} of ${RULES.renders}. qc ${qc.status === 0 ? 'PASS' : 'FAIL'}, delivered file ${dc.status === 0 ? 'PASS' : 'FAIL'}, build record ${pv.status === 0 ? 'written' : 'FAILED'}.\n  ${fin}\n  ${path.join(OUT, 'cover.jpg')}\n  ${path.join(OUT, 'caption.txt')}\n  checks: ${path.join(OUT, 'checks.txt')}`);
-  if (qc.status || dc.status || pv.status || !lenOk) { console.log(`REFUSED, not to be sent: ${[qc.status && 'qc: ' + last(qc), dc.status && 'delivered file: ' + last(dc), pv.status && 'build record: ' + last(pv), !lenOk && `${END.toFixed(1)} s is more than 10 % from the asked ${want} s`].filter(Boolean).join('; ')}`); process.exitCode = 2; return }
+  // R2: the hand-over gate runs here, on this exact file, after qc and the build record: "ready" is printed only when it passes
+  const fa = run('framegate.mjs', ['audit', fin]), ho = run('framegate.mjs', ['handover', fin, '--project', dir]);
+  const want = +R.seconds || +R.asked, lenOk = !want || Math.abs(END - want) / want <= RULES.fit;
+  fs.writeFileSync(path.join(OUT, 'checks.txt'), [`qc exit ${qc.status}`, qc.stdout, `delivercheck exit ${dc.status}`, dc.stdout, dc.stderr, `provenance exit ${pv.status}`, pv.stdout, `framegate audit exit ${fa.status}`, fa.stdout, `handover exit ${ho.status}`, ho.stdout].join('\n'));
+  console.log(`Card reel ${name}: ${END.toFixed(1)} s${pts ? ` (asked ${want} s)` : ''}, ${R.cards.length} cards, look ${R.look}, picture ${R.renders.length} of ${RULES.renders}. qc ${qc.status === 0 ? 'PASS' : 'FAIL'}, delivered file ${dc.status === 0 ? 'PASS' : 'FAIL'}, build record ${pv.status === 0 ? 'written' : 'FAILED'}, hand-over ${ho.status === 0 ? 'PASS' : 'FAIL'}.\n  ${fin}\n  ${path.join(OUT, 'cover.jpg')}\n  ${path.join(OUT, 'caption.txt')}\n  checks: ${path.join(OUT, 'checks.txt')}`);
+  if (qc.status || dc.status || pv.status || ho.status || !lenOk) { console.log(`REFUSED, not to be sent: ${[qc.status && 'qc: ' + last(qc), dc.status && 'delivered file: ' + last(dc), pv.status && 'build record: ' + last(pv), ho.status && 'hand-over: ' + ((ho.stdout.match(/NOT READY TO SEND: (.*)/) || [])[1] || last(ho)), !lenOk && `${END.toFixed(1)} s is more than 10 % from the asked ${want} s`].filter(Boolean).join('; ')}`); process.exitCode = 2; return }
   console.log(`For the maker: your reel is ready, ${END.toFixed(0)} seconds, ${R.cards.length} cards, upright for phones. It was checked before showing you: it plays clean to the end, the length${pts ? ' matches what you asked' : ' is right'}, the sound level suits phones and nothing flashes. Free: nothing was paid for or uploaded.${pts ? ` Next to it: the title, a description (its last line is a "Made with Odysseus" credit, yours to keep or delete), the caption and a cover picture.` : ' The caption to post with it is next to it.'} Nothing was posted; you post it.`);
 }
 
@@ -296,6 +302,7 @@ function selfTest() {
     const W = []; let t = 0.2; R.cards.forEach(c => { c.say.split(' ').forEach(w => { W.push({ w, s: t, e: t + 0.3 }); t += 0.36 }); t += 0.3 });
     const TT = timeCards(R, W); ok(TT.found === 8 && Math.abs(TT.starts[1] - (W[8].s + 0.03)) < 1e-6 && TT.words.every(x => x.c < 3), 'cards timed to their first words, captions three at a time');
     R.timing = { starts: TT.starts, speechEnd: TT.speechEnd };
+    ok(check({ ...R, asked: 20 }, dir).some(b => /asked for 20 s/.test(b)) && !check({ ...R, asked: Math.round(TT.speechEnd) }, dir).some(b => /asked for/.test(b)), 'the length the maker asked for holds a story reel');
     ok(seconds(R).slice(0, -1).every(s => s > 2.9 && s < 3.5), 'measured card lengths come from the voice: ' + seconds(R).join(', '));
     const R4 = { ...R, timing: { ...R.timing }, cards: [...R.cards, { ...R.cards[3], img: 'p9' }] }; ok(seconds(R4).every(Number.isFinite) && !R4.timing, 'a card added after the voice was timed drops the old timing');
     let threw = false; try { timeCards({ cards: [R.cards[0], { say: 'nothing like this at all' }] }, W) } catch (e) { threw = /were not heard/.test(e.message) } ok(threw, 'a card whose words are not in the voice is refused');
