@@ -232,7 +232,7 @@ export function lock(dir, to, yes) {
   wr(to, T); R.template = path.resolve(to); wr(path.join(dir, 'reel.json'), R); return T;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const a = process.argv.slice(2), o = {}, pos = []; for (let i = 0; i < a.length; i++) if (a[i].startsWith('--')) { const k = a[i].slice(2); o[k] = a[i + 1] === undefined || a[i + 1].startsWith('--') ? true : a[++i] } else pos.push(a[i]);
   const [cmd, dir] = pos, use = 'node scripts/cardreel.mjs new|photos|check|preview|lock|build <reel> | test   (see the top of this file)';
   if (cmd === 'test') selfTest();
