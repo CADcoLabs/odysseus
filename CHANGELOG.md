@@ -7,6 +7,7 @@
 - The look is locked once with the maker's own words (`lock --yes`) after a free preview sheet, and every later reel from that template keeps it; no build before the lock, and at most two renders a reel (`--keep-picture` remakes only the sound, cover and caption).
 - Cards start on the voice's own words (whisper.cpp through transcript.mjs, or a whisperX or plain word list), the rules are checked again on the real timing, and the spoken words show three at a time. The score is written in code by mood; the cut sounds are CC0 from the sound pack. Seven looks share one layout.
 - project.json says `format: card-reel`, so the send check runs in its card-reel mode. `ways.mjs --ask` routes "card reel" requests to it.
+- **Tips and list reels as cards** (`cardreel.mjs new --points 5 --seconds 20`, guides/card-reel.md, "Tips and lists"): one card a point with its number large when there is no photo, a title on every card, the asked length within 10 %, the free computer voice read card by card and fitted to the length (pauses, then pace 0.85 to 1.2), with a word count to cut or add when it cannot fit. A line with a number, a study or "most people" needs a source, asked of the maker. The build runs qc, the delivery check (plays to the end, length, size, loudness) and writes the build record itself; anything failing prints REFUSED. `ways.mjs --ask` routes "5 tips", "3 mistakes" and "card style" requests to it (`listreel`). The mix now reaches -14 LUFS on speech-heavy reels (gain, limiter, measured again).
 
 ## 3.119.0
 

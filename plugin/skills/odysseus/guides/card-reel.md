@@ -15,7 +15,7 @@ The rules come from a channel that made these reels for weeks; the ones that hel
 | One look, locked once | no build before the maker's yes is locked into a template; a reel that drifts from its template is refused |
 | At most two renders | a render counts the moment it starts; a third is refused; `--keep-picture` remakes the sound, cover and caption only, and only for a voice timed the same as the picture |
 
-Routing: `node scripts/ways.mjs --ask "a card reel about ..."` names it.
+Routing: `node scripts/ways.mjs --ask "a card reel about ..."` names it; a tips or list reel is `listreel` ("Tips and lists" below).
 
 ## The steps
 
@@ -31,3 +31,23 @@ Routing: `node scripts/ways.mjs --ask "a card reel about ..."` names it.
 ## The looks
 
 journal (dark, Cormorant, hard cuts), newspaper (paper, halftone grey, a slide), scrapbook (warm paper, Caveat, a page lift), film (sepia, Oswald, a roll), letter (sepia paper, a dissolve), museum (dark wall, Bodoni, a pan), ledger (black and white with a red wipe). The layout is the same in all seven: the rules decide where things go, the look only changes paper, ink, type, the photo treatment, the cut and the grain.
+
+## Tips and lists
+
+A tips or list reel ("5 money mistakes", "3 reasons to learn Spanish", "card style") is the same engine with one card a point. `ways.mjs --ask` names it `listreel`.
+
+| Rule | Checked |
+|---|---|
+| One card a point | `--points 5` makes five cards; a reel with any other count is refused |
+| The asked length | `--seconds 20`; before the voice, the words at the voice's pace must fit (the check says how many words to cut or add); after it, the reel is within 10 % of the ask, measured |
+| A title on every card | `"title"`, the hook ("5 money mistakes keeping you broke"); it is also the cover |
+| A source for every fact | a line with a number, a percentage, a study, experts or "most people" needs `"sources"` (a link or a book), asked of the maker, or the line reworded as plain advice |
+| At least 2 s a card | enough to read it |
+| Photos are optional | a card with no photo shows its number large in the look's accent; a card with a photo follows the photo rules above |
+
+1. `node scripts/cardreel.mjs new <reel> --points 5 --seconds 20 --voice computer`. It says how many words a spoken line can have.
+2. Fill reel.json: `title`, then each card's `say` (the spoken line) and `big` (the few words on the card); `sources` when a line states a fact.
+3. `cardreel.mjs build <reel> --voice computer`. The free computer voice reads each card; the pauses between cards, then the pace (0.85 to 1.2 times), fit it to the asked length, and it stops with a word count when it cannot. Then the picture (one of two), the sound, the cover and the caption, then qc, `delivercheck.mjs` (it plays to the end, the length, the size, the loudness) and the build record (`provenance.mjs record`), all run by the build. Any failure prints REFUSED and nothing goes to the maker. A reel that passes prints one plain line for the maker, beginning "For the maker:".
+4. The maker's own voice instead: put it in `sound/voice.wav` and build without `--voice`; it is timed by ear (`transcript.mjs`) and refused when it is more than 10 % off the asked length.
+
+A one-off tips reel needs no locked look. A channel that makes them every week locks its look once, as above.
