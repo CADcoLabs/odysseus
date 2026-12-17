@@ -12,6 +12,7 @@ Every check that failed only on another system, or only in CI, gets one line her
 | 2026-12-16 | watch.mjs gave up on `powershell -File "E:\YouTube Channel\...\build_world.ps1"` (found by the What If YOU chat) | on Windows, `shell: true` joins the arguments with spaces, so the path arrived as `E:\YouTube`; makers keep work in folders with spaces | `spawnargs.mjs` quotes each argument when Windows needs its shell (a .cmd or .bat) and uses no shell otherwise; `portable.mjs` rule `shell-splits-paths`; fixed in watch, rebuild, light and ready; harness runs a script whose path has a space |
 | 2026-12-16 | footage, cutjoin and play said "ffmpeg was not found" in Mac mode | the new switch reused `ODYSSEUS_FFMPEG`, which already names the ffmpeg program | the switch is `ODYSSEUS_FFMPEG_AS=mac`; before naming a new setting, `git grep` the name |
 | 2026-12-16 | watch's own self-test failed on a real machine and could write to the maker's real job list | the job list path was fixed when the script loaded, before the test pointed it at a temporary folder | the path is read when used; the test has its own folder |
+| 2026-12-17 | PR 99: the portable self-test hung 30 min on every CI system, fine on this PC | `git ls-files --eol` reads file contents; CI checks out part of the repo without them, so git fetched every missing file one by one | portable limits git to checked-out folders with GIT_NO_LAZY_FETCH=1 and a timeout; the portable rule lazy-fetch flags such calls |
 
 ## The routine
 

@@ -28,12 +28,15 @@ export const RULES = [
   { id: 'shell-splits-paths', lesson: 'with shell: true, Windows joins the arguments with spaces, so "E:\\YouTube Channel\\build.ps1" arrived as E:\\YouTube: watch.mjs failed for every maker with a space in a folder name',
     file: (t, f) => !/spawnargs\.mjs$/.test(f), line: l => /[{,]\s*shell:\s*(?!false\b)[^,}\s]/.test(l) || /spawn(Sync)?\(\s*\[[^\]]*\]\.join\(\s*' '\s*\)/.test(l),
     fix: "use spawnArgs / spawnArgsSync from ./spawnargs.mjs (quotes each argument when Windows needs its shell); a whole command line the maker wrote can stay a string: mark it // portable-ok" },
+  { id: 'lazy-fetch', lesson: 'CI checks out part of the repo without file contents; a git call that reads contents (ls-files --eol, cat-file, grep) fetched every missing file one by one and hung the harness for 30 min',
+    file: () => true, line: l => /['"]git['"][\s\S]*['"](--eol|cat-file|grep)['"]/.test(l) && !/GIT_NO_LAZY_FETCH/.test(l),
+    fix: "limit it to folders that are checked out and pass env: { ...process.env, GIT_NO_LAZY_FETCH: '1' }" },
   { id: 'windows-only-command', lesson: 'where, cmd, powershell and reg exist only on Windows',
     file: t => !/process\.platform|win32/.test(t), line: l => /spawn(Sync)?\(\s*['"](where|cmd|powershell|reg)(\.exe)?['"]/.test(l),
     fix: 'check process.platform first, or use a command every system has' },
 ];
 
-export function scan(list = files) {
+export function scan(list = files, eolCheck = list === files) {
   const out = [];
   for (const f of list) {
     const t = fs.readFileSync(f, 'utf8'), rel = path.relative(root, f).replace(/\\/g, '/');
@@ -43,7 +46,8 @@ export function scan(list = files) {
     }
   }
   // line endings: a file committed with CRLF changes on every checkout and breaks text matches on Linux and the Mac
-  const eol = spawnSync('git', ['ls-files', '--eol'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 }).stdout || '';
+  // only the folders scanned here: CI checks out part of the repo, and asking git about the rest fetched every missing file one by one (30 min)
+  const eol = eolCheck ? spawnSync('git', ['ls-files', '--eol', '--', 'plugin/skills/odysseus/scripts', 'tools'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26, timeout: 60000, env: { ...process.env, GIT_NO_LAZY_FETCH: '1' } }).stdout || '' : '';
   for (const l of eol.split('\n')) { const m = l.match(/^i\/crlf\s+\S+\s+\S.*?\t(.+)$/); if (m && /\.(mjs|js|json|md|yml|txt|html|css)$/.test(m[1])) out.push({ rule: 'crlf', at: m[1], fix: 'save it with LF line endings (git add --renormalize)', lesson: 'Windows line endings committed into a text file' }); }
   return out;
 }
@@ -51,10 +55,10 @@ export function scan(list = files) {
 function selfTest() {
   const tmp = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TEMP || process.env.TMPDIR || '/tmp'), 'portable-'));
   const w = (n, t) => { const p = path.join(tmp, n); fs.writeFileSync(p, t); return p; };
-  const bad = [w('a.mjs', "run('ffmpeg', ['-vf', `drawtext=text=x`]);\n"), w('b.mjs', "const n = ref.pdf.split('/').pop();\n"), w('c.mjs', "spawnSync('where', ['ffmpeg']);\n"), w('d.mjs', "spawnSync('ffmpeg', ['-hide_banner', '-filters']);\n"), w('e.mjs', "const n = path.basename(r.pdf);\n"), w('i.mjs', "spawn(cmd, args, { stdio: 'inherit', shell: WIN });\n")];
+  const bad = [w('a.mjs', "run('ffmpeg', ['-vf', `drawtext=text=x`]);\n"), w('b.mjs', "const n = ref.pdf.split('/').pop();\n"), w('c.mjs', "spawnSync('where', ['ffmpeg']);\n"), w('d.mjs', "spawnSync('ffmpeg', ['-hide_banner', '-filters']);\n"), w('e.mjs', "const n = path.basename(r.pdf);\n"), w('i.mjs', "spawn(cmd, args, { stdio: 'inherit', shell: WIN });\n"), w('k.mjs', "spawnSync('git', ['ls-files', '--eol'], { cwd: root });\n")];
   const good = [w('f.mjs', "import { ffmpegHas } from './drawtext.mjs'; if (ffmpegHas('drawtext')) run('ffmpeg', ['-vf', 'drawtext=text=x']);\n"), w('g.mjs', "const n = ref.pdf.split(/[\\\\/]/).pop();\nconst m = x.split('/').pop(); // portable-ok: a URL path\n"), w('h.mjs', "if (process.platform === 'win32') spawnSync('where', ['ffmpeg']);\n"), w('j.mjs', "spawnSync(cmd, args, { shell: false }); ok('it suits the shell: ' + x);\n")];
   const hit = f => scan([f]).filter(x => x.rule !== 'crlf');
-  const want = ['optional-filter', 'one-separator', 'windows-only-command', 'filter-probe', 'foreign-basename', 'shell-splits-paths'];
+  const want = ['optional-filter', 'one-separator', 'windows-only-command', 'filter-probe', 'foreign-basename', 'shell-splits-paths', 'lazy-fetch'];
   bad.forEach((f, i) => { if (!hit(f).some(x => x.rule === want[i])) { console.error('FAIL portable: missed ' + want[i]); process.exit(1); } });
   good.forEach(f => { const h = hit(f); if (h.length) { console.error('FAIL portable: false alarm ' + JSON.stringify(h)); process.exit(1); } });
   fs.rmSync(tmp, { recursive: true, force: true });
