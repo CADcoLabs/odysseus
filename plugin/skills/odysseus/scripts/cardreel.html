@@ -33,10 +33,10 @@ function photo(c, k) {
   const im = proc(c.img); if (!im) { if (!c.num) { g.fillStyle = '#000'; g.fillRect(0, 0, W, PH); return }
     // a point with no photo: its number, large, in the accent, with a slow push-in like a photo's
     const z = 1 + 0.06 * ease(k); g.save(); g.translate(W / 2, PH * 0.55); g.scale(z, z); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-    g.font = `${L.w} 560px '${L.head}', Georgia, serif`; g.fillStyle = L.acc; g.fillText(String(c.num), 0, 160);
+    /* lining figures: an old-style 1 reads as a capital I */ g.font = '800 480px Inter, Arial, sans-serif'; g.fillStyle = L.acc; g.fillText(String(c.num), 0, 160);
     // the label clears the numeral's tail (old-style 3, 4, 5 and 7 hang below the line in some faces)
     const below = g.measureText(String(c.num)).actualBoundingBoxDescent || 0; g.font = '600 34px Inter'; g.letterSpacing = '8px'; g.fillStyle = L.sub; g.fillText(`${c.num} OF ${c.of}`, 0, 160 + Math.max(100, below + 70)); g.restore();
-    if (D.title) { g.save(); g.textAlign = 'center'; g.font = `${L.w} 64px '${L.head}', Georgia, serif`; g.fillStyle = L.ink; wrap(D.title, g.font, 900).forEach((l, n) => g.fillText(l, W / 2, 190 + n * 72)); g.restore() } return }
+    if (D.title) { g.save(); g.textAlign = 'center'; g.font = `${L.w} 84px '${L.head}', Georgia, serif`; g.fillStyle = L.ink; wrap(D.title, g.font, 960).forEach((l, n) => g.fillText(l, W / 2, 170 + n * 92)); g.restore() } return }
   const z = 1.02 + 0.07 * ease(k), s = Math.max(W / im.width, PH / im.height) * z, w = im.width * s, h = im.height * s;
   let x = W / 2 - (c.fx ?? 0.5) * w, y = PH * 0.42 - (c.fy ?? 0.35) * h;
   x = Math.min(0, Math.max(W - w, x)); y = Math.min(0, Math.max(PH - h, y));

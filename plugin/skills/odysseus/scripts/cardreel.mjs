@@ -35,8 +35,9 @@ const reelOf = dir => { const f = path.join(dir, 'reel.json'); if (!fs.existsSyn
 const ff = (...a) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-v', 'error', '-y', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }); if (r.status) throw Error('ffmpeg: ' + (r.stderr || '').trim().split('\n').slice(-2).join(' ')); return r.stderr || '' };
 const ffLog = (...a) => spawnSync('ffmpeg', ['-hide_banner', '-y', ...a], { encoding: 'utf8', maxBuffer: 1 << 26 }).stderr || '';
 const dur = f => +spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f], { encoding: 'utf8' }).stdout;
-// words a second: the computer voice is slower than a person (measured on Windows, 2026-12: 59 words in 31.9 s)
-export const wpsOf = R => R && R.voice === 'computer' ? 1.85 : RULES.wps;
+// words a second: the computer voice is slower than a person, and varies with the lines (Windows, 2026-12: 1.85 on long lines,
+// 2.2 on short ones); the estimate takes 2.0 and the check before the voice allows for either, the voice is then fitted
+export const wpsOf = R => R && R.voice === 'computer' ? 2.0 : RULES.wps;
 const spoken = c => String(c.say || '').split(/\s+/).filter(w => /\w/.test(w)).length;
 const norm = w => String(w).toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -52,7 +53,7 @@ export function newReel(dir, o = {}) {
       { say: '<the payoff, on its own card>', big: '<the payoff>', img: '<photo key>', payoff: true }] };
   if (o.points) { const n = Math.round(+o.points), sec = +o.seconds || 30; if (!(n >= 2 && n <= 12)) throw Error('--points is how many points the reel makes: 2 to 12');
     if (!(sec >= 8 && sec <= 90)) throw Error('--seconds is the asked length: 8 to 90 seconds');
-    Object.assign(R, { kind: 'points', points: n, seconds: sec, title: '<the hook on every card, e.g. 5 money mistakes>', ...(o.voice === 'computer' ? { voice: 'computer' } : {}), photos: {}, cards: Array.from({ length: n }, (_, i) => ({ say: `<point ${i + 1}, spoken, about ${Math.max(4, Math.round(((sec - RULES.tail) / n - RULES.gap) * wpsOf(R)))} words>`, big: `<point ${i + 1} on the card, a few words>` })) }) }
+    Object.assign(R, { kind: 'points', points: n, seconds: sec, title: '<the hook on every card, e.g. 5 money mistakes>', ...(o.voice === 'computer' ? { voice: 'computer' } : {}), photos: {}, cards: Array.from({ length: n }, (_, i) => ({ say: `<point ${i + 1}, spoken, about ${Math.max(4, Math.round(((sec - RULES.tail) / n - RULES.gap) * (R.voice === 'computer' ? 1.85 : RULES.wps)))} words>`, big: `<point ${i + 1} on the card, a few words>` })) }) }
   wr(path.join(dir, 'reel.json'), R);
   const pf = path.join(dir, 'project.json'), P = fs.existsSync(pf) ? rd(pf) : { name: path.basename(dir), for: 'shorts', shape: '9:16' };
   wr(pf, { ...P, format: 'card-reel', pipeline: P.pipeline || 'code', seconds: R.seconds || P.seconds || 30 });
@@ -76,7 +77,7 @@ function checkPoints(R, dir) {
   // the asked length: estimated before the voice (the voice is then fitted to it), measured after
   // the asked length: before the voice, the words at the voice's pace must fit with the pauses and pace the build may use (fitPlan);
   // after it, the measured reel within 10 % of the ask
-  if (est) { const raw = C.map(c => spoken(c) / wpsOf(R)), P = fitPlan(raw, want), aim = want - C.length * RULES.gap - RULES.tail;
+  if (est) { const raw = C.map(c => spoken(c) / wpsOf(R)), P = fitPlan(raw, want, true), aim = want - C.length * RULES.gap - RULES.tail;
     if (!P.fits) bad.push(`the lines take about ${P.sum.toFixed(1)} s to say (at ${wpsOf(R)} words a second), asked ${want} s: write about ${Math.round(Math.abs(P.sum - aim) * wpsOf(R))} words ${P.sum > aim ? 'fewer' : 'more'}`) }
   else { const total = R.timing.starts[R.timing.starts.length - 1]; if (Math.abs(total - want) / want > RULES.fit) bad.push(`the reel runs ${total.toFixed(1)} s, asked ${want} s: more than 10 % off`) }
   const cl = claims(R); if (cl.length && !String(R.sources || '').trim()) bad.push(`card${cl.length > 1 ? 's' : ''} ${cl.map(i => i + 1).join(', ')} state${cl.length > 1 ? '' : 's'} a fact or a number ("${C[cl[0]].say.slice(0, 60)}"): ask the maker where it comes from and put the link or book in "sources" (or reword it as plain advice)`);
@@ -181,10 +182,11 @@ const CUT_SOUND = { journal: ['tick/fs528561.ogg', 0.5], newspaper: ['transition
 // the free computer voice, one card at a time, fitted to the asked length: the pauses between cards first (0.2 to 0.9 s, the end
 // 0.6 to 2 s), then the pace (0.85 to 1.2 times) when pauses alone cannot; past that it stops and says how many words to change.
 // Returns the words heard with their times, as a transcript would (the voice is written to sound/voice.wav).
-export function fitPlan(raw, want) {
-  const n = raw.length, sum = raw.reduce((a, b) => a + b, 0), room = s => want - s, ok = s => room(s) >= n * 0.2 + 0.6 && room(s) <= n * 0.9 + 2.0;
-  let f = 1; if (!ok(sum)) { f = sum / (want - n * RULES.gap - RULES.tail); if (!(f >= 0.85 && f <= 1.2)) return { f, fits: false, sum } }
-  const d = raw.map(x => x / f), left = room(d.reduce((a, b) => a + b, 0)), gap = Math.max(0.2, Math.min(0.9, (left - RULES.tail) / n)), tail = Math.max(0.6, Math.min(2.0, left - gap * n));
+export function fitPlan(raw, want, est = false) {
+  // est: words counted, not heard; the voice's pace varies about 10 % either way, so the check before it allows that much more
+  const n = raw.length, sum = raw.reduce((a, b) => a + b, 0), room = s => want - s, ok = s => room(s) >= n * 0.2 + 0.6 && room(s) <= n * 1.2 + 1.5, lo = est ? 0.75 : 0.85, hi = est ? 1.33 : 1.2;
+  let f = 1; if (!ok(sum)) { f = sum / (want - n * RULES.gap - RULES.tail); if (!(f >= lo && f <= hi)) return { f, fits: false, sum } }
+  const d = raw.map(x => x / f), left = room(d.reduce((a, b) => a + b, 0)), gap = Math.max(0.2, Math.min(1.2, (left - RULES.tail) / n)), tail = Math.max(0.6, Math.min(1.5, left - gap * n));
   const at = [0]; d.forEach((x, i) => at.push(+(at[i] + x + (i < n - 1 ? gap : tail)).toFixed(3)));
   return { f, fits: true, sum, d, gap, tail, at };
 }
@@ -252,6 +254,11 @@ function build(dir, o) {
   ff('-ss', '0.1', '-i', fin, '-frames:v', '1', '-q:v', '2', path.join(OUT, 'cover.jpg'));
   const used = [...new Set(R.cards.map(c => c.img))].map(k => R.credits?.[k]).filter(Boolean), who = [...new Set(used.map(c => c.author).filter(a => a && !/^unknown/i.test(a)))].join(', '), lics = [...new Set(used.map(c => c.licence))].join(', ');
   fs.writeFileSync(path.join(OUT, 'caption.txt'), `${(R.caption || '').trim()}${!used.length ? '' : who ? `\n\nPhotos: ${who} (${lics}, Wikimedia Commons).` : `\n\nPhotos: Wikimedia Commons (${lics}).`}${R.sources ? `\n\n${pts ? 'Sources' : 'Story'}: ${R.sources}.` : ''}\n`.replace(/^\n+/, ''));
+  if (pts) { // a tips reel goes out with the same package as light mode: a title, a description with a removable credit line
+    const capt = (R.caption || '').trim() || `${R.title}\n\n${R.cards.map((c, i) => `${i + 1}. ${c.big}`).join('\n')}`;
+    if (!(R.caption || '').trim()) fs.writeFileSync(path.join(OUT, 'caption.txt'), capt + (R.sources ? `\n\nSources: ${R.sources}.` : '') + '\n');
+    fs.writeFileSync(path.join(OUT, 'title.txt'), R.title + '\n');
+    fs.writeFileSync(path.join(OUT, 'description.txt'), capt + (R.sources ? `\n\nSources: ${R.sources}.` : '') + (/^(no|off|false)$/i.test(o.credit || '') ? '' : '\n\nMade with Odysseus, free: https://github.com/shihaanhussain/odysseus') + '\n') }
   wr(path.join(dir, 'reel.json'), R);
   // 5. the checks, run here and not left to anyone: qc (flashing, frames), the delivered file measured (it plays to the end, the
   // length, the size, the sound level), and the build record that shows the file comes from its sources and was not patched after
@@ -262,7 +269,7 @@ function build(dir, o) {
   fs.writeFileSync(path.join(OUT, 'checks.txt'), [`qc exit ${qc.status}`, qc.stdout, `delivercheck exit ${dc.status}`, dc.stdout, dc.stderr, `provenance exit ${pv.status}`, pv.stdout].join('\n'));
   console.log(`Card reel ${name}: ${END.toFixed(1)} s${pts ? ` (asked ${want} s)` : ''}, ${R.cards.length} cards, look ${R.look}, picture ${R.renders.length} of ${RULES.renders}. qc ${qc.status === 0 ? 'PASS' : 'FAIL'}, delivered file ${dc.status === 0 ? 'PASS' : 'FAIL'}, build record ${pv.status === 0 ? 'written' : 'FAILED'}.\n  ${fin}\n  ${path.join(OUT, 'cover.jpg')}\n  ${path.join(OUT, 'caption.txt')}\n  checks: ${path.join(OUT, 'checks.txt')}`);
   if (qc.status || dc.status || pv.status || !lenOk) { console.log(`REFUSED, not to be sent: ${[qc.status && 'qc: ' + last(qc), dc.status && 'delivered file: ' + last(dc), pv.status && 'build record: ' + last(pv), !lenOk && `${END.toFixed(1)} s is more than 10 % from the asked ${want} s`].filter(Boolean).join('; ')}`); process.exitCode = 2; return }
-  console.log(`For the maker: your reel is ready, ${END.toFixed(0)} seconds, ${R.cards.length} cards, upright for phones. It was checked before showing you: it plays clean to the end, the length${pts ? ' matches what you asked' : ' is right'}, the sound level suits phones and nothing flashes. Free: nothing was paid for or uploaded. The caption to post with it is next to it. Nothing was posted; you post it.`);
+  console.log(`For the maker: your reel is ready, ${END.toFixed(0)} seconds, ${R.cards.length} cards, upright for phones. It was checked before showing you: it plays clean to the end, the length${pts ? ' matches what you asked' : ' is right'}, the sound level suits phones and nothing flashes. Free: nothing was paid for or uploaded.${pts ? ` Next to it: the title, a description (its last line is a "Made with Odysseus" credit, yours to keep or delete), the caption and a cover picture.` : ' The caption to post with it is next to it.'} Nothing was posted; you post it.`);
 }
 
 function selfTest() {
