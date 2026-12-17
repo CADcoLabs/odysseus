@@ -205,7 +205,7 @@ function promises(k, d) {
     else if (run('script.mjs', ['--check', f, '--story']).status === 2) bad.push('promised method open-close, made a script that fails script.mjs --check script.txt --story');
     else kept.push('method open-close'); }
   // a library slug is looked up in styles.json, never guessed from its shape: "cutaway" is as valid as "popular-mechanics-cutaway"
-  const style = picks.style || picks.look, known = librarySlugs(), made = (line(/^\**Look:?\**:?\s*(.+)$/mi).toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || []).find(t => known.has(t));
+  const style = picks.style || picks.look, known = librarySlugs(), toks = line(/^\**Look:?\**:?\s*(.+)$/mi).toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || [], made = toks.find(t => t === String(style).toLowerCase() && known.has(t)) || toks.find(t => known.has(t));
   if (k === 'look' && style) { if (!made) bad.push(`promised style ${style}, made a Look line with no library slug`); else if (made !== style) bad.push(`promised style ${style}, made ${made}`); else kept.push('style ' + style); }
   if (k === 'sound' && picks.voice) { const sd = path.join(d, 'sound'), txt = [...(fs.existsSync(sd) ? fs.readdirSync(sd).filter(f => /\.(md|txt|json)$/i.test(f)).map(f => path.join(sd, f)) : []), path.join(d, 'say.md')].filter(fs.existsSync).map(f => fs.readFileSync(f, 'utf8')).join('\n');
     if (txt.toLowerCase().includes(String(picks.voice).toLowerCase())) kept.push('voice ' + picks.voice); else open.push(['promise voice', `the voice "${picks.voice}" is named in no file in sound/ (say which voice made the take in sound/voice-direction.md)`]); }
