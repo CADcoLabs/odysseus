@@ -24,6 +24,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { spawnArgsSync } from './spawnargs.mjs'; // arguments kept whole, spaces and all (LESSONS.md)
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // the same fingerprint as provenance.mjs, so its check reads our build records
@@ -89,7 +90,7 @@ function build(pl, n) {
   const sh = WIN ? [`"${step}"`] : ['/bin/sh', step]; // on Windows both here and in watch.mjs it runs through the shell, so the path is quoted
   const argv = p.watch ? [process.execPath, [path.join(HERE, 'watch.mjs'), '--out', path.dirname(o), ...(p.done ? ['--done', String(p.done)] : []), '--', ...sh]] : [sh[0], sh.slice(1)];
   console.log(`-> ${n}`);
-  const q = spawnSync(argv[0], argv[1], { cwd: R.dir, stdio: 'inherit', shell: WIN && !p.watch });
+  const q = p.watch ? spawnArgsSync(argv[0], argv[1], { cwd: R.dir, stdio: 'inherit' }) : spawnSync(argv[0], argv[1], { cwd: R.dir, stdio: 'inherit', shell: WIN }); // portable-ok: a whole command line from the recipe, quoted above
   if (q.status !== 0) return `"${n}" failed (exit ${q.status ?? q.signal}). Nothing after it ran; its receipt is unchanged, so the next run tries it again.`;
   if (!fs.existsSync(o)) return `"${n}" finished but did not write ${p.output}.`;
   const inputs = Object.fromEntries(R.files(n).map(f => [f, sha(f)])), rc = fs.existsSync(R.rf) ? JSON.parse(fs.readFileSync(R.rf, 'utf8')) : {};

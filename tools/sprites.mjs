@@ -17,5 +17,5 @@ for (let k = 0; k <= Math.floor(max / 24); k++) {
   }
   const rows = [0, 1, 2, 3, 4, 5].map(r => `[c${r * 4}][c${r * 4 + 1}][c${r * 4 + 2}][c${r * 4 + 3}]hstack=4[r${r}]`);
   args.push('-filter_complex', [...f, ...rows, '[r0][r1][r2][r3][r4][r5]vstack=6'].join(';'), '-frames:v', '1', '-q:v', '4', out);
-  execFileSync('ffmpeg', args); console.log('built', out.split('/').pop(), 'slots', k * 24, '-', k * 24 + 23);
+  execFileSync('ffmpeg', args); console.log('built', out.split(/[\\/]/).pop(), 'slots', k * 24, '-', k * 24 + 23);
 }

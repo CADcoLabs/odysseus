@@ -16,12 +16,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { spawnArgs } from './spawnargs.mjs'; // arguments kept whole, spaces and all (LESSONS.md)
 
 const argv = process.argv.slice(2), cut = argv.indexOf('--'), opts = cut < 0 ? argv : argv.slice(0, cut), cmd = cut < 0 ? [] : argv.slice(cut + 1), o = {}, pos = [];
 for (let i = 0; i < opts.length; i++) if (opts[i].startsWith('--')) o[opts[i].slice(2)] = opts[i + 1] === undefined || opts[i + 1].startsWith('--') ? true : opts[++i]; else pos.push(opts[i]);
-const WIN = process.platform === 'win32', jobsFile = path.join(process.env.ODYSSEUS_BRAIN || path.join(os.homedir(), '.odysseus'), 'jobs.json');
-const jobs = () => { try { return JSON.parse(fs.readFileSync(jobsFile, 'utf8')); } catch { return []; } };
-const saveJobs = j => { fs.mkdirSync(path.dirname(jobsFile), { recursive: true }); fs.writeFileSync(jobsFile, JSON.stringify(j.slice(-50), null, 2)); };
+const WIN = process.platform === 'win32'; const jobsPath = () => path.join(process.env.ODYSSEUS_BRAIN || path.join(os.homedir(), '.odysseus'), 'jobs.json'); // read at use, so a test's own brain is the one written
+const jobs = () => { try { return JSON.parse(fs.readFileSync(jobsPath(), 'utf8')); } catch { return []; } };
+const saveJobs = j => { fs.mkdirSync(path.dirname(jobsPath()), { recursive: true }); fs.writeFileSync(jobsPath(), JSON.stringify(j.slice(-50), null, 2)); };
 const killTree = pid => { try { if (WIN) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F']); else process.kill(-pid, 'SIGKILL'); } catch { } };
 // newest change and file count in the output folder, a few levels deep
 function scan(d, depth = 3) { let last = 0, n = 0; if (!fs.existsSync(d)) return { last, n }; const st = fs.statSync(d); if (!st.isDirectory()) return { last: st.mtimeMs, n: 1 };
@@ -33,12 +34,12 @@ export async function watch(command, out, { idleMs, tries, done, pollMs, minFree
   for (let t = 1; t <= tries; t++) {
     const gb = freeGB(out); // a full drive fails a render halfway and can stall the whole machine: stop before it starts
     if (gb < minFree) { log(`Not started: only ${gb.toFixed(1)} GB free where it writes (${path.resolve(out)}); it needs ${minFree} GB. Free space first: move finished videos to another drive, or let archive.mjs list the heavy files to back up or delete, then run it again.`); return 2; }
-    const started = Date.now(), child = spawn(command[0], command.slice(1), { stdio: 'inherit', detached: !WIN, shell: WIN && !/\.(exe|com)$/i.test(command[0]) && command[0] !== process.execPath });
+    const started = Date.now(), child = command.length === 1 && /\s/.test(command[0]) ? spawn(command[0], [], { stdio: 'inherit', detached: !WIN, shell: true }) : spawnArgs(command[0], command.slice(1), { stdio: 'inherit', detached: !WIN }); // portable-ok: one element is a whole command line the maker wrote
     saveJobs([...jobs().filter(j => j.pid !== child.pid), { pid: child.pid, cmd: command.join(' ').slice(0, 200), out: path.resolve(out), started: new Date(started).toISOString() }]);
     const r = await new Promise(res => {
       let seen = Math.max(started, scan(out).last);
       const tick = setInterval(() => { const s = scan(out); if (s.last > seen) seen = s.last;
-        try { fs.writeFileSync(path.join(path.dirname(jobsFile), 'progress.json'), JSON.stringify({ out: path.resolve(out), files: s.n, done: done || null, try: t, at: Date.now() })) } catch { } // hud.mjs shows it
+        try { fs.writeFileSync(path.join(path.dirname(jobsPath()), 'progress.json'), JSON.stringify({ out: path.resolve(out), files: s.n, done: done || null, try: t, at: Date.now() })) } catch { } // hud.mjs shows it
         if (done && s.n >= done) { clearInterval(tick); killTree(child.pid); res('done'); }
         else if (Date.now() - seen > idleMs) { clearInterval(tick); killTree(child.pid); res('stalled'); } }, pollMs);
       child.on('exit', code => { clearInterval(tick); res(code === 0 ? 'done' : 'failed ' + code); });
@@ -75,7 +76,7 @@ const age = ms => { const m = Math.round((Date.now() - ms) / 60000); return m < 
 
 if (pos[0] === 'test') {
   const ok = (c, t) => { if (!c) { console.error('FAIL ' + t); process.exit(1); } }, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-')), quiet = () => { };
-  process.env.ODYSSEUS_BRAIN = tmp;
+  process.env.ODYSSEUS_BRAIN = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-brain-')); // its own, away from the folder it watches and from the maker's real job list
   // a job that writes three frames, then hangs forever: closed and retried, then given up
   const hang = `const fs=require('fs');let i=0;const t=setInterval(()=>{fs.writeFileSync(process.argv[1]+'/f'+(i++)+'.png','x');if(i>=3)clearInterval(t)},50);setInterval(()=>{},1e6)`;
   const t0 = Date.now(), r1 = await watch([process.execPath, '-e', hang, tmp], tmp, { idleMs: 600, tries: 2, pollMs: 100, log: quiet });

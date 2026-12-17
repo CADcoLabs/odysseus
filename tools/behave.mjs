@@ -190,7 +190,7 @@ const CLAUDE = (() => {
   if (process.platform !== 'win32') return { cmd: 'claude', shell: false };
   const w = spawnSync('where', ['claude'], { encoding: 'utf8' }).stdout.split(/\r?\n/).filter(Boolean);
   const exe = w.find(x => /\.exe$/i.test(x)); if (exe) return { cmd: exe, shell: false };
-  const cmd = w.find(x => /\.(cmd|bat)$/i.test(x)); if (cmd) return { cmd: `"${cmd}"`, shell: true };
+  const cmd = w.find(x => /\.(cmd|bat)$/i.test(x)); if (cmd) return { cmd: `"${cmd}"`, shell: true }; // portable-ok: claude.cmd needs the shell; every argument is quoted at the spawn below
   console.error('The claude command was not found. Install Claude Code and sign in first.'); process.exit(1);
 })();
 // without tools: plain text back. With tools (box given): the allow-list below, a timeout, and a transcript of what it ran and wrote.
@@ -206,7 +206,7 @@ function claude(text, box = null, { resume = null, web: w = web } = {}) { // w: 
       `Bash(node ${fwd(box.skill)}/scripts/*)`, `Bash(node ${box.skill.split(/[\\/]/).join('*')}*scripts*)`, `Bash(node "${box.skill.split(/[\\/]/).join('*')}*scripts*)`, /* a backslash in a rule never matches, so the separators are wildcards */`Bash(node "${fwd(box.skill)}/scripts/*)`, 'Bash(node odysseus/scripts/*)',
       '--disallowedTools', 'Bash(*..*)', 'PowerShell', ...(w ? [] : ['WebFetch', 'WebSearch']), 'Agent', 'Skill', 'NotebookEdit'];
     const args = CLAUDE.shell ? a.map(x => x === '' ? '""' : /[\s()*"]/.test(x) ? `"${x.replace(/"/g, '\\"')}"` : x) : a;
-    const p = spawn(CLAUDE.cmd, args, { cwd: box ? box.dir : tmp, env: box ? box.env : shared ? shared.env : process.env, shell: CLAUDE.shell });
+    const p = spawn(CLAUDE.cmd, args, { cwd: box ? box.dir : tmp, env: box ? box.env : shared ? shared.env : process.env, shell: CLAUDE.shell }); // portable-ok: arguments quoted on the line above when the shell is on
     let out = '', timedOut = false;
     const kill = setTimeout(() => { timedOut = true; if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(p.pid), '/T', '/F']); else p.kill('SIGKILL'); }, timeoutS * 1000);
     p.stdout.on('data', d => out += d); p.stderr.on('data', () => {});
