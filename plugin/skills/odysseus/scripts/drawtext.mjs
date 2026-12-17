@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 let has;
 export const hasDrawtext = () => {
   if (has === undefined) {
-    has = /\bdrawtext\b/.test(String(spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8' }).stdout || ''));
+    has = process.env.ODYSSEUS_NO_DRAWTEXT !== '1' && /\bdrawtext\b/.test(String(spawnSync('ffmpeg', ['-hide_banner', '-filters'], { encoding: 'utf8' }).stdout || ''));
     if (!has) console.error('Note: this ffmpeg has no drawtext filter, so the sheets come out without their labels. An ffmpeg built with libfreetype adds them (on a Mac: brew install ffmpeg-full).');
   }
   return has;

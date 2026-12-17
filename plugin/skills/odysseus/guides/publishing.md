@@ -33,6 +33,10 @@ Numbers change; check in the app before you post.
 | Hashtags | 3 to 5; the first three show above the title; too many and all are ignored | 2 or 3 | 5 at most (since December 2025) | 3 to 5 | 1 to 3 |
 | Keep words out of | The bottom right corner (the time) | Top and bottom bands, right edge (buttons) | Top 15%, bottom 35%, right edge | Top 15%, bottom 35%, right edge | Top 15%, bottom 35%, right edge |
 
+### Chinese platforms
+
+`node scripts/publish.mjs --plan --for douyin,xiaohongshu,bilibili,kuaishou,channels` gives the checklist for Douyin, Xiaohongshu (RedNote), Bilibili, Kuaishou and WeChat Channels, and `--check` checks a package against their title and caption limits. China's rules for labelling AI content (from 1 September 2025) need a visible AI label on AI-made pictures, voices and video, and each platform has an AI-generated declaration to tick when posting: tick it every time AI made any of it. The limits change often; `scripts/fresh.json` says when they were last checked. Image posts for Xiaohongshu: `node scripts/carousel.mjs` (guides/carousel.md).
+
 ## Thumbnails and covers
 
 ### What makes one work
