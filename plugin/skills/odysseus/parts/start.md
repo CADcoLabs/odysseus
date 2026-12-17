@@ -19,12 +19,14 @@ Seven short questions, one line each, so nobody is bored: what it is about; who 
 
 For a single picture or prompt (not a video), ask only what is missing: the subject, where it will be used (shape), and the look if they have one in mind.
 
+**Never invent a date.** The post date is the maker's alone: if they have not said one, ask once, "when do you want to post?", and offer "as soon as it's good" as the plain answer. Never set, assume or default a date, even as a guess to confirm. YouTube, Shorts and social videos are planned in hours and days, not film weeks; a date goes in only with their own words (`--post 2027-01-18 --said "the 18th"`, or `--post soon`).
+
 Then record the answers with `project.mjs new` (below) and walk them through `guides/lifecycle.md` stage by stage: idea, research, plan, rights, script, boards, look, camera, light, make, edit, sound, finish, test screening, package, publish, promote, measure, money, archive. Match the depth to them: a beginner gets the "first video" line of each stage, others the "getting good" or "pro" line. Skip stages they have already done. Not every project needs every stage: choose the road with `project.mjs road <folder>` (`guides/production.md`). A video made on a computer runs the core stages; film-set stages (finance, crew, locations, schedule, deliver) are added only when real people or places are filmed, outside money comes in, or it goes to cinemas, festivals or press.
 
 Keep each video in a project folder so nothing is lost between stages:
 
 ```sh
-node scripts/project.mjs new "The Boston molasses flood" --for shorts --seconds 30 --post 2027-01-15 --level first --who "history fans" --will "share the weird fact" --have "my voice" --edge "the 2016 Harvard study" --earns no
+node scripts/project.mjs new "The Boston molasses flood" --for shorts --seconds 30 --post 2027-01-15 --said "mid January, the 15th" --level first --who "history fans" --will "share the weird fact" --have "my voice" --edge "the 2016 Harvard study" --earns no
 node scripts/project.mjs status <folder>   # all 21 stages, done or not, read from the files themselves
 node scripts/project.mjs next <folder>     # the next stage, the guide to read and the commands to run
 node scripts/project.mjs done light <folder>   # for stages a file can't prove (light, edit, finish ...)

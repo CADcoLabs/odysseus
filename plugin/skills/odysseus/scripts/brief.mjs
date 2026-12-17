@@ -33,7 +33,7 @@ const FIELDS = [
   ['Budget', 'Total, from brief.mjs --budget, and the money or credits you have'],
   ['Test first', 'The one shot or second you make before the rest'],
   ['Backup', 'What you do if the paid or risky step fails'],
-  ['Post date', 'Day and hour, from brief.mjs --schedule'],
+  ['Post date', 'The maker\'s own date and words (project.json), or "as soon as it is good"; never one you pick'],
   ['Done means', 'The checks it must pass before it goes out'],
 ];
 if (o.brief) {
@@ -112,7 +112,7 @@ if (o.budget) {
 if (o.schedule) {
   if (!o.post) { console.error('Add --post YYYY-MM-DD'); process.exit(1); }
   const post = new Date(o.post + 'T12:00:00'), today = new Date((o.today || new Date().toISOString().slice(0, 10)) + 'T12:00:00');
-  if (isNaN(post)) { console.error('Cannot read the date ' + o.post); process.exit(1); }
+  if (isNaN(post) || post.toISOString().slice(0, 10) !== String(o.post)) { console.error('Cannot read the date ' + o.post + ' (YYYY-MM-DD, a real day)'); process.exit(1); }
   const plat = String(o.for || 'shorts').toLowerCase(), long = /youtube|long/.test(plat) && !/short/.test(plat);
   const secs = +(o.seconds || (long ? 600 : 60)), way = String(o.way || 'mixed').toLowerCase(), level = String(o.level || 'good').toLowerCase();
   const perDay = +(o.hours || 2), weekdays = String(o.days || 'all').toLowerCase() !== 'all';
@@ -150,7 +150,11 @@ if (o.schedule) {
     const need = days ? Math.ceil(total / days * 2) / 2 : total;
     let n = Math.ceil(total / perDay); const e = new Date(today); while (n > 0) { if (work(e)) n--; e.setDate(e.getDate() + 1); } while (!work(e)) e.setDate(e.getDate() + 1);
     const fix = need <= 6 ? `work ${need} hours a ${weekdays ? 'weekday' : 'day'}, or ` : '';
-    console.log(`\nToo late to start on time: this plan starts on ${fmt(first)}, before today (${fmt(today)}). To keep the date, ${fix}make it shorter, or make the expensive part in a cheaper way. At ${perDay} hours a ${weekdays ? 'weekday' : 'day'}, the earliest post date is ${fmt(e)}.`);
+    const have = days * perDay, sum = (sec, make, buf) => { const l = Math.pow(Math.max(1, sec / 60), 0.85); const t = ST.reduce((a, [nm, h, s]) => a + Math.round((nm === 'Make' ? make : h) * lv * (1 + (l - 1) * s) * 2) / 2, 0); return t + (buf ? Math.round(t * 0.2 * 2) / 2 : 0); };
+    let short = 0; for (let sec = secs - 5; sec >= 5; sec -= 5) if (sum(sec, MAKE, true) <= have && sum(sec, MAKE, true) < total) { short = sec; break; }
+    const stills = sum(secs, Math.min(MAKE, 2), true), fewer = sum(secs, MAKE, false), bsec = Math.min(secs, Math.max(5, Math.round(secs * 0.6 / 5) * 5)), both = sum(bsec, Math.min(MAKE, 2), false), bshorter = sum(bsec, Math.min(MAKE, 2), false) < sum(secs, Math.min(MAKE, 2), false);
+    const offers = [short && `a shorter cut: ${short} s instead of ${secs} s (about ${sum(short, MAKE, true)} h)`, stills <= have && `stills with camera moves instead of full animation (about ${stills} h)`, fewer <= have && `one review round, no spare time for problems (about ${fewer} h)`, !short && stills > have && fewer > have && both <= have && `${bshorter ? `all three: about ${bsec} s, stills` : 'stills'} and one review round (about ${both} h)`].filter(Boolean);
+    console.log(`\nThis does not fit the maker's date: about ${total} hours of work, ${have} hours left before ${fmt(post)} at ${perDay} hours a ${weekdays ? 'weekday' : 'day'}. Keep the date and make a smaller version:\n${offers.length ? offers.map((x, i) => `  ${i + 1}. ${x}`).join('\n') : '  nothing smaller fits: say so to the maker'}${fix ? `\nOr ${fix.replace(/, or $/, '')}.` : ''}\nThe date is the maker's: never move it yourself. (At ${perDay} hours a ${weekdays ? 'weekday' : 'day'} the whole plan would need until ${fmt(e)}; only the maker can choose that.)`);
     process.exit(2);
   }
   console.log(`\nStart on ${fmt(first)}. The estimates are for someone at "${level}" level; your first two videos will show your real hours. Write them down and pass --hours to match.`);
