@@ -13,8 +13,9 @@ const TMO = 1000 * +(process.env.HARNESS_TIMEOUT || 900);
 const FLAKY = (() => { try { return JSON.parse(fs.readFileSync(new URL('./flaky.json', import.meta.url), 'utf8')).tests || [] } catch { return [] } })();
 const once = a => { const t0 = Date.now(), q = spawnSync(process.execPath, a, { cwd: root, encoding: 'utf8', timeout: TMO }); return { q, t: (q.stdout || '') + (q.stderr || ''), late: q.error?.code === 'ETIMEDOUT' || (q.signal && Date.now() - t0 >= TMO - 1000), secs: Math.round((Date.now() - t0) / 1000) }; };
 const judge = (name, pass, a) => {
+  if (process.env.CI) console.log('run ', name); // on CI a hang names itself: the last 'run' line with no answer
   let r = once(a); if (pass(r)) return console.log('ok  ', name, '');
-  const first = r; r = once(a);
+  const first = r; if (!first.late) r = once(a); // a timeout is not retried: a hang costs the limit once, not twice
   const listed = FLAKY.find(x => x.name === name && new Date(x.until) >= new Date());
   if (pass(r)) { if (!listed) bad++; return console.log(listed ? 'ok  ' : 'FLAKY', name, listed ? `(flaky, listed until ${listed.until}: ${listed.why})` : '(failed, then passed: fix it, or list it in tools/flaky.json with a reason and a date)\n' + first.t.slice(-600)); }
   bad++; console.log('FAIL', name, r.late ? `\nTIMEOUT: killed after ${r.secs} s (limit ${TMO / 1000} s; HARNESS_TIMEOUT raises it)` : '\n' + r.t.slice(-800));
