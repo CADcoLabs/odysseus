@@ -3,7 +3,10 @@
   "for": "shorts",
   "shape": "9:16",
   "seconds": 30,
-  "post": "2027-01-15",
+  "post": {
+    "date": "2027-01-15",
+    "said": "the 15th, the anniversary"
+  },
   "level": "first",
   "created": "2026-12-04",
   "done": {
