@@ -2558,6 +2558,14 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
   else {
     run('model3d: a beginner request gives a model, a one-file viewer, a turntable and a poster, all checked', /model3d check: ok/, S('model3d.mjs'), 'make', 'a blue robot', '--out', path.join(root, 'm3d robot'), '--size', '360', '--seconds', '3');
     run('still: "a red mug on a blue background" gives a checked picture in the shape asked for', /still check: ok/, S('still.mjs'), 'make', 'a red mug on a blue background', '--out', path.join(root, 'still mug'), '--shape', '1:1');
+    // bad cases on the real files: each must FAIL its check, in one plain line
+    const rb = path.join(root, 'm3d robot'), mug = path.join(root, 'still mug', 'picture.png'), ff = (...x) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...x]);
+    const bt = path.join(root, 'm3d blank'); fs.mkdirSync(bt, { recursive: true }); for (const f of ['model.glb', 'model.json', 'viewer.html', 'poster.png']) if (fs.existsSync(path.join(rb, f))) fs.copyFileSync(path.join(rb, f), path.join(bt, f));
+    ff('-f', 'lavfi', '-i', 'color=c=0xe8e4dc:s=360x360:d=3', '-pix_fmt', 'yuv420p', path.join(bt, 'turntable.mp4'));
+    refuse('model3d check: a blank turntable fails', /^FAIL every turntable frame shows the model/m, S('model3d.mjs'), 'check', bt);
+    const cut = path.join(root, 'still cut.png'); ff('-i', mug, '-vf', 'crop=iw*0.55:ih:0:0,scale=1080:1080', cut);
+    refuse('still check: a subject cut off at the edge fails', /^FAIL the subject is whole/m, S('still.mjs'), 'check', cut);
+    refuse('still check: the style\'s own sample picture fails', /^FAIL it is not the style's sample picture/m, S('still.mjs'), 'check', mug, '--sample', mug);
   }
   }
   run('kit: find says plainly when nothing fits and points to advise.mjs', /Nothing in the kit fits[\s\S]*advise\.mjs/, K, 'find', 'bake a chocolate cake');
