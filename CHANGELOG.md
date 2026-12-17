@@ -1,5 +1,9 @@
 # Changelog
 
+## UNRELEASED-LOOK-SLUG
+
+- **The look gate reads the library.** The watchdog accepted a Look slug only if it had a hyphen, so a valid one-word slug such as `cutaway` always failed ("promised style cutaway"), and an unknown hyphenated one passed. It now looks the slug up in `styles.json`. Harness test: one-word and hyphenated pass, an unknown slug fails.
+
 ## 3.121.0
 
 - **Never invent a date.** A post or delivery date is only ever the maker's: never set, assumed or defaulted. The planner agent no longer proposes one; with none, the intake asks once, "when do you want to post?", with "as soon as it's good" as the plain answer. `project.json` holds it as `{ date, said }` with the maker's own words (`project.mjs new --post <date> --said "...", or `project.mjs date <folder> --post <date>|soon --said "..."`); `new --post` without words is refused. A date with no words fails the plan stage as a gate, and the watchdog stops it at plan. `brief.mjs --schedule` plans back from the maker's date in hours and days; when the work does not fit it offers a smaller version (shorter, stills instead of full animation, one review round), never a later date. The 1st AD agent plans only back from the maker's date and gives an online video with no client, festival or cinema no film-style multi-week schedule. Impossible days (2027-02-30) are refused, never rolled over; `--said` must be words, not a flag value; brief.md's Post date must match the maker's date (`project.mjs date` rewrites both); `promote.mjs --plan` refuses to invent today as the post day; the watchdog tells "as soon as it's good" from "never asked". guides/plan.md and the examples no longer pick dates. The rule is in SKILL.md and parts/start.md.
