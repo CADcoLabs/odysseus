@@ -1,0 +1,4 @@
+{
+  "about": "open rows in data/media-map.csv; tools/checkmap.mjs fails if they rise",
+  "open": 420
+}

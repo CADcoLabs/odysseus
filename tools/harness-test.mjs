@@ -24,6 +24,7 @@ const run = (name, want, ...a) => judge(name, r => r.q.status === 0 && want.test
 const refuse = (name, want, ...a) => judge(name, r => r.q.status !== 0 && !r.late && want.test(r.t) && !/\n\s+at /.test(r.t), a);
 run('spawnargs: a script path with a space stays one argument, also through a .cmd and powershell -File', /spawnargs self-test: ok/, S('spawnargs.mjs'), 'test');
 { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'watch space ')), out = path.join(d, 'out dir'); fs.mkdirSync(out); const sc = path.join(d, 'build world.cjs'); fs.writeFileSync(sc, "require('fs').writeFileSync(process.argv[2] + '/f0.png', 'x')"); run('watch: a command whose script path has a space runs whole (the What If YOU bug)', /Finished on try 1/, S('watch.mjs'), '--out', out, '--tries', '1', '--', process.execPath, sc, out); }
+run('checkmap: a core gap, a missing route file, ok without a check and more open rows each fail', /checkmap self-test: ok/, fileURLToPath(new URL('./checkmap.mjs', import.meta.url)), 'test');
 run('portable: the platform traps CI used to find are caught on any machine', /portable self-test: ok/, fileURLToPath(new URL('./portable.mjs', import.meta.url)), 'test');
 run('doctor', /MP4 films: yes/, S('doctor.mjs'));
 run('search', /warli/i, S('find.mjs'), 'warli');
