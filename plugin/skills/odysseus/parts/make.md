@@ -40,6 +40,16 @@ It prints a detailed prompt and a NEGATIVE line. Replace the general lines with 
 - For several styles, make one first, then the rest after approval.
 - Look at the result. If the style is weak, strengthen its medium and marks line and try once more.
 
+**A finished picture with no image tool, free.** When nothing paid is connected (or the maker wants it free), render the subject instead of only giving a prompt:
+
+```sh
+node scripts/still.mjs make "a red mug on a blue background" --out out/pic --shape 4:5
+```
+
+It builds the subject in 3D at real size, lights it in a studio, puts the colours where the request says (the mug red, the backdrop blue), writes `picture.png`, and runs the finish check (right size, not blank, subject whole and a fair size). Subjects: `node scripts/model3d.mjs list`. A subject with no recipe is refused in one line: then give the prompt above, or picture a model they bring with `--from model.glb`. Check any picture the same way: `node scripts/still.mjs check picture.png --shape 4:5` (add `--sample docs/img/<slug>.jpg` to make sure it is not the style's sample). Say plainly it is a clean 3D render, not a painting in the style.
+
+**A 3D model.** `node scripts/model3d.mjs make "a red coffee mug" --out out/mug` gives `model.glb` (real size, metres, standing on the floor), `viewer.html` (one file: double-click it and drag to spin, works offline), `turntable.mp4` and `poster.png`, then the 3D final check (`model3d.mjs check <folder>`). For a model they bring (from a 3D tool or a download): `--from their.glb` gives the same viewer, turntable and check.
+
 ## Bring your own art
 
 When the maker brings their own drawings, logo or characters, the art stays theirs and the style is put on it. Their script, if they have one, goes in as `raw.md` and stays in their words (`guides/script.md`).

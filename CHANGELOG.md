@@ -1,5 +1,11 @@
 # Changelog
 
+## UNRELEASED-ROUTES
+
+- **Free 3D model route** (model3d.mjs): a plain request ("a red coffee mug") gives a real-size model.glb built in code from 21 recipes (data/models.json), viewer.html (one file, drag to spin, opens on double-click and offline: three.js, the loader, OrbitControls and the model are inside it), turntable.mp4 and poster.png, then the 3D final check (model3d.mjs check). --from your.glb gives the same for a model you bring. A thing with no recipe is refused in one line.
+- **Free picture route** (still.mjs): the subject rendered in a studio in the colours asked for ("a red mug on a blue background"), in any shape, then the picture finish check (still.mjs check: right size, not blank, subject whole and a fair size, not the style sample). parts/make.md now gives this finished picture when no image tool is connected.
+- kit.mjs find routes 3D-model and picture requests to them.
+
 ## 3.119.0
 
 - **Grow the channel, the whole road after posting** (the grow theme: all 101 finds built, plus 2 moved from lipsync). Every tool is free and works without a key; paid engines are opt-in plug-ins that show their price first, and nothing posts, sends or signs in.
