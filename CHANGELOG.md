@@ -2,7 +2,7 @@
 
 ## UNRELEASED-LONGFORM
 
-- **Long form, one command** (`longform.mjs`, parts/routes.md "light mode, long form"). `longform.mjs plan --minutes 5` says first how many words to write and how long the making takes, from measured runs (timeline.mjs quick long when it has its own). The voice is fitted to the asked length before anything else is made: kept within 5 %, set 0.87 to 1.15 times faster or slower, or stopped with how many words to cut or add (the baseline 856-word script for 5 minutes now stops instead of making 6.5 minutes). Wide 16:9 for YouTube by default. The film is built by light mode with a progress line every minute; then the delivered file is measured (length within 10 % of the ask, plays to the end, size, loudness), its build record written, and the real minutes per step kept in times.json.
+- **Long form, one command** (`longform.mjs`, parts/routes.md "light mode, long form"). `longform.mjs plan --minutes 5` says first how many words to write and how long the making takes, from measured runs (timeline.mjs quick long when it has its own). The voice is fitted to the asked length before anything else is made: kept within 5 %, set 0.87 to 1.15 times faster or slower, or stopped with how many words to cut or add (the baseline 856-word script for 5 minutes now stops instead of making 6.5 minutes). Wide 16:9 for YouTube by default. The film is built by light mode with a progress line every five minutes; then the delivered file is measured (length within 10 % of the ask, plays to the end, size, loudness), its build record written, and the real minutes per step kept in times.json.
 
 ## 3.119.0
 

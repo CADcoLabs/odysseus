@@ -5,8 +5,8 @@
 //   node scripts/longform.mjs test
 // Steps: the voice is made (or the maker's file read) and fitted to the asked length: kept when it is within 5 %, else set a little
 // faster or slower (0.87 to 1.15 times) to land on it; past that it stops before anything else is made and says how many words to cut
-// or add. Then light.mjs builds the film from the fitted voice (its own steps and its frame-by-frame audit), with a progress line every
-// minute. Then the delivered file is measured (plays to the end, length within 10 % of the ask, size, loudness) and its build record
+// or add. Then light.mjs builds the film from the fitted voice (its own steps and its frame-by-frame audit), with a progress line every five
+// minutes. Then the delivered file is measured (plays to the end, length within 10 % of the ask, size, loudness) and its build record
 // is written. The real minutes of each step go to <folder>/times.json, so the next plan is measured, not guessed (timeline.mjs).
 import './oops.js'; // plain-English errors
 import fs from 'node:fs';
@@ -75,7 +75,7 @@ async function make(dir, a) {
   console.log(`Making the film (${mins(P.minutes - (Date.now() - t0) / 60000)} left).`);
   const ch = spawn(node, args, { stdio: ['ignore', 'pipe', 'pipe'] }); let log = '';
   ch.stdout.on('data', d => { log += d }); ch.stderr.on('data', d => { log += d });
-  const tick = setInterval(() => console.log(`Still working: ${step()}, ${Math.round((Date.now() - t0) / 60000)} min in, ${left()}.`), 60000);
+  const tick = setInterval(() => console.log(`Still working: ${step()}, ${Math.round((Date.now() - t0) / 60000)} min in, ${left()}.`), 300000);
   const code = await new Promise(r => ch.on('close', r)); clearInterval(tick); lap('film', s);
   fs.writeFileSync(path.join(dir, 'light.log'), log);
   if (code) { console.log(log.trim().split('\n').slice(-6).join('\n')); console.log(`STOPPED: the film step did not finish (its last lines are above; all of it in ${path.join(dir, 'light.log')}).`); process.exitCode = 2; return }
