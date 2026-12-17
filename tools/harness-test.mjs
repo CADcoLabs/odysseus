@@ -25,6 +25,7 @@ run('demand: rising, steady and falling readers, the busiest day, ASKED/NICHE/QU
 run('channelkit: brand mark fanned out to every platform size, checked', /channelkit self-test: ok/, S('channelkit.mjs'), 'test');
 run('upkeep: lint, leaks masked, injection set flagged, planted-fault bench, release dry run', /upkeep self-test: ok/, S('upkeep.mjs'), 'test');
 run('longform: words and time said first, the voice fitted to the asked minutes or stopped with a word count', /longform self-test: ok/, S('longform.mjs'), 'test');
+run('master: one rate, sound as long as the picture, no stream-copy joins, flash cuts, stutter, cadence judder, dead stretches by cut', /master self-test: ok/, S('master.mjs'), 'test');
 run('scrub: location and device tags removed, AI labels kept, C2PA files refused', /scrub self-test: ok/, S('scrub.mjs'), 'test');
 run('framecite: cited times checked against the video and pulled as frames', /framecite self-test: ok/, S('framecite.mjs'), 'test');
 run('listen: search, rising topics, new repos, mentions and imports, offline', /listen self-test: ok/, S('listen.mjs'), 'test');

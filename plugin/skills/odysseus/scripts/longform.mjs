@@ -48,9 +48,10 @@ export function finishSound(out) {
 export function plan(minutes, voice = 'computer') {
   const words = Math.round(minutes * 60 * (voice === 'computer' ? WPS.computer : WPS.other));
   const q = spawnSync(node, [path.join(HERE, 'timeline.mjs'), 'quick', 'long', '--seconds', String(minutes * 60)], { encoding: 'utf8' });
+  const len = minutes < 1 ? `${Math.round(minutes * 60)}-second` : `${+minutes.toFixed(1)}-minute`;
   const steps = Object.entries(PACE).map(([k, m]) => [k, m * minutes]), all = steps.reduce((a, [, m]) => a + m, 0);
-  const time = q.status === 0 && /^About/.test(q.stdout) ? q.stdout.trim() : `About ${Math.round(all)} minutes on this computer for a ${minutes}-minute video (${steps.map(([k, m]) => `${k} ${Math.max(1, Math.round(m))} min`).join(', ')}), from measured runs.`;
-  return { words, minutes: all, line: `A ${minutes}-minute video needs a script of about ${words} words. ${time}` };
+  const time = q.status === 0 && /^About/.test(q.stdout) ? q.stdout.trim() : `About ${Math.round(all)} minutes on this computer for a ${len} video (${steps.map(([k, m]) => `${k} ${Math.max(1, Math.round(m))} min`).join(', ')}), from measured runs.`;
+  return { words, minutes: all, line: `A ${len} video needs a script of about ${words} words. ${time}` };
 }
 // the voice against the asked length: keep, fit the pace, or stop with a word count
 export function fit(seconds, want, words) {
@@ -62,11 +63,15 @@ export function fit(seconds, want, words) {
 }
 
 async function make(dir, a) {
+  // the master spec (master.mjs): a Short and a long form are two equal cuts of one project, each from its own script and its own
+  // whole voice take, rendered clean on its own timeline; neither is made from the other. --cut short reads short.txt, writes short/.
+  const short = a.cut === 'short', base = dir; if (a.seconds) a.minutes = +a.seconds / 60;
+  if (short) { dir = path.join(base, 'short'); fs.mkdirSync(dir, { recursive: true }) }
   const want = +a.minutes * 60, t0 = Date.now(), times = {}, lap = (k, s) => { times[k] = +((Date.now() - s) / 60000).toFixed(2) };
-  if (!(want >= 60 && want <= 3600)) throw Error('--minutes is the asked length: 1 to 60');
+  if (short ? !(want >= 10 && want <= 180) : !(want >= 60 && want <= 3600)) throw Error(short ? '--seconds is the Short\'s asked length: 10 to 180' : '--minutes is the asked length: 1 to 60');
   if (!a.style) throw Error('Pick a style first (find.mjs "<topic> <mood>"), then --style <its name>');
-  const script = a.script || path.join(dir, 'script.txt'); if (!fs.existsSync(script)) throw Error(`No script yet: write it to ${script} (spoken words only, one sentence a line), about ${plan(+a.minutes, a.voice).words} words`);
-  const text = fs.readFileSync(script, 'utf8').trim(), words = text.split(/\s+/).filter(w => /\w/.test(w)).length, shape = a.shape || '16:9';
+  const script = a.script || path.join(base, short ? 'short.txt' : 'script.txt'); if (!fs.existsSync(script)) throw Error(`No script yet: write it to ${script} (spoken words only, one sentence a line), about ${plan(+a.minutes, a.voice).words} words`);
+  const text = fs.readFileSync(script, 'utf8').trim(), words = text.split(/\s+/).filter(w => /\w/.test(w)).length, shape = a.shape || (short ? '9:16' : '16:9');
   const P = plan(+a.minutes, a.voice); console.log(P.line);
   // 1. the voice, fitted to the asked length before anything else is made
   let s = Date.now(), raw = path.join(dir, 'voice-raw.wav'), fitted = path.join(dir, 'voice-fitted.wav');
@@ -91,14 +96,19 @@ async function make(dir, a) {
   s = Date.now(); const out = path.join(dir, 'video.mp4'); finishSound(out); const got = dur(out), lenOk = Math.abs(got - want) / want <= FIT.ok;
   const dc = spawnSync(node, [path.join(HERE, 'delivercheck.mjs'), out, '--seconds', got.toFixed(3), '--lufs', '-14'], { encoding: 'utf8' });
   const pv = spawnSync(node, [path.join(HERE, 'provenance.mjs'), 'record', out, '--from', [script, fitted, path.join(dir, 'film.html'), path.join(dir, 'words.srt')].join(','), '--by', 'longform.mjs'], { encoding: 'utf8' });
-  const ho = handover(out, dir);
+  // one frame rate for the whole project: the first cut made records it (master.json), and every later cut is held to it
+  const mj = path.join(base, 'master.json'), M = fs.existsSync(mj) ? JSON.parse(fs.readFileSync(mj, 'utf8')) : {};
+  const rate = M.fps || Math.round((([x, y]) => x / (y || 1))(String(spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate', '-of', 'csv=p=0', out], { encoding: 'utf8' }).stdout.trim() || '0').split('/').map(Number)));
+  const ho = handover(out, dir), mc = spawnSync(node, [path.join(HERE, 'master.mjs'), 'check', out, '--cut', short ? 'short' : 'long', '--fps', String(rate)], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  if (!M.fps && mc.status === 0) fs.writeFileSync(mj, JSON.stringify({ fps: rate, rate: 48000, cuts: { [short ? 'short' : 'long']: path.relative(base, out) } }, null, 1) + '\n');
+  else if (mc.status === 0) fs.writeFileSync(mj, JSON.stringify({ ...M, cuts: { ...(M.cuts || {}), [short ? 'short' : 'long']: path.relative(base, out) } }, null, 1) + '\n');
   lap('checks', s); times.total = +((Date.now() - t0) / 60000).toFixed(2); times.seconds = +got.toFixed(1); times.planned = +P.minutes.toFixed(1);
   fs.writeFileSync(path.join(dir, 'times.json'), JSON.stringify({ route: 'long', shape, style: a.style, ...times, on: new Date().toISOString() }, null, 1) + '\n');
-  fs.writeFileSync(path.join(dir, 'checks.txt'), [log, 'delivercheck exit ' + dc.status, dc.stdout, dc.stderr, 'provenance exit ' + pv.status, pv.stdout, ho.log].join('\n'));
-  const why = [!lenOk && `${(got / 60).toFixed(2)} minutes is more than 10 % from the asked ${a.minutes}`, dc.status && 'the delivery check: ' + (dc.stdout.split('\n').filter(l => /^[A-Z]+ /.test(l) && !/^SOUND/.test(l)).join('; ') || 'failed'), pv.status && 'the build record could not be written', ho.status && 'the hand-over check: ' + (ho.why || 'failed')].filter(Boolean);
-  console.log(`Long form ${path.basename(path.resolve(dir))}: ${(got / 60).toFixed(2)} min (asked ${a.minutes}), ${shape}, made in ${Math.round(times.total)} min (planned ${Math.round(P.minutes)}). Delivery check ${dc.status ? 'FAIL' : 'PASS'}, build record ${pv.status ? 'FAILED' : 'written'}, hand-over ${ho.status ? 'FAIL' : 'PASS'}.\n  ${path.resolve(out)}\n  checks: ${path.join(dir, 'checks.txt')}`);
+  fs.writeFileSync(path.join(dir, 'checks.txt'), [log, 'delivercheck exit ' + dc.status, dc.stdout, dc.stderr, 'provenance exit ' + pv.status, pv.stdout, ho.log, 'master exit ' + mc.status, mc.stdout].join('\n'));
+  const why = [!lenOk && `${(got / 60).toFixed(2)} minutes is more than 10 % from the asked ${a.minutes}`, dc.status && 'the delivery check: ' + (dc.stdout.split('\n').filter(l => /^[A-Z]+ /.test(l) && !/^SOUND/.test(l)).join('; ') || 'failed'), pv.status && 'the build record could not be written', ho.status && 'the hand-over check: ' + (ho.why || 'failed'), mc.status && 'the master check: ' + ((mc.stdout || '').split('\n').filter(l => /^- /.test(l)).map(l => l.slice(2)).join('; ') || 'failed')].filter(Boolean);
+  console.log(`${short ? 'Short' : 'Long form'} ${path.basename(path.resolve(base))}: ${(got / 60).toFixed(2)} min (asked ${a.minutes}), ${shape}, made in ${Math.round(times.total)} min (planned ${Math.round(P.minutes)}). Delivery check ${dc.status ? 'FAIL' : 'PASS'}, build record ${pv.status ? 'FAILED' : 'written'}, hand-over ${ho.status ? 'FAIL' : 'PASS'}, master ${mc.status ? 'FAIL' : 'PASS'}.\n  ${path.resolve(out)}\n  checks: ${path.join(dir, 'checks.txt')}`);
   if (why.length) { console.log(`REFUSED, not to be sent: ${why.join('; ')}.`); process.exitCode = 2; return }
-  console.log(`For the maker: your video is ready, ${Math.floor(got / 60)} min ${Math.round(got % 60)} s, wide for YouTube, made in ${Math.round(times.total)} minutes. It was checked before showing you: it plays clean to the end, the length matches what you asked, the sound level suits YouTube and nothing flashes. Free: nothing was paid for or uploaded.${a.still ? "" : " The pictures show the style's own example, not your subject yet; say if you want a picture of your subject for each part and I will make them."} Nothing was posted; you post it.`);
+  console.log(`For the maker: your video is ready, ${Math.floor(got / 60)} min ${Math.round(got % 60)} s, ${short ? 'upright for phones' : 'wide for YouTube'}, made in ${Math.round(times.total)} minutes. It was checked before showing you: it plays clean to the end, the length matches what you asked, the sound level suits YouTube and nothing flashes. Free: nothing was paid for or uploaded.${a.still ? "" : " The pictures show the style's own example, not your subject yet; say if you want a picture of your subject for each part and I will make them."} Nothing was posted; you post it.`);
 }
 
 function selfTest() {
@@ -120,7 +130,7 @@ if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(file
   const v = process.argv.slice(2), a = {}, pos = []; for (let i = 0; i < v.length; i++) if (v[i].startsWith('--')) { const k = v[i].slice(2); a[k] = v[i + 1] === undefined || v[i + 1].startsWith('--') ? true : v[++i] } else pos.push(v[i]);
   if (pos[0] === 'test') selfTest();
   else if (pos[0] === 'finish' && pos[1]) { const out = path.join(pos[1], 'video.mp4'); if (!fs.existsSync(out)) throw Error('No video.mp4 in ' + pos[1]); finishSound(out); spawnSync(node, [path.join(HERE, 'provenance.mjs'), 'record', out, '--from', ['script.txt', 'voice-fitted.wav', 'film.html', 'words.srt'].map(f => path.join(pos[1], f)).join(','), '--by', 'longform.mjs finish'], { encoding: 'utf8' }); const got = dur(out), want = +a.minutes * 60, dc = spawnSync(node, [path.join(HERE, 'delivercheck.mjs'), out, '--seconds', got.toFixed(3), '--lufs', '-14'], { encoding: 'utf8' }); console.log(dc.stdout.trim()); const ho = handover(out, pos[1]); console.log(ho.log.split('\n').filter(l => /^- |Ready to send|NOT READY/.test(l)).join('\n')); console.log(want && Math.abs(got - want) / want > FIT.ok ? 'REFUSED: the length is more than 10 % from the ask.' : dc.status ? 'REFUSED, not to be sent.' : ho.status ? 'REFUSED, not to be sent: the hand-over check: ' + (ho.why || 'failed') : 'Finished: the sound fits the picture and the level, and the hand-over check passed.'); process.exitCode = dc.status || ho.status || (want && Math.abs(got - want) / want > FIT.ok ? 2 : 0) }
-  else if (pos[0] === 'plan') console.log(plan(+a.minutes || 5, a.voice || 'computer').line);
+  else if (pos[0] === 'plan') console.log(plan(+a.minutes || (a.seconds ? a.seconds / 60 : 5), a.voice || 'computer').line);
   else if (pos[0]) await make(pos[0], a);
   else { console.error('node scripts/longform.mjs plan --minutes 5 | <folder> --minutes 5 --style <slug> --voice computer | test'); process.exit(1) }
 }
