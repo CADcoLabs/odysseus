@@ -1,0 +1,4 @@
+{
+  "about": "Harness tests allowed to pass on the second try, each with a reason and an expiry at most 7 days away. Empty is the goal. See LESSONS.md.",
+  "tests": []
+}
