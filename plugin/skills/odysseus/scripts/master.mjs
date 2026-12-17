@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 export const SPEC = { rates: [24, 25, 30, 60], rate: 48000, lufs: [-15, -13], tp: -1.0, lra: 3, flash: 0.4, dead: { short: 2.5, long: 4 }, stutter: 0.005 };
 const run = (c, a) => spawnSync(c, a, { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -120,7 +121,7 @@ function selfTest() {
   console.log('master self-test: ok (flash cuts, stutter, dead stretches by cut, one frame rate, sound as long as the picture, stream-copy joins refused)');
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(decodeURIComponent(new URL(import.meta.url).pathname).replace(/^\/(\w:)/, '$1'))) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [cmd, file, ...rest] = process.argv.slice(2), o = {}; for (let i = 0; i < rest.length; i++) if (rest[i].startsWith('--')) o[rest[i].slice(2)] = rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[++i] : true;
   if (cmd === 'test') selfTest();
   else if (cmd === 'spec') console.log(`One project, two equal cuts (a Short and a long form), each built clean:\n- one frame rate for the whole project (${SPEC.rates.join(', ')}), constant, one timebase, the same for both cuts; sound at ${SPEC.rate} Hz.\n- Each cut has its own voice take, made whole (never spliced), and its own shots timed from that voice. A shot is never stretched or borrowed from the other cut.\n- One render per cut. No stream-copy joins.\n- The sound is levelled once, on the final mix: -14 LUFS, peak ${SPEC.tp} dB, a loudness range of at least ${SPEC.lra} LU.\n- Checked on the delivered file: no flash cut under ${SPEC.flash} s, no stuttering frames, no still stretch over ${SPEC.dead.short} s in a Short or ${SPEC.dead.long} s in a long form. No waiver file is read.`);
