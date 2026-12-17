@@ -739,7 +739,7 @@ async function batch(o) {
     const rec = await runGraph(t.graph, { ...so, set, upload, seed: Number(seed) }, 'template ' + o.template);
     console.log(`shot ${sh.shot}: ${rec.files.length} file${rec.files.length === 1 ? '' : 's'}, seed ${seed}, ${rec.seconds} s`); made++;
   } } finally { // a rented GPU bills while idle: the maker's own stop command runs once, after success or failure
-    if (o.stop) { const r = spawnSync(o.stop, { shell: true, stdio: 'inherit' }); console.log(r.status === 0 ? `stop command ran: ${o.stop}` : `THE STOP COMMAND FAILED (${o.stop}). Stop the rented machine by hand now: it bills while idle.`) }
+    if (o.stop) { const r = spawnSync(o.stop, { shell: true, stdio: 'inherit' }); console.log(r.status === 0 ? `stop command ran: ${o.stop}` : `THE STOP COMMAND FAILED (${o.stop}). Stop the rented machine by hand now: it bills while idle.`) } // portable-ok: the maker's own stop command, one line they wrote for their shell
   }
   console.log(`${made} shot${made === 1 ? '' : 's'} made, ${kept} already approved and left alone, in ${path.resolve(o.out)}`);
 }

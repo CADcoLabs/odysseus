@@ -18,7 +18,7 @@ const HELP = 'It needs Chrome, Edge or Chromium. Set CHROME to its path, or run:
 // talks to the browser over a pipe, so it also works where the network is blocked
 async function start(exe, w, h, extra, listen) {
   const dir = temp();
-  const proc = spawn(exe, ['--headless=new', '--remote-debugging-pipe', '--user-data-dir=' + dir, '--hide-scrollbars', '--mute-audio', '--disable-dev-shm-usage', '--disable-accelerated-2d-canvas', ...(env.FILM_GPU === '1' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--allow-file-access-from-files', '--force-device-scale-factor=1', `--window-size=${w},${h}`, ...extra, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const proc = spawn(exe, ['--headless=new', '--remote-debugging-pipe', '--user-data-dir=' + dir, '--hide-scrollbars', '--mute-audio', '--disable-dev-shm-usage', '--disable-accelerated-2d-canvas', ...(env.FILM_GPU === '1' ? [] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--allow-file-access-from-files', '--force-device-scale-factor=1', `--window-size=${w},${h}`, ...extra, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const [tx, rx] = [proc.stdio[3], proc.stdio[4]]; tx.on('error', () => { }); rx.on('error', () => { });
   const gone = new Promise(r => { proc.once('exit', r); proc.once('error', r) });
   const close = async () => { proc.kill(); await Promise.race([gone, new Promise(r => setTimeout(r, 5000))]); try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }) } catch { } };
@@ -27,14 +27,16 @@ async function start(exe, w, h, extra, listen) {
   rx.on('data', d => { for (let k; (k = d.indexOf(0)) >= 0; d = d.subarray(k + 1)) { parts.push(d.subarray(0, k)); const t = Buffer.concat(parts).toString(); parts = []; got(JSON.parse(t)) } if (d.length) parts.push(d) });
   const fail = t => { for (const p of wait.values()) p[1](Error(t)); wait.clear() };
   let dead = false; gone.then(() => { dead = true; fail('browser closed') });
-  const send = (method, params = {}) => new Promise((a, b) => { if (dead) return b(Error('browser closed')); wait.set(++id, [a, b]); tx.write(JSON.stringify({ id, method, params, ...(sid ? { sessionId: sid } : {}) }) + '\0') });
+  const LIMIT = 1000 * +(env.FILM_CDP_TIMEOUT || 180);
+  const capture = async params => { for (let i = 0; ; i++) { try { return await send('Page.captureScreenshot', params, Math.min(LIMIT, 30000)) } catch (e) { if (i >= 2 || !/did not answer/.test(e.message)) throw e; await send('Runtime.evaluate', { expression: 'new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1))))', awaitPromise: true }).catch(() => { }); } } };
+  const send = (method, params = {}, limit = LIMIT) => new Promise((a, b) => { if (dead) return b(Error('browser closed')); const n = ++id, tm = setTimeout(() => { if (wait.delete(n)) b(Error(`the browser did not answer ${method} in ${limit / 1000} s (a busy machine, or a page that never finishes a frame). FILM_CDP_TIMEOUT raises the limit`)) }, limit); tm.unref?.(); wait.set(n, [v => { clearTimeout(tm); a(v) }, e => { clearTimeout(tm); b(e) }]); tx.write(JSON.stringify({ id: n, method, params, ...(sid ? { sessionId: sid } : {}) }) + '\0') });
   const limit = (p, t) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('browser did not answer')), t).unref())]);
   try {
     const { targetId } = await limit(send('Target.createTarget', { url: 'about:blank' }), 20000);
     sid = (await limit(send('Target.attachToTarget', { targetId, flatten: true }), 10000)).sessionId;
     await limit(send('Runtime.evaluate', { expression: '1' }), 10000);
   } catch (e) { await close(); throw e }
-  return { send, errors, close };
+  return { send, capture, errors, close };
 }
 export async function open(url, w, h) {
   // no working browser: play 2D pages with @napi-rs/canvas instead (FILM_ENGINE=canvas forces it)
@@ -42,7 +44,7 @@ export async function open(url, w, h) {
   if (!exe) { const { openCanvas, canvasLib, INSTALL } = await import('./canvas.mjs'); if (canvasLib() || env.FILM_ENGINE === 'canvas') return openCanvas(url, w, h); throw Error('No browser found. ' + HELP + '. Or, for films drawn with kit.js, run: ' + INSTALL) }
   // inside a container or another program's sandbox the browser cannot start its own; it only opens the local film page
   const st = await start(exe, w, h, []).catch(() => start(exe, w, h, ['--no-sandbox'])).catch(async e => { const { openCanvas, canvasLib } = await import('./canvas.mjs'); if (canvasLib()) return { canvas: await openCanvas(url, w, h) }; throw Error(`${exe} did not start (${e.message}). If this tool runs commands in a sandbox, allow this command to run outside it. ${HELP}`) });
-  if (st.canvas) return st.canvas; const { send, errors, close } = st;
+  if (st.canvas) return st.canvas; const { send, capture, errors, close } = st;
   const run = async expression => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value };
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
@@ -51,7 +53,7 @@ export async function open(url, w, h) {
   await run('Promise.all([document.fonts.ready, window.film.ready]).then(()=>1)');
   // wait until the drawing has reached the screen, otherwise the shot can be the frame before
   await run('window.paint=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(1)))),1');
-  return { run, errors, close, shot: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'jpeg', quality: 95 })).data, 'base64') };
+  return { run, errors, close, shot: async () => Buffer.from((await capture({ format: 'jpeg', quality: 95 })).data, 'base64') };
 }
 // any web page (not a film page): init scripts run before the page's own, busy() counts requests still loading,
 // shot(clip) takes a PNG of part of the page. Used by framestudy.mjs capture.
@@ -59,7 +61,7 @@ export async function openPage(url, w, h, { init = [], args: extra = [], feature
   const exe = findBrowser(); if (!exe) throw Error('No browser found. ' + HELP);
   const loading = new Set(), listen = m => { const id = m.params?.requestId; if (m.method === 'Network.requestWillBeSent') loading.add(id); else if (m.method === 'Network.loadingFinished' || m.method === 'Network.loadingFailed') loading.delete(id) };
   const st = await start(exe, w, h, extra, listen).catch(() => start(exe, w, h, [...extra, '--no-sandbox'], listen)).catch(e => { throw Error(`${exe} did not start (${e.message}). If this tool runs commands in a sandbox, allow this command to run outside it. ${HELP}`) });
-  const { send, errors, close } = st;
+  const { send, capture, errors, close } = st;
   const run = async expression => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value };
   try {
     await send('Page.enable'); await send('Runtime.enable'); await send('Network.enable');
@@ -70,7 +72,7 @@ export async function openPage(url, w, h, { init = [], args: extra = [], feature
     for (let i = 0; ; i++) { if (await run('document.readyState==="complete"').catch(() => false)) break; if (i > 300) throw Error('the page did not finish loading in 30 s: ' + url); await new Promise(r => setTimeout(r, 100)) }
     await run('document.fonts.ready.then(()=>1)');
   } catch (e) { await close(); throw e }
-  return { run, send, errors, close, busy: () => loading.size, shot: async clip => Buffer.from((await send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}), captureBeyondViewport: false })).data, 'base64') };
+  return { run, send, errors, close, busy: () => loading.size, shot: async clip => Buffer.from((await capture({ format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}), captureBeyondViewport: false })).data, 'base64') };
 }
 export const sizes = { '16:9': [1920, 1080], '9:16': [1080, 1920], '1:1': [1080, 1080], '4:5': [1080, 1350], '4:3': [1440, 1080] };
 export function args(list) { const a = { _: [] }; for (let i = 0; i < list.length; i++) list[i].startsWith('--') ? a[list[i].slice(2)] = list[++i] : a._.push(list[i]); return a }
