@@ -24,6 +24,7 @@ else console.log('Home page not rebuilt: run "npm ci" in site/ once, then this a
 run('Checking the styles and links', process.execPath, ['tools/check.mjs']);
 run('Checking the summit coverage', process.execPath, ['tools/coverage.mjs']);
 run('Checking for platform traps (Linux, Mac, Windows)', process.execPath, ['tools/portable.mjs']);
+run('Checking the media map (core gaps and open rows only go down)', process.execPath, ['tools/checkmap.mjs']);
 // the self-tests worth a second run in Mac mode: scripts that ask for an optional ffmpeg filter
 const SCRIPTS = 'plugin/skills/odysseus/scripts', selfTested = f => { try { return /=== 'test'|case 'test'/.test(fs.readFileSync(path.join(root, f), 'utf8')) } catch { return false } };
 const usesOptional = f => { try { return /from '\.\/drawtext\.mjs'/.test(fs.readFileSync(path.join(root, f), 'utf8')) } catch { return false } };

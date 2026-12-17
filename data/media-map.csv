@@ -931,7 +931,7 @@ picture,Picture / illustration (AI or drawn),picture,prehistory-now,sound,Sound,
 picture,Picture / illustration (AI or drawn),picture,prehistory-now,music,Music,na,,,,,core6,,seed,
 picture,Picture / illustration (AI or drawn),picture,prehistory-now,voice,Voice,na,,,,,core6,,seed,
 picture,Picture / illustration (AI or drawn),picture,prehistory-now,finish,Finish,gap,,,,finish,core6,O1+O2,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
-picture,Picture / illustration (AI or drawn),picture,prehistory-now,package,Package,route,guides/publishing.md; scripts/thumb.mjs,,,package,core6,O1,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
+picture,Picture / illustration (AI or drawn),picture,prehistory-now,package,Package,ok,guides/publishing.md; scripts/thumb.mjs,stage package: thumb + ocr.mjs + handover,,package,core6,O1,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
 picture,Picture / illustration (AI or drawn),picture,prehistory-now,deliver,Deliver,route,guides/production.md,,,deliver,core6,O1,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
 picture,Picture / illustration (AI or drawn),picture,prehistory-now,post,Post,route,guides/publishing.md; scripts/upload.mjs,,,publish,core6,O1,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
 picture,Picture / illustration (AI or drawn),picture,prehistory-now,measure,Measure,ok,guides/measure.md; scripts/stats.mjs,stage measure; loop.mjs result,,measure,core6,,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
@@ -1113,7 +1113,7 @@ model3d,3D model / asset,3d,1960s-now,sound,Sound,na,,,,,core6,,seed,
 model3d,3D model / asset,3d,1960s-now,music,Music,na,,,,,core6,,seed,
 model3d,3D model / asset,3d,1960s-now,voice,Voice,na,,,,,core6,,seed,
 model3d,3D model / asset,3d,1960s-now,finish,Finish,check,,qc.mjs; framegate audit; provenance.mjs (video file required),,finish,core6,O2,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
-model3d,3D model / asset,3d,1960s-now,package,Package,route,guides/publishing.md; scripts/thumb.mjs,,,package,core6,O1,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
+model3d,3D model / asset,3d,1960s-now,package,Package,ok,guides/publishing.md; scripts/thumb.mjs,stage package: thumb + ocr.mjs + handover,,package,core6,O1,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
 model3d,3D model / asset,3d,1960s-now,deliver,Deliver,route,guides/production.md,,,deliver,core6,O1,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
 model3d,3D model / asset,3d,1960s-now,post,Post,route,guides/publishing.md; scripts/upload.mjs,,,publish,core6,O1,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
 model3d,3D model / asset,3d,1960s-now,measure,Measure,ok,guides/measure.md; scripts/stats.mjs,stage measure; loop.mjs result,,measure,core6,,seed,inferred from reading main v3.119.0 (0401d7cb); not executed
