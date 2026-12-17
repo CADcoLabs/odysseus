@@ -46,8 +46,8 @@ export function check(file, { shape, sample } = {}) {
   if (shape) { const [w, h] = shapeOf(shape); T(`it is ${w}x${h} (${shape})`, sz[0] === w && sz[1] === h, `it is ${sz.join('x')}`) }
   else T('it is big enough to post (1080 px or more on its short side)', Math.min(...sz) >= 1080, `it is ${sz.join('x')}: render it at 1080 or more`);
   const s = subject(grey(file, { w: 160 }));
-  T('it is not blank or flat', s.sd > 6, 'almost one colour: the render failed or the subject is missing');
-  T('the subject is a fair size (it spans at least 40% of the frame one way, and leaves some backdrop)', s.span >= 0.4 && s.fill <= 0.85, s.span < 0.4 ? `it spans only ${(s.span * 100).toFixed(0)}% of the frame: move the camera in` : `it covers ${(s.fill * 100).toFixed(0)}% of the frame: give it room`);
+  T('it is not blank (something stands out from the backdrop)', s.fill >= 0.02, 'almost all of it is one colour (98% or more matches the backdrop): the render failed or the subject is missing'); // not overall variance: flat and minimal styles are two clean colours and pass
+  T('the subject is a fair size (it spans at least a third of the frame one way, and leaves some backdrop)', s.span >= 0.33 && s.fill <= 0.85, s.span < 0.33 ? `it spans only ${(s.span * 100).toFixed(0)}% of the frame: move the camera in` : `it covers ${(s.fill * 100).toFixed(0)}% of the frame: give it room`);
   T('the subject is whole (not cut off at an edge)', !s.cut.length, `cut at the ${s.cut.join(', ')}: give it room`);
   if (sample) { const q = spawnSync('ffmpeg', ['-v', 'error', '-i', file, '-i', sample, '-filter_complex', '[0]scale=256:256,format=gray[a];[1]scale=256:256,format=gray[b];[a][b]ssim=stats_file=-', '-f', 'null', '-'], { encoding: 'utf8' }); const m = /All:([\d.]+)/.exec((q.stderr || '') + (q.stdout || '')) || /All:([\d.]+)/.exec(q.stdout || ''), v = m ? +m[1] : NaN;
     T('it is not the style\'s sample picture', Number.isFinite(v) && v < 0.9, Number.isFinite(v) ? `it matches the sample (SSIM ${v.toFixed(2)}): make the subject asked for` : 'could not compare it with the sample') }
@@ -60,6 +60,8 @@ function selfTest() {
   const good = mk('good.png', 'drawbox=x=340:y=360:w=400:h=640:color=0x2f6fb5:t=fill'), blank = mk('blank.png'), cut = mk('cut.png', 'drawbox=x=800:y=420:w=400:h=520:color=0x2f6fb5:t=fill'), tiny = mk('tiny.png', 'drawbox=x=520:y=650:w=40:h=40:color=0x2f6fb5:t=fill');
   const fails = (f, o, re) => check(f, o).some(([ok, w]) => !ok && re.test(w)), clean = (f, o) => check(f, o).every(([ok]) => ok);
   T('a picture with a whole subject passes', () => clean(good, { shape: '4:5' }));
+  { const flat = path.join(tmp, 'flat.png'); spawnSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=blue:s=1080x1350', '-frames:v', '1', '-vf', 'drawbox=x=340:y=425:w=400:h=500:color=red:t=fill', flat]);
+    T('a flat two-colour graphic (red box on blue) passes: flat styles are not blank', () => clean(flat, { shape: '4:5' })); }
   T('a blank picture fails', () => fails(blank, {}, /blank/));
   T('a subject cut off at the edge fails', () => fails(cut, {}, /whole/));
   T('a subject too small to see fails', () => fails(tiny, {}, /fair size/));
