@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.129.0
+
+- **Card reel: a true story as photo cards** (`cardreel.mjs`, guides/card-reel.md). Lines and photos in; the video, cover and caption out. Rewritten for Odysseus from the photo-card reel engine the maker ran on a channel, keeping the rules that held up as checks that refuse: a face and a question on card 1, 25 to 35 s, 3 to 4 s a card, every card its own real photo in the top 60 % with a slow push-in, the payoff on its own card.
+- Photos come from Wikimedia Commons, licence checked (CC0, public domain, CC BY, CC BY-SA only), each with its row in rights.md and its credit in the caption.
+- The look is locked once with the maker's own words (`lock --yes`) after a free preview sheet, and every later reel from that template keeps it; no build before the lock, and at most two renders a reel (`--keep-picture` remakes only the sound, cover and caption).
+- Cards start on the voice's own words (whisper.cpp through transcript.mjs, or a whisperX or plain word list), the rules are checked again on the real timing, and the spoken words show three at a time. The score is written in code by mood; the cut sounds are CC0 from the sound pack. Seven looks share one layout.
+- project.json says `format: card-reel`, so the send check runs in its card-reel mode. `ways.mjs --ask` routes "card reel" requests to it.
+- **The route checks its own hand-over** (CEO ruling R2): after qc, the delivery check and the build record, the build runs `framegate audit` and `framegate handover` on the finished file. It prints "For the maker: ... ready" only when they pass; otherwise it prints REFUSED with the reason.
+- From the retired theme/cardreel (CEO ruling R3): a story reel takes `new --seconds N` and is held within 10 % of it instead of 25 to 35 s, and the build prints plain progress around the picture step ("Working on the pictures, about N minutes", then "done").
+- **Tips and list reels as cards** (`cardreel.mjs new --points 5 --seconds 20`, guides/card-reel.md, "Tips and lists"): one card a point with its number large when there is no photo, a title on every card, the asked length within 10 %, the free computer voice read card by card and fitted to the length (pauses, then pace 0.85 to 1.2), with a word count to cut or add when it cannot fit. A line with a number, a study or "most people" needs a source, asked of the maker. The build runs qc, the delivery check (plays to the end, length, size, loudness) and writes the build record itself; anything failing prints REFUSED. `ways.mjs --ask` routes "5 tips", "3 mistakes" and "card style" requests to it (`listreel`). The mix now reaches -14 LUFS on speech-heavy reels (gain, limiter, measured again). A tips reel ships with title.txt, description.txt (with the removable credit line) and a caption listing its points, like light mode.
+
 ## 3.128.0
 
 - **Free 3D model route** (model3d.mjs): a plain request ("a red coffee mug") gives a real-size model.glb built in code from 21 recipes (data/models.json), viewer.html (one file, drag to spin, opens on double-click and offline: three.js, the loader, OrbitControls and the model are inside it), turntable.mp4 and poster.png, then the 3D final check (model3d.mjs check). --from your.glb gives the same for a model you bring. A thing with no recipe is refused in one line.
