@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.125.0
+
+- **A review is never overwritten.** A re-hand-in used to replace `watchdog/<stage>.md` with a blank sheet and wiped the watchdog's 17 notes. The old sheet now moves to `watchdog/old/<stage>-<time>.md` and the new one names it; a harness test checks that the notes survive a second review.
+
 ## 3.124.0
 
 - **Master check: three gaps closed** (found by O4 on planted faults). A flash inside a fast shot is now a flash cut (a cut must stand far above the frames on each side, not count as a fast move); judder in a calm shot under captions is now measured (any second where something moves, a step big enough to see); a picture frozen on two flipping frames is now a still stretch, not a 0.1 s one. Each is a self-test that must fail, plus a fade-in end card and a natural ripple that must pass.

@@ -366,6 +366,13 @@ if ((() => { try { createRequire(path.join(os.homedir(), '.odysseus', 'x.js'))('
   { const f = path.join(d, 'departments', 'purpose.md'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(/^(\s*)Done: $/gm, '$1Done: checked against brief.md')); }
   run('hand-in goes to the watchdog', /Handed to the watchdog/, S('agents.mjs'), 'gate', 'purpose', d);
   fs.appendFileSync(path.join(d, 'watchdog', 'purpose.md'), '\n## Notes\nWho: specific. Length: honest.\n');
+  { // a re-hand-in reviews again: the earlier sheet and its notes are kept, never overwritten
+    spawnSync(process.execPath, [S('watchdog.mjs'), 'review', 'purpose', d], { cwd: root, encoding: 'utf8', timeout: 120000 });
+    const od = path.join(d, 'watchdog', 'old'), kept = fs.existsSync(od) ? fs.readdirSync(od).filter(f => /^purpose-.*\.md$/.test(f)) : [];
+    const ok = kept.some(f => /Who: specific\. Length: honest\./.test(fs.readFileSync(path.join(od, f), 'utf8'))) && /Earlier review \(its notes kept\): old\/purpose-/.test(fs.readFileSync(path.join(d, 'watchdog', 'purpose.md'), 'utf8'));
+    if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', 'watchdog: a second review keeps the earlier sheet and its notes in watchdog/old/', ok ? '' : '\nkept: ' + kept.join(', '));
+    fs.appendFileSync(path.join(d, 'watchdog', 'purpose.md'), '\n## Notes\nWho: specific. Length: honest.\n');
+  }
   run('watchdog verdict', /approved purpose/, S('watchdog.mjs'), 'verdict', 'purpose', d, '--approve');
   run('gate approve', /approved/, S('agents.mjs'), 'gate', 'purpose', d, '--approve');
   run('next agent after approval', /idea .ideas. works next/, S('agents.mjs'), 'run', d);

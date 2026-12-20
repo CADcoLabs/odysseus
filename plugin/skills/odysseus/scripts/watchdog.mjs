@@ -177,7 +177,15 @@ if (k === 'script') { const f = path.join(d, 'script.txt'); if (fs.existsSync(f)
   // 3. write the review page
   const fresh = latestChange(d, stage.files || []), now = Date.now();
   const page = [`# Watchdog review: ${k}`, '', `Reviewed: ${new Date(now).toISOString().slice(0, 16).replace('T', ' ')}`, `Hand-in: ${(stage.files || []).join(', ') || '(no files)'}`, '', '## Checks the watchdog ran', ...ran.map(x => '- ' + x), ...(L.filter(Boolean).length ? ['', ...L.filter(Boolean)] : []), '', '## Refused', ...(bad.length ? bad.map(x => '- ' + x) : ['- nothing: every check passed']), ...(toName.length ? ['', '## Frames to account for (each timecode named in the notes as meant, with why, or it is refused)', ...toName.map(x => '- ' + x)] : []), ...(unchecked.length ? ['', '## UNCHECKED (a check that did not run is not a pass: install the tool and review again, or write a notes line "<tool> not run: <why>" in the maker\'s words)', ...unchecked.map(x => '- ' + x)] : []), '', '## The hard questions (answer each in one line in your notes)', ...(QUESTIONS[k] || ['Is this the best this stage can be, and what would a stranger say is wrong with it?']).map(q => '- ' + q), '', '## Notes', '(the executive writes here: what is wrong, where, and what "fixed" looks like; numbers and timecodes, not adjectives)', '', `VERDICT: ${bad.length ? 'refused by the checks' : 'pending'}`, ''];
-  fs.writeFileSync(path.join(wd, `${k}.md`), page.join('\n'));
+  // never overwrite a review: a re-hand-in once wiped 17 notes. The old sheet moves to watchdog/old/ with its time.
+  const sheet = path.join(wd, `${k}.md`);
+  if (fs.existsSync(sheet)) {
+    const base = path.join(wd, 'old', `${k}-${new Date(fs.statSync(sheet).mtimeMs).toISOString().replace(/[:.]/g, '-')}`);
+    let old = base + '.md'; for (let i = 2; fs.existsSync(old); i++) old = `${base}-${i}.md`;
+    fs.mkdirSync(path.dirname(old), { recursive: true }); fs.renameSync(sheet, old);
+    page.splice(3, 0, `Earlier review (its notes kept): ${path.relative(wd, old).replace(/\\/g, '/')}`);
+  }
+  fs.writeFileSync(sheet, page.join('\n'));
   save(d, p => { p.watchdog = { ...(p.watchdog || {}), [k]: { reviewed: now, fresh, clean: !bad.length, verdict: bad.length ? 'refused' : 'pending', toName: toName.map(x => +(x.match(/([\d.]+) s/) || [])[1]).filter(x => !isNaN(x)), unchecked: [...new Set(unchecked.map(x => x.split(':')[0]))] } }; });
   console.log(page.join('\n'));
   if (bad.length) { console.log(`REFUSED: ${bad.length} problem(s). Sent back to the ${k} agent; fix them and hand in again. Nothing reaches the maker.`); process.exit(2); }
