@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.130.0
+
+- **Scale journeys.** `guides/scale.md` covers films that lay things side by side from small to huge (a grain of sand to a mountain, an asteroid to the universe): each thing beside the one before, an even zoom in log space, true-scale comparisons with a point and a magnifier when one is too small, units said in everyday terms, and music that grows with size. `scripts/ladder.mjs` plans the ladder from a list of names, sizes and sources (`plan`), refuses a missing source, a jump too wide to feel or two near-identical sizes (`check`), gives width and volume ratios (`compare`) and the frame widths for an even zoom (`zoom`). It plans any topic from your own list; `scale.mjs make` stays the maker of the cosmic film. Ideas from Size of Space (MIT), credited in CREDITS.md.
+
 ## 3.129.0
 
 - **Card reel: a true story as photo cards** (`cardreel.mjs`, guides/card-reel.md). Lines and photos in; the video, cover and caption out. Rewritten for Odysseus from the photo-card reel engine the maker ran on a channel, keeping the rules that held up as checks that refuse: a face and a question on card 1, 25 to 35 s, 3 to 4 s a card, every card its own real photo in the top 60 % with a slow push-in, the payoff on its own card.
