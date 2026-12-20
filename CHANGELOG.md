@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.127.0
+
+- **The check map.** `data/media-map.csv` lists every kind of media against every step (1,326 rows, from the research chat), and `node tools/checkmap.mjs` checks it: every core row (Short, Reel, long form, ad, picture, 3D) covered, every route or check it names exists, ok means both a route and a check, and open rows never rise above `data/media-map-baseline.json` (418 open, 26 core). `ready` runs it: a new gap fails, and the commit that closes one lowers the cap with `--lower`. Picture and 3D packaging now name the thumbnail and text check; `--gaps` lists the 26 core rows left.
+
 ## 3.126.0
 
 - **Chats load the Odysseus on main.** `node tools/plugin-current.mjs` fails when the installed plugin a chat loads (odysseus@odysseus in installed_plugins.json) is older than main and names the two commands that fix it; `--update` runs them. It found chats on 3.110.0 while main was 3.120.0.
