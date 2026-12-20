@@ -2580,6 +2580,27 @@ window.play={state:()=>({x:s.x,y:s.y})};window.film={ready:Promise.resolve()};</
   run('kit: check finds every catalogued script, subcommand and flag in its tool', /kit check: \d+ ok, 0 mismatched, 0 pending/, K, 'check');
   run('kit: find routes a glacier request and says it can be interactive', /^1\. glacier:[\s\S]*run: node scripts\/glacier\.mjs make[\s\S]*interactive: yes/m, K, 'find', 'an interactive video of a glacier');
   run('kit: find routes a sea voyage to route', /^1\. route:/m, K, 'find', "Troy's voyage by sea");
+  run('kit: a 3D model request finds the free 3D route', /^1\. model3d:/m, K, 'find', 'a 3D model of a coffee mug I can spin');
+  run('kit: a picture request finds the free picture route', /^1\. still:/m, K, 'find', 'a picture of a red car');
+  { // F3: free 3D model and picture routes, each with its own final check
+  const { findBrowser } = await import(new URL('../plugin/skills/odysseus/scripts/browser.mjs', import.meta.url));
+  run('model3d: self-test (every recipe builds and reads back at real size, the 3D check fails broken folders)', /model3d self-test: ok/, S('model3d.mjs'), 'test');
+  run('still: self-test (the picture check fails blank, cut-off, tiny, wrong-size and sample pictures)', /still self-test: ok/, S('still.mjs'), 'test');
+  refuse('model3d: a thing with no recipe is refused in one line, with the list', /^[^\n]*No free 3D recipe matches "a giraffe"[^\n]*mug[^\n]*\n?$/, S('model3d.mjs'), 'make', 'a giraffe', '--out', path.join(root, 'm3d-none'));
+  if (!findBrowser()) console.log('ok   model3d and still make: skipped, no Chrome, Edge or Chromium on this machine');
+  else {
+    run('model3d: a beginner request gives a model, a one-file viewer, a turntable and a poster, all checked', /model3d check: ok/, S('model3d.mjs'), 'make', 'a blue robot', '--out', path.join(root, 'm3d robot'), '--size', '360', '--seconds', '3');
+    run('still: "a red mug on a blue background" gives a checked picture in the shape asked for', /still check: ok/, S('still.mjs'), 'make', 'a red mug on a blue background', '--out', path.join(root, 'still mug'), '--shape', '1:1');
+    // bad cases on the real files: each must FAIL its check, in one plain line
+    const rb = path.join(root, 'm3d robot'), mug = path.join(root, 'still mug', 'picture.png'), ff = (...x) => spawnSync('ffmpeg', ['-v', 'error', '-y', ...x]);
+    const bt = path.join(root, 'm3d blank'); fs.mkdirSync(bt, { recursive: true }); for (const f of ['model.glb', 'model.json', 'viewer.html', 'poster.png']) if (fs.existsSync(path.join(rb, f))) fs.copyFileSync(path.join(rb, f), path.join(bt, f));
+    ff('-f', 'lavfi', '-i', 'color=c=0xe8e4dc:s=360x360:d=3', '-pix_fmt', 'yuv420p', path.join(bt, 'turntable.mp4'));
+    refuse('model3d check: a blank turntable fails', /^FAIL every turntable frame shows the model/m, S('model3d.mjs'), 'check', bt);
+    const cut = path.join(root, 'still cut.png'); ff('-i', mug, '-vf', 'crop=iw*0.55:ih:0:0,scale=1080:1080', cut);
+    refuse('still check: a subject cut off at the edge fails', /^FAIL the subject is whole/m, S('still.mjs'), 'check', cut);
+    refuse('still check: the style\'s own sample picture fails', /^FAIL it is not the style's sample picture/m, S('still.mjs'), 'check', mug, '--sample', mug);
+  }
+  }
   run('kit: find says plainly when nothing fits and points to advise.mjs', /Nothing in the kit fits[\s\S]*advise\.mjs/, K, 'find', 'bake a chocolate cake');
   run('kit: list --outputs interactive', /planet[\s\S]*flock[\s\S]*entries that make interactive/, K, 'list', '--outputs', 'interactive');
   const fo = path.join(kd, 'flock one');

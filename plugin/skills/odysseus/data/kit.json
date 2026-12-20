@@ -600,6 +600,34 @@
       "source": "heydamir/unslop (CC-BY-4.0), bundled at vendor/unslop",
       "needs": ["nothing"],
       "notes": "a skill to read: vendor/unslop/SKILL.md (guides/no-slop.md, 'Pages and screens')."
+    },
+    {
+      "id": "model3d",
+      "tool": "model3d.mjs",
+      "name": "3D model with spin viewer and turntable",
+      "makes": "a real-size 3D model (GLB) of an everyday object built in code, a viewer page you spin with the mouse, a turntable video and a poster, checked",
+      "words": ["3d model", "3d object", "3d prop", "3d asset", "glb", "gltf", "turntable", "spin viewer", "3d viewer", "model to spin", "rotating model", "model i can rotate", "3d print", "3d version", "make it in 3d", "3d", "low poly model", "game asset"],
+      "command": "node scripts/model3d.mjs make {thing=mug} --out {out}",
+      "outputs": ["film", "interactive", "data"],
+      "interactive": true,
+      "params": false,
+      "source": "Odysseus own (data/models.json recipes), three.js bundled",
+      "needs": ["nothing"],
+      "notes": "free: recipes for mug, bottle, vase, chair, table, lamp, tree, house, car, rocket, plane, robot, boat, trophy, donut, phone, crate, rock, sword, snowman, mushroom (model3d.mjs list); anything else is refused in one line, or bring a model with --from your.glb. Put the maker's words in {thing}: \"red coffee mug\"."
+    },
+    {
+      "id": "still",
+      "tool": "still.mjs",
+      "name": "Picture of an object, rendered",
+      "makes": "a finished still picture (PNG, 4:5 or any shape) of an everyday object lit in a studio, in the colours asked for, checked",
+      "words": ["picture of", "image of", "photo of", "a picture", "an image", "product shot", "product photo", "still of", "poster of", "render of", "illustration of", "studio shot", "picture", "image", "still", "render"],
+      "command": "node scripts/still.mjs make {thing=mug} --out {out} --shape 4:5",
+      "outputs": ["picture"],
+      "interactive": false,
+      "params": false,
+      "source": "Odysseus own (model3d.mjs recipes), three.js bundled",
+      "needs": ["nothing"],
+      "notes": "free, on brief: the subject and its colour come from the request (\"a red mug on a blue background\"); subjects are model3d.mjs list; anything else is refused in one line. Put the maker's words in {thing}."
     }
   ]
 }

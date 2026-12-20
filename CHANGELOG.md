@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.128.0
+
+- **Free 3D model route** (model3d.mjs): a plain request ("a red coffee mug") gives a real-size model.glb built in code from 21 recipes (data/models.json), viewer.html (one file, drag to spin, opens on double-click and offline: three.js, the loader, OrbitControls and the model are inside it), turntable.mp4 and poster.png, then the 3D final check (model3d.mjs check). --from your.glb gives the same for a model you bring. A thing with no recipe is refused in one line.
+- **Free picture route** (still.mjs): the subject rendered in a studio in the colours asked for ("a red mug on a blue background"), in any shape, then the picture finish check (still.mjs check: right size, not blank, subject whole and a fair size, not the style sample). parts/make.md now gives this finished picture when no image tool is connected.
+- kit.mjs find routes 3D-model and picture requests to them.
+
 ## 3.127.0
 
 - **The check map.** `data/media-map.csv` lists every kind of media against every step (1,326 rows, from the research chat), and `node tools/checkmap.mjs` checks it: every core row (Short, Reel, long form, ad, picture, 3D) covered, every route or check it names exists, ok means both a route and a check, and open rows never rise above `data/media-map-baseline.json` (418 open, 26 core). `ready` runs it: a new gap fails, and the commit that closes one lowers the cap with `--lower`. Picture and 3D packaging now name the thumbnail and text check; `--gaps` lists the 26 core rows left.
