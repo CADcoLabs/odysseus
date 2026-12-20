@@ -193,6 +193,8 @@ const mega = f => { try { if (MD) f(MB, MD); } catch (e) { console.error('(Megam
 
 // the promise check: what was chosen (project.json picks, the brief) is what was made. A mismatch goes back as "promised X, made Y";
 // a promise no code can check is listed UNCHECKED, never passed. A pick changed without the maker's yes is a suggestion, and goes back too.
+let SLUGS = null;
+function librarySlugs() { if (!SLUGS) { try { SLUGS = new Set(JSON.parse(fs.readFileSync(path.join(here, '..', 'styles.json'), 'utf8')).map(s => s.slug)); } catch { SLUGS = new Set(); } } return SLUGS; }
 function promises(k, d) {
   const { b, p } = brief(d), picks = p.picks || {}, bad = [], open = [], kept = [], line = re => ((b.match(re) || [])[1] || '').trim();
   for (const [w, s] of Object.entries(p.suggested || {})) if (!s.yes) bad.push(`promised ${w} "${s.from}", made "${s.to}": a suggestion with no yes from the maker (once they agree: node scripts/project.mjs pick ${w} ${s.to} --yes; or go back to ${s.from})`);
@@ -202,7 +204,8 @@ function promises(k, d) {
     else if (!/\[OPEN:/.test(t) || !/\[CLOSE:/.test(t)) bad.push('promised method open-close, made a script with no [OPEN]/[CLOSE] chain');
     else if (run('script.mjs', ['--check', f, '--story']).status === 2) bad.push('promised method open-close, made a script that fails script.mjs --check script.txt --story');
     else kept.push('method open-close'); }
-  const style = picks.style || picks.look, made = (line(/^\**Look:?\**:?\s*(.+)$/mi).match(/[a-z0-9]+(?:-[a-z0-9]+)+/) || [])[0];
+  // a library slug is looked up in styles.json, never guessed from its shape: "cutaway" is as valid as "popular-mechanics-cutaway"
+  const style = picks.style || picks.look, known = librarySlugs(), toks = line(/^\**Look:?\**:?\s*(.+)$/mi).toLowerCase().match(/[a-z0-9]+(?:-[a-z0-9]+)*/g) || [], made = toks.find(t => t === String(style).toLowerCase() && known.has(t)) || toks.find(t => known.has(t));
   if (k === 'look' && style) { if (!made) bad.push(`promised style ${style}, made a Look line with no library slug`); else if (made !== style) bad.push(`promised style ${style}, made ${made}`); else kept.push('style ' + style); }
   if (k === 'sound' && picks.voice) { const sd = path.join(d, 'sound'), txt = [...(fs.existsSync(sd) ? fs.readdirSync(sd).filter(f => /\.(md|txt|json)$/i.test(f)).map(f => path.join(sd, f)) : []), path.join(d, 'say.md')].filter(fs.existsSync).map(f => fs.readFileSync(f, 'utf8')).join('\n');
     if (txt.toLowerCase().includes(String(picks.voice).toLowerCase())) kept.push('voice ' + picks.voice); else open.push(['promise voice', `the voice "${picks.voice}" is named in no file in sound/ (say which voice made the take in sound/voice-direction.md)`]); }

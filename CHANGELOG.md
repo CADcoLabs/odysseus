@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.123.0
+
+- **The look gate reads the library.** The watchdog accepted a Look slug only if it had a hyphen, so a valid one-word slug such as `cutaway` always failed ("promised style cutaway"), and an unknown hyphenated one passed. It now looks the slug up in `styles.json`. Harness test: one-word and hyphenated pass, an unknown slug fails.
+
 ## 3.122.0
 
 - **The master spec: a Short and a long form as equals** (`master.mjs`, guides/master.md). Root cause of the jitter, dead scenes, sudden cuts and squashed sound in every Short-to-long conversion (Odyssey, Dune): the long form was derived from the Short (its camera stretched, its voice spliced, its parts stream-copied, each stem levelled alone) and its faults were waived. Now each cut has its own script, whole voice take and timeline, one render, one frame rate for the whole project, and loudness set once. `master.mjs check --cut short|long` fails a delivered file on a mixed or unsteady frame rate, frame or sound gaps, sound and picture of different lengths, loudness off -14 or squashed under 3 LU, flash cuts under 0.4 s, stutter, cadence judder, and still stretches (2.5 s Short, 4 s long). It reads no waiver. `longform.mjs --cut short --seconds 40` makes the Short from short.txt in the same project, and both cuts run it before "ready"; the first cut records the project's frame rate in master.json.
