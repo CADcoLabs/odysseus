@@ -91,3 +91,9 @@ From a frame-by-frame study of one 68 s cartoon Short whose sets read as high-bu
 - **Without a voice:** the music and effects carry the film, so lift them to lead level, and still master to the platform's loudness.
 - **Always:** room tone or quiet air (a little noise, never digital silence) under every shot, and the small sounds the picture needs, such as footsteps, cloth, wind and a cup set down. Master at −14 LUFS with true peak at −2 dBTP (`mix.mjs --check`).
 - **Before delivery:** run `flight.mjs`, then the frame gates (`framegate.mjs audit`: skips, flashes, strobes), `pace.mjs` (pauses, dead stretches) and `mix.mjs --check`.
+
+## Inked stop motion
+
+Draw one figure per picture at the largest available size, filling 85 to 95% of the frame. Use the last accepted pose as reference. Draw close-ups separately and let the frame crop the shoulders. Inspect eyes, fingers, joints and edges at 100% on black, grey and a bright background. Cut from the original alpha, scale down once with a high-quality filter and never display above 100%. Keep glow and sparks on separate layers.
+
+Use Krita and Blender for free, or generate each pose with a paid image model and composite in After Effects. Match body and face size and pin the feet. Swap whole drawings every 2 to 8 frames without blending. Ease the camera and effects through the hit, hold and reaction.

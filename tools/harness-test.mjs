@@ -25,6 +25,12 @@ const refuse = (name, want, ...a) => judge(name, r => r.q.status !== 0 && !r.lat
 run('spawnargs: a script path with a space stays one argument, also through a .cmd and powershell -File', /spawnargs self-test: ok/, S('spawnargs.mjs'), 'test');
 { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'watch space ')), out = path.join(d, 'out dir'); fs.mkdirSync(out); const sc = path.join(d, 'build world.cjs'); fs.writeFileSync(sc, "require('fs').writeFileSync(process.argv[2] + '/f0.png', 'x')"); run('watch: a command whose script path has a space runs whole (the What If YOU bug)', /Finished on try 1/, S('watch.mjs'), '--out', out, '--tries', '1', '--', process.execPath, sc, out); }
 run('portable: the platform traps CI used to find are caught on any machine', /portable self-test: ok/, fileURLToPath(new URL('./portable.mjs', import.meta.url)), 'test');
+refuse('inked stop motion rejects five frames', /at least 6 frames/, S('find.mjs'), '--video', 'inked-stop-motion', '--subject', 'courier', '--seconds', '0.2');
+run('inked stop motion fits six frames', /Pace check: passes/, S('sheet.mjs'), 'inked-stop-motion', '--seconds', '0.25');
+fs.writeFileSync(path.join(root, 'ink-lines.txt'), 'Hit!\nDuck!\n');
+fs.writeFileSync(path.join(root, 'ink-words.json'), JSON.stringify([{ word: 'Hit', start: 0, end: .12 }, { word: 'Duck', start: .28, end: .45 }]));
+judge('short voiced shot leaves no inked sheet', r => r.q.status === 1 && /shot 1 \(4 frames\)/.test(r.t) && !fs.existsSync(path.join(root, 'ink.json')),
+  [S('sheet.mjs'), 'inked-stop-motion', '--lines', 'ink-lines.txt', '--words', 'ink-words.json', '--json', 'ink.json']);
 run('doctor', /MP4 films: yes/, S('doctor.mjs'));
 run('search', /warli/i, S('find.mjs'), 'warli');
 run('misspelt search', /clay/i, S('find.mjs'), 'claymaton');

@@ -8,6 +8,8 @@ A film is planned down to the frame before anything is made, and checked in numb
 
 ## 1. Cast sheets first (required)
 
+For [Inked stop motion](flight.md#inked-stop-motion), keep each pose in its own full-size picture.
+
 Make one sheet for every main character, every side character, and every model that appears in more than one shot (a prop, a vehicle, a creature, a building).
 
 ```
