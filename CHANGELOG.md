@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.131.0
+
+- **Inked stop motion** adds a hand-inked courier, a two-pose [motion sample](docs/films/inked-stop-motion.mp4) and a guide to swapping drawings while the camera and effects glide.
+
 ## 3.130.0
 
 - **Scale journeys.** `guides/scale.md` covers films that lay things side by side from small to huge (a grain of sand to a mountain, an asteroid to the universe): each thing beside the one before, an even zoom in log space, true-scale comparisons with a point and a magnifier when one is too small, units said in everyday terms, and music that grows with size. `scripts/ladder.mjs` plans the ladder from a list of names, sizes and sources (`plan`), refuses a missing source, a jump too wide to feel or two near-identical sizes (`check`), gives width and volume ratios (`compare`) and the frame widths for an even zoom (`zoom`). It plans any topic from your own list; `scale.mjs make` stays the maker of the cosmic film. Ideas from Size of Space (MIT), credited in CREDITS.md.

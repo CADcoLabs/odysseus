@@ -1,7 +1,7 @@
 {
   "name": "odysseus",
-  "version": "3.130.0",
-  "description": "Find any of 5,109 animation, motion and image styles and make a picture or a finished video in it.",
+  "version": "3.131.0",
+  "description": "Find any of 5,110 animation, motion and image styles and make a picture or a finished video in it.",
   "author": {
     "name": "Shihaan Hussain Irshad"
   },
@@ -12,7 +12,7 @@
   "interface": {
     "displayName": "Odysseus",
     "shortDescription": "Pictures and films in thousands of art styles",
-    "longDescription": "5,109 animation, motion and image styles, each with a detailed prompt, a negative prompt and a video plan. Makes short films in code, with sound.",
+    "longDescription": "5,110 animation, motion and image styles, each with a detailed prompt, a negative prompt and a video plan. Makes short films in code, with sound.",
     "developerName": "Shihaan Hussain Irshad",
     "category": "Creativity",
     "websiteURL": "https://odysseus.click/",

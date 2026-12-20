@@ -27,6 +27,12 @@ run('spawnargs: a script path with a space stays one argument, also through a .c
 run('plugin-current: a chat loading an Odysseus older than main fails, a current one passes', /plugin-current self-test: ok/, fileURLToPath(new URL('./plugin-current.mjs', import.meta.url)), 'test');
 run('checkmap: a core gap, a missing route file, ok without a check and more open rows each fail', /checkmap self-test: ok/, fileURLToPath(new URL('./checkmap.mjs', import.meta.url)), 'test');
 run('portable: the platform traps CI used to find are caught on any machine', /portable self-test: ok/, fileURLToPath(new URL('./portable.mjs', import.meta.url)), 'test');
+refuse('inked stop motion rejects five frames', /at least 6 frames/, S('find.mjs'), '--video', 'inked-stop-motion', '--subject', 'courier', '--seconds', '0.2');
+run('inked stop motion fits six frames', /Pace check: passes/, S('sheet.mjs'), 'inked-stop-motion', '--seconds', '0.25');
+fs.writeFileSync(path.join(root, 'ink-lines.txt'), 'Hit!\nDuck!\n');
+fs.writeFileSync(path.join(root, 'ink-words.json'), JSON.stringify([{ word: 'Hit', start: 0, end: .12 }, { word: 'Duck', start: .28, end: .45 }]));
+judge('short voiced shot leaves no inked sheet', r => r.q.status === 1 && /shot 1 \(4 frames\)/.test(r.t) && !fs.existsSync(path.join(root, 'ink.json')),
+  [S('sheet.mjs'), 'inked-stop-motion', '--lines', 'ink-lines.txt', '--words', 'ink-words.json', '--json', 'ink.json']);
 run('doctor', /MP4 films: yes/, S('doctor.mjs'));
 run('search', /warli/i, S('find.mjs'), 'warli');
 run('misspelt search', /clay/i, S('find.mjs'), 'claymaton');

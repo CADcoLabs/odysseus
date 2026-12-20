@@ -15,7 +15,7 @@ export const needsShell = cmd => {
   if (!WIN || cmd === process.execPath) return false;
   if (/\.(cmd|bat)$/i.test(cmd)) return true;
   if (path.extname(cmd)) return false;
-  if (!found.has(cmd)) found.set(cmd, String(spawnSync('where', [cmd], { encoding: 'utf8' }).stdout || '').split(/\r?\n/)[0].trim());
+  if (!found.has(cmd)) found.set(cmd, String(spawnSync('where', [cmd], { encoding: 'utf8' }).stdout || '').split(/\r?\n/).map(l => l.trim()).find(l => /\.(exe|com|cmd|bat)$/i.test(l)) || ''); // where lists the Unix "npm" before npm.cmd; Windows runs only these
   return /\.(cmd|bat)$/i.test(found.get(cmd));
 };
 const plan = (cmd, args, opts) => needsShell(cmd) ? [[cmd, ...args].map(winQuote).join(' '), [], { ...opts, shell: true }] : [cmd, args, { ...opts, shell: false }];
@@ -35,6 +35,9 @@ if (isMain && process.argv[2] === 'test') {
     const c = path.join(d, 'echo args.cmd'); fs.writeFileSync(c, '@echo off\r\necho [%~1] [%~2]\r\n');
     const q = spawnArgsSync(c, ['E:\\YouTube Channel\\build.ps1', 'two'], { encoding: 'utf8' });
     ok(q.status === 0 && q.stdout.trim() === '[E:\\YouTube Channel\\build.ps1] [two]', 'a .cmd in a folder with spaces gets a path with spaces as one argument');
+    fs.writeFileSync(path.join(d, 'odytool'), '#!/bin/sh'); fs.writeFileSync(path.join(d, 'odytool.cmd'), '@echo off\r\necho tool ran\r\n');
+    const PATH = process.env.PATH; process.env.PATH = d + path.delimiter + PATH; const w = spawnArgsSync('odytool', [], { encoding: 'utf8' }); process.env.PATH = PATH;
+    ok(w.status === 0 && /tool ran/.test(w.stdout), 'a Unix script beside a .cmd of the same name (npm) does not hide the .cmd');
     fs.writeFileSync(path.join(d, 'build world.ps1'), 'Write-Output "ran"');
     const p2 = spawnArgsSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(d, 'build world.ps1')], { encoding: 'utf8' });
     ok(p2.status === 0 && /ran/.test(p2.stdout), 'powershell -File "<path with a space>" runs the whole path');

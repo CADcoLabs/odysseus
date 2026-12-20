@@ -1,6 +1,6 @@
 {
   "name": "odysseus",
-  "description": "5,109 animation, motion and image styles with a detailed prompt and a video plan for each.",
+  "description": "5,110 animation, motion and image styles with a detailed prompt and a video plan for each.",
   "owner": {
     "name": "Shihaan Hussain Irshad"
   },
@@ -8,7 +8,7 @@
     {
       "name": "odysseus",
       "source": "./plugin",
-      "description": "Find any of 5,109 animation, motion and image styles and make a picture or a finished video in it."
+      "description": "Find any of 5,110 animation, motion and image styles and make a picture or a finished video in it."
     }
   ]
 }

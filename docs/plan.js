@@ -98,6 +98,8 @@ const ESC = ['the everyday case', 'bigger: more at stake', 'closer: it could hap
 const LOOPLEN = [12, 14.5, 11, 13.5, 10.5, 14, 12.5];
 function shots(o, P, seconds = 30, beats) {
   const p = parts(o, P), B = beats || p.beats, out = []; let t = 0;
+  // Five beats would leave too few frames for three whole poses in the shortest shots.
+  if (o.slug === inked && seconds < 2) return [{ beat: 1, n: 1, from: 0, to: seconds, role: 'BEAT', intensity: 70, what: B.join(' ') }];
   if (seconds < 8) { B.forEach((b, i) => { const d = seconds * SHARE[i]; out.push({ beat: i + 1, n: out.length + 1, from: t, to: t + d, role: 'BEAT', intensity: 70 + i * 5, what: b }); t += d }); return out }
   const unit = Math.max(1, p.r.hold) / p.r.fps, snap = x => Math.round(x / unit) * unit;
   const beatAt = m => { let a = 0; for (let i = 0; i < B.length; i++) { a += SHARE[i] * seconds; if (m < a) return i } return B.length - 1 };
@@ -133,13 +135,42 @@ function arc(o, P, n, beats) {
 const STRIKE = { CONTEXT: .35, LEAN: .45, SNAPBACK: .3, STAKES: .5, QUESTION: .55, HEADFAKE: .6, REHOOK: .4, PAYOFF: .45, TEASE: .5, BEAT: .5 };
 const DOES = { CONTEXT: 'shows the subject plainly', LEAN: 'leans into the obvious belief', SNAPBACK: 'snaps the other way', STAKES: 'reaches for what is at risk', QUESTION: 'stops and looks at the problem', HEADFAKE: 'does the expected thing and it fails', REHOOK: 'turns toward the next problem', PAYOFF: 'does it right and it works', TEASE: 'points off frame to what comes next', BEAT: 'does the one action of this beat' };
 const PEAK = new Set(['SNAPBACK', 'HEADFAKE', 'PAYOFF']), OPEN = new Set(['CONTEXT', 'STAKES', 'PAYOFF', 'BEAT']), WORDS = new Set(['CONTEXT', 'QUESTION', 'HEADFAKE', 'PAYOFF', 'BEAT']);
+const inked = 'inked-stop-motion';
+function inkedKeys(key, f0, f1, strike, role) {
+  const hit = Math.max(f0 + 2, Math.min(f1 - 4, strike)), reaction = hit + 2;
+  // Divide each beat evenly so a final frame never becomes a one-frame pose.
+  function poses(start, end, action) {
+    const count = Math.ceil((end - start) / 8);
+    for (let i = 0; i < count; i++) {
+      const at = n => start + Math.round(n * (end - start) / count);
+      key('subject', at(i), (i ? 'next whole pose' : action) + ', hard swap and hold ' + (at(i + 1) - at(i)) + 'f');
+    }
+  }
+  poses(f0, hit, 'anticipation: match body scale, face size and planted feet');
+  poses(hit, reaction, 'release: hit');
+  poses(reaction, f1, 'reaction: ' + DOES[role]);
+  key('background', f0, 'separate flat-cut planes at depth', false);
+  key('light', f0, 'warm firelight on the set, even light on the figure. Ease glowing lines in and out on separate layers');
+  key('camera', f0, 'glide through the planes with ease in and out. Keep artwork at or below 100%');
+  key('prop', f0, 'intact', false);
+  key('prop', hit, 'crack on impact');
+  key('prop', reaction, 'swap to split pieces, then falling debris in steps');
+  key('text', f0, WORDS.has(role) ? 'hand-inked words clear of faces and hands' : 'none', false);
+  key('sound', hit, 'Foley: strike on the stressed word, then silence');
+  key('sound', reaction, 'Foley: falling debris');
+}
 function sheet(o, P, S, D) {
   const first = x => String(x || '').split(/(?<=.)s/)[0].replace(/[.]$/, '');
   const { r, move, img } = parts(o, P), flat = /no light source|no shading|unlit|flat (colour|color|light)/i.test(img.light), fps = r.fps, h = Math.max(1, r.hold), sn = f => Math.max(h, Math.round(f / h) * h);
   const A = sn(+((r.moves.match(/(\d+)[ -]frames? anticipation/) || [])[1] || 3)), O = sn(+((r.moves.match(/(\d+)[ -]frames? overshoot/) || [])[1] || 4)), SET = sn(6);
-  return { style: o.slug, ...(D ? { director: D.id } : {}), fps, hold: h, anticipation: A, overshoot: O, seconds: S.length ? S[S.length - 1].to : 0, shots: S.map((s, i) => {
+  return { style: o.slug, ...(D ? { director: D.id } : {}), fps, hold: h, anticipation: o.slug === inked ? 2 : A, overshoot: o.slug === inked ? 0 : O, seconds: S.length ? S[S.length - 1].to : 0, shots: S.map((s, i) => {
     const f0 = Math.round(s.from * fps), f1 = Math.round(s.to * fps), L = f1 - f0, k = s.strike != null ? Math.max(f0 + h, Math.min(f1 - h, Math.round(s.strike * fps / h) * h)) : f0 + Math.round(L * (STRIKE[s.role] ?? .5) / h) * h, x = Math.min(f1 - h, k + O), y = Math.min(f1 - h, x + SET), side = i % 2 ? 'right' : 'left', peak = PEAK.has(s.role), keys = [];
     const key = (obj, f, act, live = true) => keys.push({ obj, f: Math.max(f0, Math.min(f1, f)), act, live });
+    if (o.slug === inked) {
+      if (L < 6) throw new RangeError(`Inked stop motion needs at least 6 frames per shot for anticipation, hit and reaction. Lengthen shot ${i + 1} (${L} frames) to at least ${6 / fps} seconds`);
+      inkedKeys(key, f0, f1, k, s.role);
+      return { ...s, f0, f1, keys: keys.sort((a, b) => a.f - b.f) };
+    }
     key('subject', f0, OPEN.has(s.role) ? 'enters from the ' + side + ', in its starting pose' : 'starts in the pose the last shot ended on (match the cut)', OPEN.has(s.role));
     if (OPEN.has(s.role)) key('sound', f0, 'Foley: footsteps, slide or whoosh as it enters');
     key('subject', k - A, 'anticipation: small move the opposite way, ' + A + 'f');
@@ -197,7 +228,13 @@ function pace(X) {
   const lin = [], flatL = [], mute = [], h = X.hold || 1;
   for (const s of S) {
     const sub = s.keys.filter(k => k.obj === 'subject').map(k => k.act).join(' ');
-    if (!/anticipation/.test(sub) || !/overshoot/.test(sub) || !/follow-through/.test(sub) || !/settle/.test(sub)) lin.push(s.n);
+    if (X.style === inked) {
+      const poses = s.keys.filter(k => k.obj === 'subject');
+      if (!/release: hit.*reaction/.test(sub) || poses.some((k, i) => {
+        const frames = (poses[i + 1]?.f ?? s.f1) - k.f;
+        return frames < 2 || frames > 8;
+      })) bad.push('shot ' + s.n + ': hold each whole pose 2 to 8 frames through hit, hold and reaction');
+    } else if (!/anticipation/.test(sub) || !/overshoot/.test(sub) || !/follow-through/.test(sub) || !/settle/.test(sub)) lin.push(s.n);
     if (!s.keys.some(k => k.obj === 'light')) flatL.push(s.n);
     const snd = s.keys.filter(k => k.obj === 'sound').map(k => k.f);
     for (const k of s.keys) if (k.live !== false && k.obj !== 'sound' && k.obj !== 'text' && /^(enters|release|takes the hit|reacts|punch|changes|exits|head turns|draws on)/.test(k.act) && !snd.some(f => Math.abs(f - k.f) <= 2 * h)) { mute.push(s.n + ' (' + k.obj + ' at f' + k.f + ')'); break }
