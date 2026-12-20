@@ -407,6 +407,14 @@ if ((() => { try { createRequire(path.join(os.homedir(), '.odysseus', 'x.js'))('
   if (/no words from the maker/.test(wt)) console.log('ok   date: the watchdog stops a date with no maker\'s words at plan'); else { bad++; console.log('FAIL date: the watchdog stops a date with no maker\'s words at plan\n' + wt.slice(-400)); }
   run('date: the maker\'s answer "as soon as it\'s good" is recorded', /as soon as it is good/, S('project.mjs'), 'date', td, '--post', 'soon');
   refuse('schedule: too tight for the maker\'s date offers a smaller version and never moves the date', /does not fit the maker's date[\s\S]*smaller version:[\s\S]*stills[\s\S]*never move it yourself/, S('brief.mjs'), '--schedule', '--post', '2026-12-28', '--today', '2026-12-16', '--for', 'shorts', '--seconds', '60', '--way', 'code'); }
+  { // the look gate reads the library: a one-word slug passes, a hyphenated one passes, an unknown one fails (a one-word slug once always failed)
+    const lg = path.join(v, 'look-gate'); fs.mkdirSync(lg, { recursive: true }); spawnSync(process.execPath, [S('project.mjs'), 'new', 'look gate', '--in', lg], { encoding: 'utf8' });
+    const lk = (pick, line) => { const d = path.join(lg, fs.readdirSync(lg)[0]), pj = path.join(d, 'project.json'), j = JSON.parse(fs.readFileSync(pj, 'utf8')); j.picks = { style: pick }; fs.writeFileSync(pj, JSON.stringify(j));
+      fs.writeFileSync(path.join(d, 'brief.md'), `**Look:** ${line}\n`);
+      const q = spawnSync(process.execPath, [S('watchdog.mjs'), 'review', 'look', d], { encoding: 'utf8' }), f = path.join(d, 'watchdog', 'look.md'); return (q.stdout || '') + (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''); };
+    const one = lk('cutaway', 'cutaway, lit from the left'), two = lk('popular-mechanics-cutaway', 'popular-mechanics-cutaway'), none = lk('no-such-style', 'no-such-style');
+    const ok = !/promised style/.test(one) && !/promised style/.test(two) && /promised style no-such-style/.test(none);
+    if (ok) console.log('ok   look gate: a one-word and a hyphenated library slug pass, an unknown slug fails'); else { bad++; console.log('FAIL look gate: one-word, hyphenated and unknown slugs\n' + [one, two, none].map(x => (x.match(/promised style[^\n]*/) || ['(no mismatch)'])[0]).join('\n')); } }
   const it = path.join(v, '2027-02-01-intake-test');
   run('stage 0 done from the answers', / 0 {2}done {5}What is it for[\s\S]*of 21 stages/, S('project.mjs'), 'status', it);
   fs.writeFileSync(path.join(it, 'rights.md'), '| Asset | Kind | Source | Licence | Proof | Credit |\n|---|---|---|---|---|---|\n| song.mp3 | music | a video | no copyright intended | - | - |\n| pic.jpg | image | Commons | CC BY-NC 4.0 | link | x |\n\n**AI made or changed something that looks real:** no\n\n**Paid promotion, free product or affiliate links:** no\n');

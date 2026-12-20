@@ -1,9 +1,12 @@
 # Changelog
 
-## 3.123.0
+## 3.124.0
 
 - **Master check: three gaps closed** (found by O4 on planted faults). A flash inside a fast shot is now a flash cut (a cut must stand far above the frames on each side, not count as a fast move); judder in a calm shot under captions is now measured (any second where something moves, a step big enough to see); a picture frozen on two flipping frames is now a still stretch, not a 0.1 s one. Each is a self-test that must fail, plus a fade-in end card and a natural ripple that must pass.
 
+## 3.123.0
+
+- **The look gate reads the library.** The watchdog accepted a Look slug only if it had a hyphen, so a valid one-word slug such as `cutaway` always failed ("promised style cutaway"), and an unknown hyphenated one passed. It now looks the slug up in `styles.json`. Harness test: one-word and hyphenated pass, an unknown slug fails.
 
 ## 3.122.0
 
