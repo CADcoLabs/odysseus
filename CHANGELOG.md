@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.126.0
+
+- **Chats load the Odysseus on main.** `node tools/plugin-current.mjs` fails when the installed plugin a chat loads (odysseus@odysseus in installed_plugins.json) is older than main and names the two commands that fix it; `--update` runs them. It found chats on 3.110.0 while main was 3.120.0.
+- **Every copy, not only the plugin.** It also finds project copies (`.claude/skills/odysseus` in any folder above, under Downloads\Claude Skills, or in `ODYSSEUS_COPIES`), lists a junction once by its real folder, and warns when one is behind: a chat started there loads it, not the plugin. It never changes one by itself; `--copy <folder>` refreshes it from the installed plugin when its owner says yes. It found the film folder on 3.112.0.
+
 ## 3.125.0
 
 - **A review is never overwritten.** A re-hand-in used to replace `watchdog/<stage>.md` with a blank sheet and wiped the watchdog's 17 notes. The old sheet now moves to `watchdog/old/<stage>-<time>.md` and the new one names it; a harness test checks that the notes survive a second review.
