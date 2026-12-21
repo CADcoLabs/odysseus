@@ -116,6 +116,7 @@ A film page needs one motion library at most. `guides/three-quality.md` and `gui
 | pmndrs/react-three-fiber | MIT | three.js inside a React project |
 | pmndrs/drei | MIT | Ready helpers for the same |
 | aframevr/aframe | MIT | A virtual reality scene written as HTML |
+| RX-7-GTC/inca | MIT | A small modelling program; its page says little more |
 | Bndrwe/bob | MIT | A tiny modeller and path tracer for assistants |
 | wrong-nebula/jolteon | MIT | 3D pictures rendered with no window |
 | wrong-nebula/bonedry | MIT | Rigging and procedural movement with no window |
@@ -141,6 +142,7 @@ A film page needs one motion library at most. `guides/three-quality.md` and `gui
 
 | Project | Licence | Use it when |
 |---|---|---|
+| petergpt/salmon-run | MIT | Flowing river water in WebGPU |
 | winchxyz/vesper-street | MIT | Wet streets, a flashlight and voxels in three.js |
 | zhameersheraz/Noctis-GP | MIT | A racing game in three.js |
 | highsierralabs/Synthwave_City | MIT | An endless neon city |
