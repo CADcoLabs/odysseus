@@ -30,7 +30,7 @@ function test() {
   if (miss.length) { console.error('bakecheck self-test: FAILED ' + miss.map(([w, g]) => `wanted ${w}, got ${g}`).join('; ')); process.exitCode = 1; return; }
   console.log('bakecheck self-test: ok (' + got.map(x => x[0]).join(', ') + ')');
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   const [f, ...a] = process.argv.slice(2);
   try {
     if (!f || f === '--help') console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(1, 10).map(l => l.replace(/^\/\/ ?/, '')).join('\n'));
