@@ -1,0 +1,9 @@
+﻿{
+  "name": "odysseus-mcp",
+  "private": true,
+  "type": "module",
+  "description": "Odysseus as an MCP server: its scripts as tools over stdio, for any host that speaks MCP.",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0"
+  }
+}

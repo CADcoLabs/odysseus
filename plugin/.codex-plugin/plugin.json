@@ -1,0 +1,25 @@
+{
+  "name": "odysseus",
+  "version": "3.132.0",
+  "description": "Find any of 5,110 animation, motion and image styles and make a picture or a finished video in it.",
+  "author": {
+    "name": "Shihaan Hussain Irshad"
+  },
+  "homepage": "https://odysseus.click/",
+  "repository": "https://github.com/shihaanhussain/odysseus",
+  "license": "MIT",
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Odysseus",
+    "shortDescription": "Pictures and films in thousands of art styles",
+    "longDescription": "5,110 animation, motion and image styles, each with a detailed prompt, a negative prompt and a video plan. Makes short films in code, with sound.",
+    "developerName": "Shihaan Hussain Irshad",
+    "category": "Creativity",
+    "websiteURL": "https://odysseus.click/",
+    "brandColor": "#C9300F",
+    "defaultPrompt": [
+      "Make a 30 second stick figure video about why you cannot tickle yourself",
+      "Which styles suit a sad bedtime story?"
+    ]
+  }
+}
