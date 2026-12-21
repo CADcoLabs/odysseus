@@ -1,0 +1,203 @@
+{
+ "source": {
+  "name": "MifBlender add-on",
+  "version": "1.5.4",
+  "repo": "https://github.com/mifsopo1/MifBlender",
+  "commit": "5f8bac9d988e",
+  "licence": "MIT (MifBlender/LICENSE, with the blender-mcp notice it carries)"
+ },
+ "groups": {
+  "check": {
+   "about": "Before the render: catch faults while they are free to fix",
+   "tools": {
+    "compare_to_reference": "How close is an image to a reference? Two numbers, because they fail differently.",
+    "camera_frustum_check": "Each object's place in a camera's view: inside, partial (with the edges and clip planes that cut it), outside,",
+    "camera_occlusion_report": "Cast rays from a camera to points on a subject: the share of its in-frame points the camera sees, the share",
+    "camera_subject_framing": "Turn a camera (or slide an orthographic one) so a subject's anchor lands on a third or a given frame point,",
+    "audit_placement": "Bulk placement audit: what sticks out of the room, floats, sinks, or collides.",
+    "objects_overlap": "Do two objects actually intersect - asked of the GEOMETRY, not of their bounding boxes.",
+    "coplanar_overlaps": "Find faces that z-fight: overlapping triangles in one plane, facing the same way, that someone can see.",
+    "object_drop_to_floor": "Move objects straight down (or up) until their lowest point rests on a floor height or on a target mesh.",
+    "solve_exposure": "Render the scene camera small, measure the scene-linear mean luminance of the frame (or of a box in it), and s",
+    "render_info": "Everything that decides what a render will look like, including why it will be black.",
+    "render_pixel_probe": "What the camera sees through a pixel of the render, and the usual reasons it is black.",
+    "pick_pixel": "Which object, face and material a camera sees at given pixels of a render."
+   }
+  },
+  "render": {
+   "about": "Render planning: time, noise and a preflight, measured instead of guessed",
+   "tools": {
+    "render_batch": "Render a set of cameras and frames in one call, one file each, and tile them into one contact sheet - a scene",
+    "render_time_estimate": "Estimate how long the scene's render will take - a frame and its whole range - from two small timed renders of",
+    "render_preflight": "Every way a render can run and come out wrong without saying so, checked in one read-only call before a long",
+    "render_noise_report": "How noisy a render is, overall and tile by tile - the number that says whether more samples or a denoiser is",
+    "render_still": "Render the current frame to a file, and report whether a file actually appeared."
+   }
+  },
+  "shot": {
+   "about": "Shot and light helpers",
+   "tools": {
+    "light_gobo": "Project an image through a spot light - a gobo - as a Cycles light node chain, the image square spanning the",
+    "light_emissive_mesh": "Replace an area, point or spot light with a mesh that emits the same power - a plane or disk of the area's siz",
+    "light_linking_report": "Which lights reach which objects and which objects shadow them, read off every light's (and emissive mesh's)",
+    "light_power_budget": "Every light's emitted power with exposure and normalize included (5.0+), its share and stops from the key",
+    "world_sky_texture": "Light the world with a Sky Texture of one of this build's sky types, its sun set by elevation and rotation or",
+    "world_ambient_probe": "Integrate the world as light: the irradiance it puts on a surface facing each axis (and a normal), its average",
+    "world_gradient": "A gradient sky: the zenith colour overhead blending down to the horizon colour, the ground colour below, as a",
+    "world_hdri_adjust": "Grade the HDRI that lights the world - exposure in stops, saturation, hue, gamma and a tint - as nodes between",
+    "world_fog_volume": "Fill the scene with fog: a Principled Volume on the world output's Volume socket, its density, colour,",
+    "camera_rig_orbit": "An orbit rig: the camera parented to a pivot Empty at the target, the pivot keyed through whole turns (linear,",
+    "camera_shake": "Shake a camera: noise on its rotation (and location), each channel's strength set so the MEASURED peak over th",
+    "light_exposure_meter": "The light reaching a point: each light's and a uniform world's irradiance (Cycles' formulas, occlusion by ray",
+    "camera_frame_object": "Move a camera so objects fit its frame with a margin - keeping its view direction, or along a new one - and",
+    "camera_project_points": "Where world points land in a camera's image, and whether the camera sees them: frame position, pixel, depth,",
+    "set_sun_position": "Place and aim a Sun light (and a sky texture's sun) from a real place and time - the Sun Position add-on's job",
+    "look_studio": "A neutral review setup in one call: HDRI lighting the camera does not see, three lights, a floor and a camera",
+    "highlight_point": "Where a light's mirror highlight lands on a surface for a camera - or, with surfacePoint, where to put the lig",
+    "silhouette_stats": "Each group of parts' share of the silhouette from a view - own projected area, the area left visible after the"
+   }
+  },
+  "anim": {
+   "about": "Animation clean-up",
+   "tools": {
+    "motion_paths": "Calculate, update or clear the motion path of an object or of pose bones, and return its points.",
+    "spread_pose": "Spread the change made to bones' pose at a frame over the frames around it, with a falloff - or run Blender's",
+    "filter_keys": "Smooth, Gaussian-smooth, Butterworth-filter, decimate or blend an F-curve's keys over a frame range.",
+    "match_world_transform": "Match an object's or a pose bone's world transform to another's at frames, keyed, and measure the error after.",
+    "pose_seams": "Scan an armature's actions for one-frame pose seams and twist flips, and with fix fade them out.",
+    "self_clipping": "Measure how far a skinned mesh's limbs go into its own body, per clip and frame.",
+    "anim_loop_cycle": "Make an action loop over a frame range: every curve given a key at both ends, the end key set to the start's",
+    "anim_sample": "Re-key an action's curves (or dataPaths) every step frames over a range from what each curve evaluates to -",
+    "anim_foot_slide_report": "Find where a planted foot slides: each foot bone's world position read every frame through the depsgraph,",
+    "anim_pose_diff": "Compare two poses bone by bone - one armature at two frames, two actions, or two armatures - in LOCAL (the"
+   }
+  },
+  "gpencil": {
+   "about": "Grease Pencil: drawn 2D in 3D",
+   "tools": {
+    "create_grease_pencil": "Create a Grease Pencil object with a layer and a stroke material, on whichever API generation this build has.",
+    "draw_grease_pencil_strokes": "Draw strokes on a Grease Pencil layer at a frame, from points - in world space, on a surface, or local.",
+    "set_grease_pencil_layers": "List, add, remove, rename a Grease Pencil object's layers, or set a layer's properties by their RNA names",
+    "set_grease_pencil_material": "Make or edit a Grease Pencil material - its stroke and fill - and give it to an object.",
+    "set_grease_pencil_frames": "List and edit the keyframes on a Grease Pencil layer: insert blank ones, delete, move, duplicate, scale their",
+    "transform_grease_pencil_points": "Translate, rotate and scale the points of a Grease Pencil layer's strokes at one keyframe - written to the str",
+    "set_grease_pencil_effects": "List, add, remove or set a Grease Pencil object's visual effects (Blur, Colorize, Flip, Glow, Pixelate, Rim,",
+    "edit_grease_pencil_strokes": "Clean up Grease Pencil strokes on one keyframe: simplify, smooth, subdivide, merge by distance, a uniform thic",
+    "trace_image_to_strokes": "Trace a black-and-white image - a logo, a sketch, a scan - into a new Grease Pencil object's strokes.",
+    "bake_grease_pencil": "Bake Grease Pencil objects' modifiers and animation - Line Art included - into a new object of plain strokes,",
+    "gp_to_curve": "Turn a Grease Pencil object's strokes into a new curve object - one spline per stroke, in world space, closed"
+   }
+  },
+  "edit": {
+   "about": "Video editing and sound inside Blender",
+   "tools": {
+    "add_strip": "Add a strip to a scene's sequencer - movie, image, scene, meta, or an effect (color, text, adjustment, a",
+    "edit_strip": "Edit one sequencer strip: move, trim, slip, split, delete; blend, opacity, crop, transform, color; mute, lock,",
+    "list_strips": "Every strip in a scene's sequencer (inside metas too), in channel and time order, with its range, source,",
+    "set_sequencer": "The sequencer's own settings: channel names, mute and lock; and on 5.0+ the workspace's sequencer scene and",
+    "vse_export_subtitles": "Write a scene's sequencer TEXT strips as an .srt or .vtt subtitle file - one cue per strip, timed from the",
+    "vse_import_subtitles": "Read an .srt or .vtt subtitle file into the sequencer as TEXT strips - one per cue, at the cue's own frames -",
+    "vse_audio_ducking": "Key a music strip's volume down under dialogue: the voice strips' spans merged where the ramps would meet, the",
+    "vse_gap_report": "Audit a scene's sequencer timeline: gaps on each channel, frames in the scene's range with no picture, strips",
+    "vse_ripple": "Ripple-edit a scene's sequencer: delete a strip and close the time it held, close the gaps, or insert empty",
+    "vse_retime": "Play a sequencer strip - or a part of it - faster or slower: a speed factor, or the length it should fill - or",
+    "vse_sync_check": "Check a scene's sequencer for picture and sound out of step: each movie against the sound strip of the same",
+    "set_scene_audio": "Set the active scene's 3D audio - the distance model, the Doppler speed and factor, and the master volume -",
+    "add_sound": "Put a sound file into the active scene at a frame - as a 3D speaker object, or as a sequencer sound strip.",
+    "mixdown_audio": "Render the active scene's audio - every sequencer sound strip and every speaker - to a WAV or FLAC file, and",
+    "bake_sound_keys": "Drive a property from a sound's loudness: one keyframe per scene frame, mapped to [minValue, maxValue].",
+    "extract_audio": "Write the audio of a file - a video's soundtrack, or any sound file Blender reads - to a WAV, with an optional",
+    "vse_export_edl": "Write a scene's sequencer cut as a CMX 3600 EDL - one picture channel as track V and up to two sound channels"
+   }
+  },
+  "track": {
+   "about": "Camera tracking: a 3D camera matched to filmed footage",
+   "tools": {
+    "load_clip": "Load a movie or an image sequence as a movie clip, for tracking.",
+    "list_clip": "A movie clip and its tracking, read-only: the clip, each tracking object's tracks (frame span, markers, bundle",
+    "set_clip": "Set a movie clip's lens, tracker defaults, 2D stabilization and per-track settings - by their RNA names.",
+    "track_clip": "Place markers, detect features and track them through a movie clip - Blender's tracker, headless.",
+    "solve_clip": "Solve a movie clip's camera (or an object's) motion, clean the tracks by error and solve again.",
+    "orient_clip": "Orient a solved movie clip's scene: a floor or wall plane from three tracks, the origin at a track, an axis",
+    "edit_clip_tracks": "Edit a movie clip's tracks: clear a path, refine, lock, join, average, copy settings, filter spikes, make a",
+    "build_tracking_scene": "Build the scene a camera solve is composited in: the camera on a Camera Solver constraint, the Foreground and",
+    "create_mask": "A mask - layers of splines, each a list of points or a CIRCLE / SQUARE primitive, with feather - wired into a"
+   }
+  },
+  "rig": {
+   "about": "Rig checks",
+   "tools": {
+    "rig_weight_report": "Read a skinned mesh's weights against its armature: unweighted vertices, sums off 1, too many influences,",
+    "rig_audit": "Audit an armature for what breaks a mirrored pose, a bind or an export: short bones, more than one deform root",
+    "rig_clear_pose": "Clear pose bones back to their rest pose (location 0, rotation identity in each bone's own mode, scale 1) -",
+    "rig_weight_repair": "Fill the vertices of an existing skin that no deform bone holds - what Bone Heat Weighting leaves when it 'fai",
+    "weights_smooth": "Smooth a skinned mesh's vertex groups in place along its edges, then normalise every vertex over the deform",
+    "rig_deform_test": "Bend each bone of a rig through a range-of-motion test and measure what its skinned meshes do: edges stretched",
+    "rig_skeleton_profile": "Profile an armature's skeleton: naming (prefixes and side style, mixed styles flagged), the humanoid roles fou"
+   }
+  },
+  "physics": {
+   "about": "Physics and simulation",
+   "tools": {
+    "add_rigid_body": "Make objects ACTIVE (falls) or PASSIVE (is fallen onto) rigid bodies, or update bodies that exist.",
+    "add_cloth": "Add a cloth simulation; with settle, step it to rest against colliders and write the shape back in one call.",
+    "add_soft_body": "Add a soft body simulation - the deformable one, between cloth and a rigid body.",
+    "add_collision": "Make an object collide with cloth, softbody and particles - NOT with rigid bodies.",
+    "add_dynamic_paint": "Make an object a dynamic paint CANVAS or BRUSH - wetmaps, footprints in snow, weathering.",
+    "add_fluid": "Make an object a fluid DOMAIN, FLOW or EFFECTOR - smoke, fire and liquid.",
+    "add_rigid_body_constraint": "Join rigid bodies - a hinge, a slider, a motor, or a whole fractured slab - and edit joints that exist.",
+    "bake_physics": "Bake the point caches so a given frame shows the simulated state, not the rest state.",
+    "collect_vdb_frames": "Copy the frames of a baked OpenVDB sequence into a clean folder, renumbered from 0 - COPIED, never moved.",
+    "physics_info": "What the physics setup IS - the read half of a family that could only write.",
+    "set_physics_world": "The scene-level simulation settings - gravity, substeps, solver iterations, time scale.",
+    "step_simulation": "Step a simulation frame by frame and stop BEFORE the next frame once it runs away.",
+    "fracture_mesh": "Fracture closed meshes into Voronoi cells - native bmesh, no add-on needed.",
+    "cloth_sewing": "Sew two edges of a cloth together: a loose edge between each pair of vertices, and Blender's sewing springs on",
+    "cloth_intersection_report": "Where a cloth starts inside or too close to what it collides with, and where it passes through itself - the",
+    "fluid_domain_report": "A fluid domain's simulation grid and the flows and obstacles it will see, before a bake: the cell size, the",
+    "sim_cache_report": "Every simulation cache in the scene and where it lives: memory, disk or an external folder, the files and byte",
+    "set_force_field": "Make any object a force field, change the field it has, or take it off - wind from a mesh's surface, a vortex",
+    "rope_chain": "A rope or chain of rigid links along points or a curve - each link its own rigid body, a ball joint at every",
+    "ragdoll_from_armature": "Make an armature a ragdoll: a rigid body per bone in its current pose, a joint with angle limits where each bo",
+    "bake_mesh_cache": "Bake a cloth or soft body's frames into a PC2 file and a Mesh Cache modifier that plays them, the simulation",
+    "sim_stability_check": "Check a simulation's setup for what blows it up on its first steps - cloth and soft-body edges of no length an",
+    "rigid_body_overlap_report": "The rigid bodies that start inside each other: every pair in the scene's rigid body world whose geometry",
+    "rigid_body_settle": "Step the rigid body world from its first frame until the bodies come to rest, and keep the rest pose as their",
+    "cloth_settle": "Step a cloth from its cache's first frame until it comes to rest, and keep the draped shape as the mesh or a"
+   }
+  },
+  "build": {
+   "about": "Ready-made builders",
+   "tools": {
+    "build_kit_piece": "Build one modular kit piece - a wall, a wall with a door or window opening, a floor or a pillar - on a module",
+    "build_stairs": "Build a straight stair flight as a kit piece: rise, run and width on the module grid and a step count, a solid",
+    "build_railing": "Build a railing as a kit piece: posts, a top rail, a bottom rail and balusters along a path of points, the top",
+    "build_sign": "Build a sign as a kit piece: a plate with an inset or raised face (its own slot, for a texture or decal), on i",
+    "build_lathe": "Revolve a profile [[r, h], ...] round an axis into a closed or open solid of revolution - a can, a bottle, a p",
+    "build_tube": "A round tube along points or hanging between two of them - a cable, a pipe, a neon tube, a downspout's run.",
+    "build_vehicle_body": "A parked car's body shell lofted from side-profile curves and a plan - closed, faced out, with glass slots.",
+    "build_trash_bag": "Build a tied rubbish bag standing on the floor: a pear on a flat contact patch, lumped by its contents, pleats",
+    "build_downspout": "Build a downspout down a wall: a hollow rectangular or round pipe from the gutter's outlet over the eave's",
+    "build_wall_fixture": "Build a fixture mounted on a wall: a wall pack light, a gooseneck barn light, or a junction box with its",
+    "build_dumpster": "Build a front-load refuse container: a steel body lofted from rounded-rectangle sections with a sloped lower",
+    "build_prop": "Build one wooden dressing prop as carpentry: a crate, a pallet, a barrel, a table, a bench, a chair or a shelf",
+    "build_road": "Build a race road along points or a curve: a smoothed alignment (spiral-circle-spiral corners, rounded vertica",
+    "road_report": "Measure a road (or an alignment) and judge each corner and crest against documented thresholds.",
+    "build_rock": "Build one rock - a boulder, a slab or a cliff face - as ONE mesh object with one stone material, its pivot at",
+    "build_plant": "Build one piece of ground cover - a grass tuft, a fern, a broadleaf plant, a bush, a tile of lawn or a piece o",
+    "build_tree": "Build one tree with real geometry leaves: ONE object with two material slots (0 bark, 1 leaves), its pivot at",
+    "build_body": "A body from a skeleton, with clean joins: a quad cage lofted from width and depth tables, limbs joined through",
+    "refine_hands": "Narrow a skinned body's fingers and thumb against a reference, and push real knuckles in from its own normal m"
+   }
+  },
+  "basic": {
+   "about": "Always there: is Blender answering, what a tool takes, undo",
+   "tools": {
+    "ping": "Is this add-on answering, and which one: versions, protocol, pid, open .blend, generative switches, change cap",
+    "describe_op": "What an op accepts, and the recorded reason for keys it deliberately does not.",
+    "undo": "Undo the bridge's last call(s) that changed the scene.",
+    "scene_info": "What is actually in this Blender right now, and is it safe to export from."
+   }
+  }
+ }
+}

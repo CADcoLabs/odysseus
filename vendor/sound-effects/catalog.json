@@ -1,0 +1,2540 @@
+{
+ "name": "sound-effects, CC0",
+ "assets": [
+  {
+   "id": "kit/whoosh",
+   "path": "sfx/kit/whoosh.ogg",
+   "kind": "sfx",
+   "category": "whoosh",
+   "tags": [
+    "whoosh",
+    "swoosh",
+    "swish",
+    "fly",
+    "fast",
+    "movement"
+   ],
+   "roles": [
+    "whoosh"
+   ],
+   "pick": true,
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "\"Whoosh\" by qubodup (https://freesound.org/people/qubodup/sounds/60013/), CC0",
+    "source": "https://freesound.org/people/qubodup/sounds/60013/"
+   }
+  },
+  {
+   "id": "kit/click",
+   "path": "sfx/kit/click.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "tap",
+    "press",
+    "button",
+    "select",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "pick": true,
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "\"Classic Click\" by adh.dreaming (https://freesound.org/people/adh.dreaming/sounds/671105/), CC0",
+    "source": "https://freesound.org/people/adh.dreaming/sounds/671105/"
+   }
+  },
+  {
+   "id": "kit/pop",
+   "path": "sfx/kit/pop.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "pick": true,
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "\"POP SFX Neutral\" by ethernel0 (https://freesound.org/people/ethernel0/sounds/776016/), CC0",
+    "source": "https://freesound.org/people/ethernel0/sounds/776016/"
+   }
+  },
+  {
+   "id": "kit/riser",
+   "path": "sfx/kit/riser.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "pick": true,
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "\"Cinematic Riser #3 subtle\" by BeaconStudio (https://freesound.org/people/BeaconStudio/sounds/859482/), CC0",
+    "source": "https://freesound.org/people/BeaconStudio/sounds/859482/"
+   }
+  },
+  {
+   "id": "kit/impact",
+   "path": "sfx/kit/impact.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "pick": true,
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "\"soft_impact3\" by peoplearehappy (https://freesound.org/people/peoplearehappy/sounds/841274/), CC0",
+    "source": "https://freesound.org/people/peoplearehappy/sounds/841274/"
+   }
+  },
+  {
+   "id": "kit/tick",
+   "path": "sfx/kit/tick.ogg",
+   "kind": "sfx",
+   "category": "tick",
+   "tags": [
+    "tick",
+    "counter",
+    "hover"
+   ],
+   "roles": [
+    "tick"
+   ],
+   "pick": true,
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "\"Click / Tick\" by Squirrel_404 (https://freesound.org/people/Squirrel_404/sounds/683048/), CC0",
+    "source": "https://freesound.org/people/Squirrel_404/sounds/683048/"
+   }
+  },
+  {
+   "id": "whoosh/fs-264777-swoosh",
+   "path": "sfx/whoosh/fs-264777-swoosh.ogg",
+   "kind": "sfx",
+   "category": "whoosh",
+   "tags": [
+    "whoosh",
+    "swoosh",
+    "swish",
+    "fly",
+    "fast",
+    "movement"
+   ],
+   "roles": [
+    "whoosh"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Shinplaster via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Shinplaster/sounds/264777/"
+   }
+  },
+  {
+   "id": "whoosh/fs-169867-swoosh",
+   "path": "sfx/whoosh/fs-169867-swoosh.ogg",
+   "kind": "sfx",
+   "category": "whoosh",
+   "tags": [
+    "whoosh",
+    "swoosh",
+    "swish",
+    "fly",
+    "fast",
+    "movement"
+   ],
+   "roles": [
+    "whoosh"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Halgrimm via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Halgrimm/sounds/169867/"
+   }
+  },
+  {
+   "id": "whoosh/fs-127197-fast-simple-chop-5-aif",
+   "path": "sfx/whoosh/fs-127197-fast-simple-chop-5-aif.ogg",
+   "kind": "sfx",
+   "category": "whoosh",
+   "tags": [
+    "whoosh",
+    "fast",
+    "simple",
+    "chop",
+    "swoosh",
+    "swish",
+    "fly",
+    "movement"
+   ],
+   "roles": [
+    "whoosh"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "dave.des via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/dave.des/sounds/127197/"
+   }
+  },
+  {
+   "id": "whoosh/fs-683101-quick-woosh",
+   "path": "sfx/whoosh/fs-683101-quick-woosh.ogg",
+   "kind": "sfx",
+   "category": "whoosh",
+   "tags": [
+    "whoosh",
+    "quick",
+    "woosh",
+    "swoosh",
+    "swish",
+    "fly",
+    "fast",
+    "movement"
+   ],
+   "roles": [
+    "whoosh"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "florianreichelt via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/florianreichelt/sounds/683101/"
+   }
+  },
+  {
+   "id": "pop/fs-447910-plop",
+   "path": "sfx/pop/fs-447910-plop.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Breviceps via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Breviceps/sounds/447910/"
+   }
+  },
+  {
+   "id": "pop/fs-467951-ui-button-click",
+   "path": "sfx/pop/fs-467951-ui-button-click.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "button",
+    "click",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "benzix2 via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/benzix2/sounds/467951/"
+   }
+  },
+  {
+   "id": "pop/fs-258269-mouth-pop",
+   "path": "sfx/pop/fs-258269-mouth-pop.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "mouth",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "jcallison via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/jcallison/sounds/258269/"
+   }
+  },
+  {
+   "id": "pop/fs-514833-user-interface-menu-sounds-wav",
+   "path": "sfx/pop/fs-514833-user-interface-menu-sounds-wav.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "user",
+    "menu",
+    "sounds",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "oussamaben via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/oussamaben/sounds/514833/"
+   }
+  },
+  {
+   "id": "pop/fs-824189-pop-in-sfx",
+   "path": "sfx/pop/fs-824189-pop-in-sfx.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "sfx",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Sadiquecat via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Sadiquecat/sounds/824189/"
+   }
+  },
+  {
+   "id": "typing/fs-323432-typing",
+   "path": "sfx/typing/fs-323432-typing.ogg",
+   "kind": "sfx",
+   "category": "typing",
+   "tags": [
+    "typing",
+    "keyboard",
+    "keys",
+    "type"
+   ],
+   "roles": [
+    "typing"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Alivvie via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Alivvie/sounds/323432/"
+   }
+  },
+  {
+   "id": "typing/fs-79388-keyboard-typing-wav",
+   "path": "sfx/typing/fs-79388-keyboard-typing-wav.ogg",
+   "kind": "sfx",
+   "category": "typing",
+   "tags": [
+    "typing",
+    "keyboard",
+    "keys",
+    "type"
+   ],
+   "roles": [
+    "typing"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "j1987 via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/j1987/sounds/79388/"
+   }
+  },
+  {
+   "id": "typing/fs-416777-digital-typing-wav",
+   "path": "sfx/typing/fs-416777-digital-typing-wav.ogg",
+   "kind": "sfx",
+   "category": "typing",
+   "tags": [
+    "typing",
+    "digital",
+    "keyboard",
+    "keys",
+    "type"
+   ],
+   "roles": [
+    "typing"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Sky_Motion via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Sky_Motion/sounds/416777/"
+   }
+  },
+  {
+   "id": "typing/fs-511418-data-reveal-sound",
+   "path": "sfx/typing/fs-511418-data-reveal-sound.ogg",
+   "kind": "sfx",
+   "category": "typing",
+   "tags": [
+    "typing",
+    "data",
+    "reveal",
+    "sound",
+    "keyboard",
+    "keys",
+    "type"
+   ],
+   "roles": [
+    "typing"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Sky_Motion via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Sky_Motion/sounds/511418/"
+   }
+  },
+  {
+   "id": "typing/fs-447909-keyboard-typing",
+   "path": "sfx/typing/fs-447909-keyboard-typing.ogg",
+   "kind": "sfx",
+   "category": "typing",
+   "tags": [
+    "typing",
+    "keyboard",
+    "keys",
+    "type"
+   ],
+   "roles": [
+    "typing"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Breviceps via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Breviceps/sounds/447909/"
+   }
+  },
+  {
+   "id": "riser/fs-685256-riser-sound-effect-short-wav",
+   "path": "sfx/riser/fs-685256-riser-sound-effect-short-wav.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "sound",
+    "effect",
+    "short",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "syntheffects via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/syntheffects/sounds/685256/"
+   }
+  },
+  {
+   "id": "riser/fs-396161-scary-hits-risers-001",
+   "path": "sfx/riser/fs-396161-scary-hits-risers-001.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "scary",
+    "hits",
+    "risers",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Xinematix via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Xinematix/sounds/396161/"
+   }
+  },
+  {
+   "id": "riser/fs-396160-scary-hits-risers-002",
+   "path": "sfx/riser/fs-396160-scary-hits-risers-002.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "scary",
+    "hits",
+    "risers",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Xinematix via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Xinematix/sounds/396160/"
+   }
+  },
+  {
+   "id": "riser/fs-174363-rewind",
+   "path": "sfx/riser/fs-174363-rewind.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "rewind",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "kasa90 via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/kasa90/sounds/174363/"
+   }
+  },
+  {
+   "id": "riser/fs-464250-echo-chromatic-riser-wav",
+   "path": "sfx/riser/fs-464250-echo-chromatic-riser-wav.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "echo",
+    "chromatic",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "DylanTheFish via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/DylanTheFish/sounds/464250/"
+   }
+  },
+  {
+   "id": "impact/fs-177242-cinematic-impact",
+   "path": "sfx/impact/fs-177242-cinematic-impact.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "cinematic",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "deleted_user_3277771 via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/deleted_user_3277771/sounds/177242/"
+   }
+  },
+  {
+   "id": "impact/fs-222517-dramatic-hit",
+   "path": "sfx/impact/fs-222517-dramatic-hit.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "dramatic",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "qubodup via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/qubodup/sounds/222517/"
+   }
+  },
+  {
+   "id": "impact/fs-347561-micheal-bay-hit",
+   "path": "sfx/impact/fs-347561-micheal-bay-hit.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "micheal",
+    "bay",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kinoton via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Kinoton/sounds/347561/"
+   }
+  },
+  {
+   "id": "ding/fs-349504-triangle-open-04",
+   "path": "sfx/ding/fs-349504-triangle-open-04.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "triangle",
+    "open",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "cabled_mess via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/cabled_mess/sounds/349504/"
+   }
+  },
+  {
+   "id": "ding/fs-634690-lil-pip",
+   "path": "sfx/ding/fs-634690-lil-pip.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "lil",
+    "pip",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "adh.dreaming via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/adh.dreaming/sounds/634690/"
+   }
+  },
+  {
+   "id": "ding/fs-571513-soft-notifications-bell-ding-d",
+   "path": "sfx/ding/fs-571513-soft-notifications-bell-ding-d.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "soft",
+    "notifications",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "LegitCheese via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/LegitCheese/sounds/571513/"
+   }
+  },
+  {
+   "id": "transition/fs-702773-swipe-wav",
+   "path": "sfx/transition/fs-702773-swipe-wav.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "LilMati via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/LilMati/sounds/702773/"
+   }
+  },
+  {
+   "id": "transition/fs-786514-swoosh-v2",
+   "path": "sfx/transition/fs-786514-swoosh-v2.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "swoosh",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "migoreng1 via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/migoreng1/sounds/786514/"
+   }
+  },
+  {
+   "id": "transition/fs-856168-cyberpunk-glitch-hologram-tran",
+   "path": "sfx/transition/fs-856168-cyberpunk-glitch-hologram-tran.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "cyberpunk",
+    "glitch",
+    "hologram",
+    "tran",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "brktkrgll via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/brktkrgll/sounds/856168/"
+   }
+  },
+  {
+   "id": "transition/fs-816262-broomstick-whoosh-3-quiet-okm1",
+   "path": "sfx/transition/fs-816262-broomstick-whoosh-3-quiet-okm1.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "broomstick",
+    "whoosh",
+    "quiet",
+    "okm",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Sadiquecat via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Sadiquecat/sounds/816262/"
+   }
+  },
+  {
+   "id": "transition/fs-850347-swipe-various",
+   "path": "sfx/transition/fs-850347-swipe-various.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "swipe",
+    "various",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Gravy42 via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/Gravy42/sounds/850347/"
+   }
+  },
+  {
+   "id": "transition/fs-683096-woosh",
+   "path": "sfx/transition/fs-683096-woosh.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "woosh",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "florianreichelt via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/florianreichelt/sounds/683096/"
+   }
+  },
+  {
+   "id": "glitch/fs-402451-fast-forward",
+   "path": "sfx/glitch/fs-402451-fast-forward.ogg",
+   "kind": "sfx",
+   "category": "glitch",
+   "tags": [
+    "glitch",
+    "fast",
+    "forward",
+    "error",
+    "tech",
+    "digital"
+   ],
+   "roles": [
+    "glitch"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "plasterbrain via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/plasterbrain/sounds/402451/"
+   }
+  },
+  {
+   "id": "glitch/fs-339521-vhs-rewind-forward-and-eject",
+   "path": "sfx/glitch/fs-339521-vhs-rewind-forward-and-eject.ogg",
+   "kind": "sfx",
+   "category": "glitch",
+   "tags": [
+    "glitch",
+    "vhs",
+    "rewind",
+    "forward",
+    "and",
+    "eject",
+    "error",
+    "tech",
+    "digital"
+   ],
+   "roles": [
+    "glitch"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "lucaslima via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/lucaslima/sounds/339521/"
+   }
+  },
+  {
+   "id": "glitch/fs-144546-touchs-wav",
+   "path": "sfx/glitch/fs-144546-touchs-wav.ogg",
+   "kind": "sfx",
+   "category": "glitch",
+   "tags": [
+    "glitch",
+    "touchs",
+    "error",
+    "tech",
+    "digital"
+   ],
+   "roles": [
+    "glitch"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "garogourou via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/garogourou/sounds/144546/"
+   }
+  },
+  {
+   "id": "ambience/fs-329533-room-tone-in-an-apartment-livi",
+   "path": "sfx/ambience/fs-329533-room-tone-in-an-apartment-livi.ogg",
+   "kind": "ambience",
+   "category": "ambience",
+   "tags": [
+    "ambience",
+    "room",
+    "tone",
+    "apartment",
+    "livi",
+    "air",
+    "bed"
+   ],
+   "roles": [
+    "ambience"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "leonelmail via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/leonelmail/sounds/329533/"
+   }
+  },
+  {
+   "id": "ambience/fs-426767-apartment-room-tone-wav",
+   "path": "sfx/ambience/fs-426767-apartment-room-tone-wav.ogg",
+   "kind": "ambience",
+   "category": "ambience",
+   "tags": [
+    "ambience",
+    "apartment",
+    "room",
+    "tone",
+    "air",
+    "bed"
+   ],
+   "roles": [
+    "ambience"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "cMilan via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/cMilan/sounds/426767/"
+   }
+  },
+  {
+   "id": "ambience/fs-329569-roomtone-bedroom-yew",
+   "path": "sfx/ambience/fs-329569-roomtone-bedroom-yew.ogg",
+   "kind": "ambience",
+   "category": "ambience",
+   "tags": [
+    "ambience",
+    "roomtone",
+    "bedroom",
+    "yew",
+    "room",
+    "tone",
+    "air",
+    "bed"
+   ],
+   "roles": [
+    "ambience"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "leonelmail via Freesound (CC0; credit optional)",
+    "source": "https://freesound.org/people/leonelmail/sounds/329569/"
+   }
+  },
+  {
+   "id": "click/kenney-interface-click-001",
+   "path": "sfx/click/kenney-interface-click-001.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "tap",
+    "press",
+    "button",
+    "select",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "click/kenney-interface-select-001",
+   "path": "sfx/click/kenney-interface-select-001.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "select",
+    "tap",
+    "press",
+    "button",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "click/kenney-interface-select-002",
+   "path": "sfx/click/kenney-interface-select-002.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "select",
+    "tap",
+    "press",
+    "button",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "click/kenney-interface-select-003",
+   "path": "sfx/click/kenney-interface-select-003.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "select",
+    "tap",
+    "press",
+    "button",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "click/kenney-interface-tick-001",
+   "path": "sfx/click/kenney-interface-tick-001.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "tick",
+    "tap",
+    "press",
+    "button",
+    "select",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "click/kenney-interface-toggle-001",
+   "path": "sfx/click/kenney-interface-toggle-001.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "toggle",
+    "tap",
+    "press",
+    "button",
+    "select",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "click/kenney-interface-toggle-002",
+   "path": "sfx/click/kenney-interface-toggle-002.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "toggle",
+    "tap",
+    "press",
+    "button",
+    "select",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-ui-rollover1",
+   "path": "sfx/ui-blip/kenney-ui-rollover1.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "rollover",
+    "blip",
+    "beep",
+    "hover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/ui-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-ui-rollover2",
+   "path": "sfx/ui-blip/kenney-ui-rollover2.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "rollover",
+    "blip",
+    "beep",
+    "hover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/ui-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-ui-rollover3",
+   "path": "sfx/ui-blip/kenney-ui-rollover3.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "rollover",
+    "blip",
+    "beep",
+    "hover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/ui-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-ui-rollover4",
+   "path": "sfx/ui-blip/kenney-ui-rollover4.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "rollover",
+    "blip",
+    "beep",
+    "hover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/ui-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-digital-twotone1",
+   "path": "sfx/ui-blip/kenney-digital-twotone1.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "digital",
+    "twotone",
+    "blip",
+    "beep",
+    "hover",
+    "rollover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-digital-twotone2",
+   "path": "sfx/ui-blip/kenney-digital-twotone2.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "digital",
+    "twotone",
+    "blip",
+    "beep",
+    "hover",
+    "rollover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-digital-threetone1",
+   "path": "sfx/ui-blip/kenney-digital-threetone1.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "digital",
+    "threetone",
+    "blip",
+    "beep",
+    "hover",
+    "rollover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-digital-threetone2",
+   "path": "sfx/ui-blip/kenney-digital-threetone2.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "digital",
+    "threetone",
+    "blip",
+    "beep",
+    "hover",
+    "rollover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-digital-pepsound1",
+   "path": "sfx/ui-blip/kenney-digital-pepsound1.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "digital",
+    "pepsound",
+    "blip",
+    "beep",
+    "hover",
+    "rollover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-digital-pepsound2",
+   "path": "sfx/ui-blip/kenney-digital-pepsound2.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "digital",
+    "pepsound",
+    "blip",
+    "beep",
+    "hover",
+    "rollover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "ui-blip/kenney-digital-pepsound3",
+   "path": "sfx/ui-blip/kenney-digital-pepsound3.ogg",
+   "kind": "sfx",
+   "category": "ui-blip",
+   "tags": [
+    "ui-blip",
+    "digital",
+    "pepsound",
+    "blip",
+    "beep",
+    "hover",
+    "rollover"
+   ],
+   "roles": [
+    "ui-blip"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "glitch/kenney-interface-glitch-002",
+   "path": "sfx/glitch/kenney-interface-glitch-002.ogg",
+   "kind": "sfx",
+   "category": "glitch",
+   "tags": [
+    "glitch",
+    "error",
+    "tech",
+    "digital"
+   ],
+   "roles": [
+    "glitch"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "glitch/kenney-sci-computernoise-000",
+   "path": "sfx/glitch/kenney-sci-computernoise-000.ogg",
+   "kind": "sfx",
+   "category": "glitch",
+   "tags": [
+    "glitch",
+    "computernoise",
+    "error",
+    "tech",
+    "digital"
+   ],
+   "roles": [
+    "glitch"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/sci-fi-sounds"
+   }
+  },
+  {
+   "id": "glitch/kenney-sci-computernoise-001",
+   "path": "sfx/glitch/kenney-sci-computernoise-001.ogg",
+   "kind": "sfx",
+   "category": "glitch",
+   "tags": [
+    "glitch",
+    "computernoise",
+    "error",
+    "tech",
+    "digital"
+   ],
+   "roles": [
+    "glitch"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/sci-fi-sounds"
+   }
+  },
+  {
+   "id": "glitch/kenney-sci-computernoise-002",
+   "path": "sfx/glitch/kenney-sci-computernoise-002.ogg",
+   "kind": "sfx",
+   "category": "glitch",
+   "tags": [
+    "glitch",
+    "computernoise",
+    "error",
+    "tech",
+    "digital"
+   ],
+   "roles": [
+    "glitch"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/sci-fi-sounds"
+   }
+  },
+  {
+   "id": "impact/kenney-impact-impactpunch-heavy-000",
+   "path": "sfx/impact/kenney-impact-impactpunch-heavy-000.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "impactpunch",
+    "heavy",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/impact-sounds"
+   }
+  },
+  {
+   "id": "impact/kenney-impact-impactpunch-heavy-001",
+   "path": "sfx/impact/kenney-impact-impactpunch-heavy-001.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "impactpunch",
+    "heavy",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/impact-sounds"
+   }
+  },
+  {
+   "id": "impact/kenney-impact-impactsoft-heavy-000",
+   "path": "sfx/impact/kenney-impact-impactsoft-heavy-000.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "impactsoft",
+    "heavy",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/impact-sounds"
+   }
+  },
+  {
+   "id": "impact/kenney-impact-impactsoft-heavy-001",
+   "path": "sfx/impact/kenney-impact-impactsoft-heavy-001.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "impactsoft",
+    "heavy",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/impact-sounds"
+   }
+  },
+  {
+   "id": "impact/kenney-sci-lowfrequency-explosion-000",
+   "path": "sfx/impact/kenney-sci-lowfrequency-explosion-000.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "lowfrequency",
+    "explosion",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/sci-fi-sounds"
+   }
+  },
+  {
+   "id": "impact/kenney-sci-lowfrequency-explosion-001",
+   "path": "sfx/impact/kenney-sci-lowfrequency-explosion-001.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "lowfrequency",
+    "explosion",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/sci-fi-sounds"
+   }
+  },
+  {
+   "id": "ding/kenney-interface-confirmation-001",
+   "path": "sfx/ding/kenney-interface-confirmation-001.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "confirmation",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "ding/kenney-interface-confirmation-002",
+   "path": "sfx/ding/kenney-interface-confirmation-002.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "confirmation",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "ding/kenney-interface-confirmation-003",
+   "path": "sfx/ding/kenney-interface-confirmation-003.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "confirmation",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "ding/kenney-interface-bong-001",
+   "path": "sfx/ding/kenney-interface-bong-001.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "bong",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "ding/kenney-interface-glass-001",
+   "path": "sfx/ding/kenney-interface-glass-001.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "glass",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "ding/kenney-interface-glass-002",
+   "path": "sfx/ding/kenney-interface-glass-002.ogg",
+   "kind": "sfx",
+   "category": "ding",
+   "tags": [
+    "ding",
+    "glass",
+    "bell",
+    "chime",
+    "success",
+    "notification"
+   ],
+   "roles": [
+    "ding"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "pop/kenney-interface-drop-001",
+   "path": "sfx/pop/kenney-interface-drop-001.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "drop",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "pop/kenney-interface-drop-002",
+   "path": "sfx/pop/kenney-interface-drop-002.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "drop",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "pop/kenney-interface-drop-003",
+   "path": "sfx/pop/kenney-interface-drop-003.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "drop",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "pop/kenney-interface-pluck-001",
+   "path": "sfx/pop/kenney-interface-pluck-001.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "pluck",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "pop/kenney-interface-pluck-002",
+   "path": "sfx/pop/kenney-interface-pluck-002.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "pluck",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "pop/kenney-interface-maximize-001",
+   "path": "sfx/pop/kenney-interface-maximize-001.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "maximize",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "pop/kenney-interface-maximize-002",
+   "path": "sfx/pop/kenney-interface-maximize-002.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "maximize",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "transition/kenney-interface-maximize-005",
+   "path": "sfx/transition/kenney-interface-maximize-005.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "maximize",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "transition/kenney-interface-maximize-006",
+   "path": "sfx/transition/kenney-interface-maximize-006.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "maximize",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "transition/kenney-interface-minimize-001",
+   "path": "sfx/transition/kenney-interface-minimize-001.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "minimize",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "transition/kenney-interface-minimize-002",
+   "path": "sfx/transition/kenney-interface-minimize-002.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "minimize",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "transition/kenney-interface-scroll-001",
+   "path": "sfx/transition/kenney-interface-scroll-001.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "scroll",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "transition/kenney-interface-scroll-002",
+   "path": "sfx/transition/kenney-interface-scroll-002.ogg",
+   "kind": "sfx",
+   "category": "transition",
+   "tags": [
+    "transition",
+    "scroll",
+    "swipe",
+    "swish",
+    "wipe"
+   ],
+   "roles": [
+    "transition"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/interface-sounds"
+   }
+  },
+  {
+   "id": "riser/kenney-digital-phaserup1",
+   "path": "sfx/riser/kenney-digital-phaserup1.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "digital",
+    "phaserup",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "riser/kenney-digital-phaserup2",
+   "path": "sfx/riser/kenney-digital-phaserup2.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "digital",
+    "phaserup",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "riser/kenney-digital-phaserup3",
+   "path": "sfx/riser/kenney-digital-phaserup3.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "digital",
+    "phaserup",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "riser/kenney-digital-powerup1",
+   "path": "sfx/riser/kenney-digital-powerup1.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "digital",
+    "powerup",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "riser/kenney-digital-powerup2",
+   "path": "sfx/riser/kenney-digital-powerup2.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "digital",
+    "powerup",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "riser/kenney-digital-powerup3",
+   "path": "sfx/riser/kenney-digital-powerup3.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "digital",
+    "powerup",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Kenney (kenney.nl), CC0; credit optional",
+    "source": "https://kenney.nl/assets/digital-audio"
+   }
+  },
+  {
+   "id": "whoosh/fs830856",
+   "path": "sfx/whoosh/fs830856.ogg",
+   "kind": "sfx",
+   "category": "whoosh",
+   "tags": [
+    "whoosh",
+    "swoosh",
+    "swish",
+    "fly",
+    "fast",
+    "movement"
+   ],
+   "roles": [
+    "whoosh"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "MeanRaccoon via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/MeanRaccoon/sounds/830856/"
+   }
+  },
+  {
+   "id": "whoosh/fs810485",
+   "path": "sfx/whoosh/fs810485.ogg",
+   "kind": "sfx",
+   "category": "whoosh",
+   "tags": [
+    "whoosh",
+    "swoosh",
+    "swish",
+    "fly",
+    "fast",
+    "movement"
+   ],
+   "roles": [
+    "whoosh"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "CVLTIV8R via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/CVLTIV8R/sounds/810485/"
+   }
+  },
+  {
+   "id": "whoosh/fs393811",
+   "path": "sfx/whoosh/fs393811.ogg",
+   "kind": "sfx",
+   "category": "whoosh",
+   "tags": [
+    "whoosh",
+    "swoosh",
+    "swish",
+    "fly",
+    "fast",
+    "movement"
+   ],
+   "roles": [
+    "whoosh"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "deleted_user_6479820 via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/deleted_user_6479820/sounds/393811/"
+   }
+  },
+  {
+   "id": "click/fs788933",
+   "path": "sfx/click/fs788933.ogg",
+   "kind": "sfx",
+   "category": "click",
+   "tags": [
+    "click",
+    "tap",
+    "press",
+    "button",
+    "select",
+    "mouse"
+   ],
+   "roles": [
+    "click"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Mediasaur via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/Mediasaur/sounds/788933/"
+   }
+  },
+  {
+   "id": "pop/fs527522",
+   "path": "sfx/pop/fs527522.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Narjara via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/Narjara/sounds/527522/"
+   }
+  },
+  {
+   "id": "pop/fs323738",
+   "path": "sfx/pop/fs323738.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Reitanna via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/Reitanna/sounds/323738/"
+   }
+  },
+  {
+   "id": "pop/fs202230",
+   "path": "sfx/pop/fs202230.ogg",
+   "kind": "sfx",
+   "category": "pop",
+   "tags": [
+    "pop",
+    "plop",
+    "appear",
+    "bubble"
+   ],
+   "roles": [
+    "pop"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "deraj via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/deraj/sounds/202230/"
+   }
+  },
+  {
+   "id": "riser/fs867126",
+   "path": "sfx/riser/fs867126.ogg",
+   "kind": "sfx",
+   "category": "riser",
+   "tags": [
+    "riser",
+    "rise",
+    "swell",
+    "build",
+    "tension",
+    "reveal"
+   ],
+   "roles": [
+    "riser"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Diim_1 via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/Diim_1/sounds/867126/"
+   }
+  },
+  {
+   "id": "impact/fs524817",
+   "path": "sfx/impact/fs524817.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "DeVern via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/DeVern/sounds/524817/"
+   }
+  },
+  {
+   "id": "impact/fs745291",
+   "path": "sfx/impact/fs745291.ogg",
+   "kind": "sfx",
+   "category": "impact",
+   "tags": [
+    "impact",
+    "hit",
+    "thud",
+    "slam",
+    "boom",
+    "punch",
+    "land"
+   ],
+   "roles": [
+    "impact"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "SamsterBirdies via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/SamsterBirdies/sounds/745291/"
+   }
+  },
+  {
+   "id": "tick/fs528561",
+   "path": "sfx/tick/fs528561.ogg",
+   "kind": "sfx",
+   "category": "tick",
+   "tags": [
+    "tick",
+    "counter",
+    "hover"
+   ],
+   "roles": [
+    "tick"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "Jummit via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/Jummit/sounds/528561/"
+   }
+  },
+  {
+   "id": "tick/fs384187",
+   "path": "sfx/tick/fs384187.ogg",
+   "kind": "sfx",
+   "category": "tick",
+   "tags": [
+    "tick",
+    "counter",
+    "hover"
+   ],
+   "roles": [
+    "tick"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "malle99 via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/malle99/sounds/384187/"
+   }
+  },
+  {
+   "id": "tick/fs721514",
+   "path": "sfx/tick/fs721514.ogg",
+   "kind": "sfx",
+   "category": "tick",
+   "tags": [
+    "tick",
+    "counter",
+    "hover"
+   ],
+   "roles": [
+    "tick"
+   ],
+   "license": {
+    "id": "CC0-1.0",
+    "attribution_required": false,
+    "attribution": "BaggoNotes via Freesound (CC0; credit given voluntarily)",
+    "source": "https://freesound.org/people/BaggoNotes/sounds/721514/"
+   }
+  }
+ ]
+}
