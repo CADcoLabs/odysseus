@@ -49,3 +49,5 @@
 
 **Something wrong, or yours?** Open an issue naming the style and it will be fixed or removed.
 - **Scale journeys (guides/scale.md, scripts/ladder.mjs):** ideas from Size of Space by LegendaCR (github.com/LegendaCR/size-of-space, MIT), itself inspired by Neal Agarwal's Size of Life: each thing beside the one before, a log-space zoom, compare mode with a point and a magnifier, units explained, music that grows with scale, camera-relative 64-bit positions. Written in our own words; no code or text from it is included.
+- **Physics:** the Physika section of guides/physics.md describes the voyager-so/physika project from its public README and our own timed test. No Physika code or files are included; its engine is MIT or Apache-2.0 and its Blender add-on GPL-3.0 or later.
+- **More tools (guides/tools/more-tools.md):** one-line descriptions of projects makers sent, written from their public GitHub pages in December 2026. Nothing from them is included.

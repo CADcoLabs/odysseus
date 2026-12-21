@@ -29,7 +29,7 @@ const PY = path.join(HERE, 'blender', 'bkit.py');
 const KIT = JSON.parse(fs.readFileSync(path.join(HERE, 'blender', 'bkit.json'), 'utf8'));
 const ALL = Object.fromEntries(Object.entries(KIT.groups).flatMap(([g, v]) => Object.keys(v.tools).map(t => [t, g])));
 
-function findBlender() {
+export function findBlender() {
   if (process.env.BLENDER) return process.env.BLENDER;
   const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['blender'], { encoding: 'utf8' });
   if (which.status === 0 && which.stdout.trim()) return which.stdout.trim().split(/\r?\n/)[0];
