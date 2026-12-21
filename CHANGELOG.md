@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.132.0
+
+- **Physics.** `guides/physics.md` says when to simulate a break or a fall and when to key it, which solver to use (Blender's own, or the free Physika as an optional extra), and how to make it look heavy. `bakecheck.mjs` reads a baked shot frame by frame and refuses pieces under the floor, moving before the hit, shot off, or never baked.
+- **More tools by name.** `guides/tools/more-tools.md` lists about 140 more projects makers have sent, each with its use and licence. None is bundled, installed or tested.
+
 ## 3.131.0
 
 - **Inked stop motion** adds a hand-inked courier, a two-pose [motion sample](docs/films/inked-stop-motion.mp4) and a guide to swapping drawings while the camera and effects glide.
